@@ -198,3 +198,22 @@ Cost model inputs: committed source-event rate, cheap-filter pass rate, candidat
 - Record accessibility, internationalization, regulatory applicability, retention, minors' safety and regional deployment decisions with qualified review.
 
 **Release standard:** a defensible proposal contains verified facts, explicitly labeled assumptions, repeatable experiments, a working permission-safe POC, an honest cost model, a clear go/no-go decision and traceability from user requirements to tests. A long reference list does not establish novelty, production readiness, or guarantee acceptance by Discord.
+
+
+## 13 — Project Phoenix and performance-first engineering
+
+Added 2026-11-26. See [native performance architecture](../architecture/phoenix-native-performance.md) and [external bot delivery plan](../architecture/bot-mvp-delivery.md). Public Phoenix architecture does not establish an exact integration interface or a production rollout. References are research inputs; runtime benchmark and dependency/license review remain pending.
+
+| ID | Priority | Track | Reference | Type | Application |
+|---|---|---|---|---|---|
+| PHX-01 | P0 | Native | [Discord — Supercharging Discord Mobile](https://discord.com/blog/supercharging-discord-mobile-our-journey-to-a-faster-app) | Official engineering | Shared Rust stores/communication and mobile performance direction. |
+| PHX-02 | P0 | Native | [Rebuilding Discord in Rust — Project Phoenix](https://www.youtube.com/watch?v=zgdPbgWaobQ) | Public demonstration | Client architecture direction; distinguish prototype from rollout. |
+| PHX-03 | P0 | Native | [InfoQ — Discord Rust rewrite](https://www.infoq.com/news/2026/11/discord-rust-rewrite-gpui-zed/) | Secondary reporting | GPUI desktop, native mobile views and shared application core. |
+| PHX-04 | P1 | Native | [Zed GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) | Repository | Rendering and state integration reference, not mandatory new UI framework. |
+| PHX-05 | P1 | Native | [Mozilla UniFFI](https://github.com/mozilla/uniffi-rs) | Repository | Kotlin/Swift bindings; not evidence Discord uses this library. |
+| PHX-06 | P0 | Both | [Tokio](https://github.com/tokio-rs/tokio) | Repository | Async concurrency, bounded work and cancellation. |
+| PHX-07 | P0 | Both | [Cargo profiles](https://doc.rust-lang.org/cargo/reference/profiles.html) | Official documentation | Benchmark LTO, stripping and optimization levels; preserve private debug symbols. |
+| PHX-08 | P1 | Bot | [Twilight](https://github.com/twilight-rs/twilight) | Repository | Rust bot runtime challenger with modular gateway and REST SDK. |
+| PHX-09 | P1 | Bot | [Serenity](https://serenity-rs.github.io/) | Documentation | Alternative Rust SDK; compare only if Twilight unsuitable. |
+| PHX-10 | P0 | Native | [Android Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview) | Official documentation | Physical device startup/scroll benchmarks and baseline comparisons. |
+| PHX-11 | P0 | Bot | [Discord updated app data-access requirements](https://discord.com/blog/updated-requirements-to-how-apps-access-data-in-servers) | Official policy announcement | Verify privileged intent eligibility before ambient event ingestion. |

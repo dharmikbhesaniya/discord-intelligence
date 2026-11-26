@@ -1,5 +1,7 @@
 # Native Discord Intelligence — first-party proposal
 
+> Extension: [Phoenix-aligned performance architecture](phoenix-native-performance.md) adds the proposed shared Rust client feature, integration contract and performance budgets. It does not assume access to Discord's internal source code.
+
 ## N01 — System context and asynchronous integration
 
 This is a hypothetical Discord-owned service, not a claim about undisclosed production internals. Sources: [chat3](../chatGPT/chat3.txt), [chat5](../chatGPT/chat5.txt), [chat1](../chatGPT/chat1.txt). The native feature requires no third-party server bot installation, but still obeys native permissions, privacy controls and product opt-in.

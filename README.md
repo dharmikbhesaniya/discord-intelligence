@@ -13,6 +13,9 @@ An authorization-aware, personalized need-to-know intelligence layer for Discord
 
 ## Documentation
 
+- [Phoenix-aligned native performance architecture](docs/architecture/phoenix-native-performance.md) — Rust client/server boundaries, resource budgets and benchmark strategy.
+- [External bot MVP delivery plan](docs/architecture/bot-mvp-delivery.md) — independent proof of concept, Java baseline and Rust challenger, acceptance tests and submission artifacts.
+
 - [Research and reference library](docs/library/references.md) — source-indexed engineering research, X algorithm study plan, policy gates, report traceability and experiment backlog.
 
 - [Original master report index](docs/report/master-index.md) — 44 parts, 196 chapters, 46 appendices; planning scope 700+ pages.
