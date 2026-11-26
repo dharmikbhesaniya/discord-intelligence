@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# IDE / Editors
+.idea/
+.vscode/
+*.iml
+
+# Build / Dependencies
+node_modules/
+dist/
+build/
+target/
+.gradle/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Logs
+*.log
