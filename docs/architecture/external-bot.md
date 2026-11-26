@@ -1,5 +1,7 @@
 # External Discord bot — proof of concept
 
+> **Platform-policy gate (2026-11-26):** Read the [research library, especially DIS-09](../library/references.md#blocking-policy-gate--external-bot), before implementing this design. Do not use Discord API data to profile users or relationships or train AI/ML on API-derived message content without express Discord permission. Limit the bot to approved functionality and explicit preferences; behavioral and graph-learning ideas below are not approved external-bot features. Use synthetic data for experiments and verify third-party inference data handling. This note supersedes conflicting historical design suggestions.
+
 ## B01 — Product boundary and deployment
 
 A server administrator installs a Discord application; each participant opts in and configures a personal Attention Profile. One public bot identity can have multiple gateway shard workers. No self-bots, normal-user tokens, client scraping, or cross-server access outside the installation. Source: [chat4](../chatGPT/chat4.txt) and [chat8](../chatGPT/chat8.txt).

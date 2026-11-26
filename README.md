@@ -13,6 +13,8 @@ An authorization-aware, personalized need-to-know intelligence layer for Discord
 
 ## Documentation
 
+- [Research and reference library](docs/library/references.md) — source-indexed engineering research, X algorithm study plan, policy gates, report traceability and experiment backlog.
+
 - [Original master report index](docs/report/master-index.md) — 44 parts, 196 chapters, 46 appendices; planning scope 700+ pages.
 - [Research archive audit and diagram crosswalk](docs/review/conversation-crosswalk.md) — eight exports, duplicate evidence and nine distinct original SVG assets.
 - [Original conversation archive](docs/chatGPT/) — retained verbatim as source evidence.
