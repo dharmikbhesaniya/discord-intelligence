@@ -1,0 +1,49 @@
+# Alert rules for bot blueprint §13. Thresholds are starting points; tune with real traffic.
+groups:
+  - name: attention-bot
+    rules:
+      - alert: AttentionBotDown
+        expr: up{job="attention-bot"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "The bot is not answering metrics scrapes" }
+
+      - alert: AttentionDmLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(attention_delivery_latency_seconds_bucket[10m]))) > 2
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "p95 message→DM latency above 2 s for 10 minutes (target ≤ 2 s)" }
+
+      - alert: AttentionOutboxStuck
+        expr: attention_outbox_oldest_pending_seconds > 120
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "A DM has waited more than 2 minutes to be sent" }
+
+      - alert: AttentionDeadDeliveries
+        expr: increase(attention_deliveries_total{status="DEAD"}[15m]) > 0
+        labels: { severity: warn }
+        annotations: { summary: "Deliveries were dead-lettered after 5 attempts" }
+
+      - alert: AttentionJournalBacklog
+        expr: attention_journal_unprocessed > 1000
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "Messages are not being decided fast enough" }
+
+      - alert: AttentionLaneRejections
+        expr: increase(attention_lane_rejected_total[5m]) > 0
+        labels: { severity: warn }
+        annotations: { summary: "A processing lane was full; the sweeper is catching up" }
+
+      - alert: AttentionExpiredTextNotPurged
+        expr: attention_privacy_expired_text_pending > 0
+        for: 1h
+        labels: { severity: page }
+        annotations: { summary: "Privacy: message text past its retention is still stored (V-PRIV-02)" }
+
+      - alert: AttentionModelBreakerOpen
+        expr: attention_model_breaker_open == 1
+        for: 15m
+        labels: { severity: info }
+        annotations: { summary: "The AI model is failing; the bot is running on rules only" }

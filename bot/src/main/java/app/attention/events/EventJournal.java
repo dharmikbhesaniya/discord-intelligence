@@ -76,6 +76,15 @@ class EventJournal {
 		return true;
 	}
 
+	public boolean hasText(long messageId) {
+		return jdbc.sql("select exists (select 1 from source_event where message_id = ? and content_hash is not null and content_enc is not null)")
+				.param(messageId).query(Boolean.class).single();
+	}
+
+	public boolean exists(long messageId) {
+		return jdbc.sql("select exists (select 1 from source_event where message_id = ?)").param(messageId).query(Boolean.class).single();
+	}
+
 	public Optional<Long> guildOf(long messageId) {
 		return jdbc.sql("select guild_id from source_event where message_id = ? limit 1").param(messageId).query(Long.class).optional();
 	}

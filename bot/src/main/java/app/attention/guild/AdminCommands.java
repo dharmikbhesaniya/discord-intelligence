@@ -59,9 +59,12 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	private final GuildService guilds;
 	private final ObjectProvider<OptedInCounter> optedIn;
 	private final boolean modelAvailable;
+	private final boolean limitedMode;
 
 	AdminCommands(GuildService guilds, ObjectProvider<OptedInCounter> optedIn,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.provider:rules}") String modelProvider) {
+			@org.springframework.beans.factory.annotation.Value("${attention.model.provider:rules}") String modelProvider,
+			@org.springframework.beans.factory.annotation.Value("${attention.discord.message-content-intent:true}") boolean contentIntent) {
+		this.limitedMode = !contentIntent;
 		this.guilds = guilds;
 		this.optedIn = optedIn;
 		this.modelAvailable = "jev".equals(modelProvider);
@@ -245,7 +248,7 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		OptedInCounter counter = optedIn.getIfAvailable();
 		return new StatusReport(version(), event.getJDA().getGatewayPing(), event.getJDA().getGuildCache().size(),
 				Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()), event.getGuild().getName(),
-				p.intelligenceEnabled(), p.includedChannels().size(), counter == null ? 0 : counter.countOptedIn(p.guildId()))
+				p.intelligenceEnabled(), p.includedChannels().size(), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode)
 				.format();
 	}
 

@@ -79,24 +79,32 @@ public class AttentionEngine {
 			}
 			boolean edit = "EDIT".equals(m.op());
 			EventSignals s = signals;
-			ClusterService.Assignment cluster = clusters.assign(m, s);
-			if (!journal.markProcessed(m.eventId(), json.writeValueAsString(s), cluster.clusterId())) {
+			ClusterService.Assignment assigned = clusters.assign(m, s);
+			if (!journal.markProcessed(m.eventId(), json.writeValueAsString(s), assigned.clusterId())) {
 				status.setRollbackOnly();                                    // another worker got there first
 				return 0;
 			}
+			ClusterService.Assignment[] clusterRef = { assigned };
 			CandidateResult result = candidates.candidates(new CandidateInput(m.guildId(), m.channelId(), m.threadId(), m.authorId(),
 					m.text(), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType()));
 			java.util.Set<Long> alreadyNotified = java.util.Set.of();
 			if (edit) {
+				// An edit escalates when, compared with the previous version of the same message, urgency rose by ≥ 0.2
+				// or it became an incident/security alert (the cluster may differ when the type changed).
+				var prev = journal.previousUrgencyAndSeverity(m.messageId(), m.revision());
+				boolean severeNow = EventSignals.SEVERE.contains(s.eventType());
+				if (prev.isPresent() && (s.urgency() >= prev.get()[0] + 0.2 || (severeNow && prev.get()[1] == 0))) {
+					clusterRef[0] = new ClusterService.Assignment(assigned.clusterId(), true, assigned.resolved());
+				}
 				delivery.cancelSuperseded(m.messageId(), m.eventId());        // F5: an unsent DM for an older revision is replaced
 				alreadyNotified = delivery.notifiedAbout(m.messageId());
 			}
 			int written = 0;
 			for (Candidate c : result.selected()) {
-				written += decideFor(m, s, cluster, c, false, alreadyNotified.contains(c.userId()));
+				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()));
 			}
 			for (Candidate c : result.overflow()) {
-				written += decideFor(m, s, cluster, c, true, alreadyNotified.contains(c.userId()));
+				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()));
 			}
 			return written;
 		});
@@ -122,12 +130,26 @@ public class AttentionEngine {
 			explicit = Math.max(explicit, switch (match.reason()) {
 				case ALWAYS_KEYWORD -> 1.0;
 				case KEYWORD -> 0.8;
-				case EVENT_TYPE -> 0.6;
+				case EVENT_TYPE, CHANNEL_HIGH -> 0.6;                         // both are choices the member made explicitly
 				default -> 0;
 			});
 		}
+		// For a critical event (incident/security, urgency ≥ 0.9) in a category the member explicitly follows, that choice is
+		// the relevance: they asked to be told about outages.
+		boolean critical = EventSignals.SEVERE.contains(s.eventType()) && s.urgency() >= 0.9;
+		if (critical && c.has(Reason.EVENT_TYPE)) {
+			relevance = Math.max(relevance, 0.8);
+		}
 		Instant now = Instant.now();
-		DecisionInput in = new DecisionInput(s.eventType(), s.urgency(), s.actionability(), s.confidence(), relevance, explicit,
+		// A request or task addressed to specific people is their action, not a bystander's (it can still reach them
+		// through the inbox or digest, just not as an interruption driven by actionability).
+		double actionability = s.actionability();
+		boolean addressedToOthers = !m.mentionedUsers().isEmpty() && !m.mentionedUsers().contains(c.userId())
+				&& ("DIRECT_REQUEST".equals(s.eventType()) || "TASK".equals(s.eventType()));
+		if (addressedToOthers) {
+			actionability = Math.min(actionability, 0.3);
+		}
+		DecisionInput in = new DecisionInput(s.eventType(), s.urgency(), actionability, s.confidence(), relevance, explicit,
 				Math.max(0, Duration.between(m.createdAt().toInstant(), now).toSeconds() / 60.0), m.backfill(), cluster.escalation(),
 				e.status().name(), true, false, c.has(Reason.ALWAYS_KEYWORD), c.has(Reason.MENTIONED), e.skipNativePings(),
 				QuietHours.inside(e.quietStart(), e.quietEnd(), e.timezone(), now),
@@ -158,7 +180,7 @@ public class AttentionEngine {
 		Map<String, Object> components = new LinkedHashMap<>();
 		components.put("R", relevance);
 		components.put("U", s.urgency());
-		components.put("A", s.actionability());
+		components.put("A", actionability);
 		components.put("X", explicit);
 		components.put("C", s.confidence());
 		components.put("event_type", s.eventType());
@@ -173,7 +195,6 @@ public class AttentionEngine {
 		}
 		meters.counter("attention.decisions", "outcome", outcome.name()).increment();
 		if (outcome == Outcome.IMMEDIATE) {
-			boolean critical = EventSignals.SEVERE.contains(s.eventType()) && s.urgency() >= 0.9;
 			delivery.enqueue(decisionId, m.eventId(), m.guildId(), c.userId(), critical || c.has(Reason.ALWAYS_KEYWORD) ? 0 : 1,
 					update ? "UPDATE" : "DM");
 		}

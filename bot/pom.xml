@@ -18,6 +18,8 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<jda.version>6.7.0</jda.version>
+		<!-- Load/soak tests run only on request: ./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -->
+		<surefire.excludedGroups>load</surefire.excludedGroups>
 	</properties>
 
 	<dependencies>
@@ -53,6 +55,10 @@
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>net.dv8tion</groupId>
@@ -130,6 +136,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<excludedGroups>${surefire.excludedGroups}</excludedGroups>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

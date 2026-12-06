@@ -10,7 +10,7 @@ import java.util.UUID;
  */
 public record JournaledMessage(UUID eventId, long guildId, long channelId, Long threadId, long messageId, int revision,
 		String op, String origin, long authorId, OffsetDateTime createdAt, String text, List<Long> mentionedUsers,
-		List<Long> mentionedRoles, boolean mentionsEveryone) {
+		List<Long> mentionedRoles, boolean mentionsEveryone, OffsetDateTime receivedAt) {
 
 	public boolean backfill() {
 		return "BACKFILL".equals(origin);

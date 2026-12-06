@@ -42,6 +42,6 @@ class DiscordPropertiesTests {
 
 	@Test
 	void toStringNeverPrintsTheToken() {
-		assertThat(new DiscordProperties(true, "secret-token").toString()).doesNotContain("secret-token");
+		assertThat(new DiscordProperties(true, "secret-token", true).toString()).doesNotContain("secret-token");
 	}
 }

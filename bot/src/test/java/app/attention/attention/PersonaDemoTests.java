@@ -84,15 +84,17 @@ class PersonaDemoTests {
 	}
 
 	@Test
-	void outageReachesBackendAndDevopsFastAndNobodyElse_M5_exit() {
+	void outageReachesEveryoneWhoMustKnowFastAndNobodyElse_M5_exit() {
 		long start = System.nanoTime();
 		long msg = post("incidents", "m-engineer-paused", OUTAGE, List.of());
 		dispatcher.dispatchOnce();
 
+		// Backend and DevOps match redis/the channel; the PM follows "Incidents & outages" and a critical outage
+		// bypasses their digest-only mode. The designer can't see #incidents; the moderator has no matching setting.
 		assertThat(outcomes(msg)).containsEntry("p-backend", "IMMEDIATE").containsEntry("p-devops", "IMMEDIATE")
-				.containsEntry("p-pm", "INBOX")
+				.containsEntry("p-pm", "IMMEDIATE")
 				.doesNotContainKeys("p-designer", "p-moderator", "m-guest", "m-engineer-paused");
-		assertThat(dms.recipients()).containsExactlyInAnyOrder(g.member("p-backend"), g.member("p-devops"));
+		assertThat(dms.recipients()).containsExactlyInAnyOrder(g.member("p-backend"), g.member("p-devops"), g.member("p-pm"));
 		for (FakeDmSender.Sent s : dms.sent) {
 			assertThat(Duration.ofNanos(s.atNanos() - start)).as("ingest → DM handed to Discord").isLessThan(Duration.ofSeconds(2));
 			assertThat(s.message().text()).contains("Incidents & outages", "Production Redis is down", "Why you're seeing this");
@@ -111,7 +113,7 @@ class PersonaDemoTests {
 		dispatcher.dispatchOnce();
 		dispatcher.dispatchOnce();
 		assertThat(count(jdbc, "select count(*) from decision")).isEqualTo(3);
-		assertThat(dms.sent).hasSize(2);
+		assertThat(dms.sent).hasSize(3);
 	}
 
 	@Test
@@ -143,7 +145,7 @@ class PersonaDemoTests {
 		post("incidents", "m-engineer-paused", OUTAGE, List.of());
 		access.revoke(g.member("p-backend"));
 		dispatcher.dispatchOnce();
-		assertThat(dms.recipients()).containsExactly(g.member("p-devops"));
+		assertThat(dms.recipients()).containsExactlyInAnyOrder(g.member("p-devops"), g.member("p-pm"));
 		assertThat(jdbc.sql("select last_error from delivery_outbox where user_id = ?").param(g.member("p-backend")).query(String.class).single())
 				.isEqualTo("ACCESS_REVOKED");
 	}
@@ -154,15 +156,15 @@ class PersonaDemoTests {
 		ingest.onDelete(msg);
 		dispatcher.dispatchOnce();
 		assertThat(dms.sent).isEmpty();
-		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'CANCELLED' and last_error = 'SOURCE_DELETED'")).isEqualTo(2);
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'CANCELLED' and last_error = 'SOURCE_DELETED'")).isEqualTo(3);
 	}
 
 	@Test
 	void closedDmsAreRememberedAndNotRetried_V_DLV_04() {
-		dms.willReturn(new SendResult.DmClosed(), new SendResult.DmClosed());
+		dms.willReturn(new SendResult.DmClosed(), new SendResult.DmClosed(), new SendResult.DmClosed());
 		post("incidents", "m-engineer-paused", OUTAGE, List.of());
 		dispatcher.dispatchOnce();
-		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'FAILED_DM_CLOSED'")).isEqualTo(2);
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'FAILED_DM_CLOSED'")).isEqualTo(3);
 		assertThat(enrollments.find(g.guildId, g.member("p-backend")).orElseThrow().dmAvailable()).isFalse();
 	}
 
@@ -187,7 +189,11 @@ class PersonaDemoTests {
 		post("devops", "p-backend", "fyi the sev1 runbook moved", List.of());
 		post("incidents", "p-backend", "sev1: payments API not responding", List.of());
 		dispatcher.dispatchOnce();
-		assertThat(dms.recipients()).containsExactly(g.member("p-devops"));
-		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'PENDING' and next_attempt_at > now()")).isEqualTo(1);
+		// Each member got exactly one DM now; their second one waits for the 5-second gap.
+		assertThat(dms.recipients()).doesNotHaveDuplicates().contains(g.member("p-devops"));
+		long secondDms = count(jdbc, "select count(*) from delivery_outbox where status = 'PENDING' and next_attempt_at > now()");
+		assertThat(secondDms).isPositive();
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'PENDING' and next_attempt_at > now() and user_id = ?",
+				g.member("p-devops"))).isEqualTo(1);
 	}
 }

@@ -100,6 +100,7 @@ class LifecycleTests {
 
 	@Test
 	void digestArrivesOnceAtTheChosenLocalTime_F9() {
+		onlyPmDigests();
 		long msg = post("announcements", "p-backend", RELEASE);
 		assertThat(decision(pm, msg).outcome()).isEqualTo("DIGEST");
 		Instant today1600 = LocalDate.now(ZoneOffset.UTC).atTime(16, 5).toInstant(ZoneOffset.UTC);
@@ -116,6 +117,7 @@ class LifecycleTests {
 
 	@Test
 	void digestSkipsDeletedAndNoLongerVisibleItems() {
+		onlyPmDigests();
 		long deleted = post("announcements", "p-backend", RELEASE);
 		post("announcements", "p-backend", "v2.4 is live! Release notes in the changelog");
 		ingest.onDelete(deleted);
@@ -124,6 +126,11 @@ class LifecycleTests {
 		assertThat(digests.runDue(at)).as("nothing left to show").isZero();
 		assertThat(dms.sent).isEmpty();
 		assertThat(decisions.pendingDigest(g.guildId, pm)).as("hidden items are dropped").isEmpty();
+	}
+
+	/** Other personas' digests are marked as already sent today, so these tests look at the PM's digest only. */
+	void onlyPmDigests() {
+		jdbc.sql("update member_enrollment set last_digest_on = current_date + 1 where user_id <> ?").param(pm).update();
 	}
 
 	// ------------------------------------------------------------------ inbox and why (F10)
@@ -219,7 +226,7 @@ class LifecycleTests {
 	void editBeforeSendingReplacesTheDm_F5() {
 		long msg = post("incidents", "m-engineer-paused", OUTAGE);
 		edit(msg, "incidents", "m-engineer-paused", OUTAGE + " — rollback in progress");
-		assertThat(count(jdbc, "select count(*) from delivery_outbox where last_error = 'SUPERSEDED'")).isEqualTo(2);
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where last_error = 'SUPERSEDED'")).isEqualTo(3);
 		dispatcher.dispatchOnce();
 		// Backend and DevOps get exactly one DM, with the edited text (their first one was replaced, not lost).
 		assertThat(dms.recipients()).contains(backend, devops).doesNotHaveDuplicates();
@@ -247,10 +254,12 @@ class LifecycleTests {
 		dispatcher.clearRateLimits();
 		edit(msg, "devops", "p-backend", "sev1: redis is down, outage right now");
 		dispatcher.dispatchOnce();
-		assertThat(dms.sent).singleElement().satisfies(s -> {
-			assertThat(s.userId()).isEqualTo(devops);
-			assertThat(s.message().text()).startsWith("**Updated:**");
-		});
+		// DevOps was notified about the drill and gets one "Updated:" DM; backend (redis + follows incidents) gets a normal
+		// first DM about the now-critical incident.
+		assertThat(dms.sent.stream().filter(s -> s.userId() == devops).toList()).singleElement()
+				.satisfies(s -> assertThat(s.message().text()).startsWith("**Updated:**"));
+		assertThat(dms.sent.stream().filter(s -> s.userId() != devops).map(s -> s.message().text()))
+				.allSatisfy(t -> assertThat(t).doesNotStartWith("**Updated:**"));
 	}
 
 	@Test
@@ -258,7 +267,7 @@ class LifecycleTests {
 		long msg = post("incidents", "m-engineer-paused", OUTAGE);
 		ingest.onDelete(msg);
 		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'CANCELLED' and last_error = 'SOURCE_DELETED'"))
-				.as("cancelled without waiting for the dispatcher").isEqualTo(2);
+				.as("cancelled without waiting for the dispatcher").isEqualTo(3);
 	}
 
 	// ------------------------------------------------------------------ data deletion (F12, F13, retention)

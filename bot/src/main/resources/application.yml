@@ -14,6 +14,7 @@ attention:
   discord:
     enabled: true
     token: ${DISCORD_BOT_TOKEN:}
+    message-content-intent: ${ATTENTION_MESSAGE_CONTENT_INTENT:true}   # false = limited mode (F16)
   security:
     content-key: ${CONTENT_KEY:}   # base64 of 32 bytes: openssl rand -base64 32
   ingest:
@@ -36,15 +37,18 @@ attention:
     max-attempts: 5
 
 management:
+  metrics:
+    tags:
+      application: attention-bot
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
-      show-details: always   # local/dev only; restrict before exposing the port publicly
+      show-details: never    # component details only with --management.endpoint.health.show-details=always locally
       validate-group-membership: false   # 'discord' only exists when attention.discord.enabled=true
       group:
         readiness:

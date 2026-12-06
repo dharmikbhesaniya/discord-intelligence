@@ -23,13 +23,34 @@ public class SignalClassifier {
 	private final PhraseMatcher<String> urgency = new PhraseMatcher<>();      // term
 	private final PhraseMatcher<String> dampener = new PhraseMatcher<>();
 	private final PhraseMatcher<String> action = new PhraseMatcher<>();
+	private final PhraseMatcher<String> actionDampener = new PhraseMatcher<>();
 	private final PhraseMatcher<String> topics = new PhraseMatcher<>();       // topic id
+	private final PhraseMatcher<String> negatives = new PhraseMatcher<>();    // type cancelled by the phrase
+	/** Cues with no letters or digits (?, emoji): matched against the raw text, since tokenization drops symbols. */
+	private final java.util.List<String[]> symbolCues = new java.util.ArrayList<>();   // {type, symbol}
+	private final Map<String, Double> symbolUrgency = new java.util.HashMap<>();
 
 	public SignalClassifier(DefaultTopics defaultTopics) {
-		lex.types.forEach((type, tc) -> tc.cues().stream().filter(c -> !c.equals("?")).forEach(c -> typeCues.add(c, type + "|" + c)));
+		lex.types.forEach((type, tc) -> {
+			for (String c : tc.cues()) {
+				if (Tokens.of(c).isEmpty()) {
+					symbolCues.add(new String[] { type, c });
+				}
+				else {
+					typeCues.add(c, type + "|" + c);
+				}
+			}
+			tc.negativeCues().forEach(n -> negatives.add(n, type));
+		});
+		lex.dampeners.forEach((t, w) -> {
+			if (Tokens.of(t).isEmpty()) {
+				symbolUrgency.put(t, w);
+			}
+		});
 		lex.urgencyTerms.keySet().forEach(t -> urgency.add(t, t));
 		lex.dampeners.keySet().forEach(t -> dampener.add(t, t));
 		lex.actionTerms.keySet().forEach(t -> action.add(t, t));
+		lex.actionDampeners.keySet().forEach(t -> actionDampener.add(t, t));
 		defaultTopics.ids().forEach(id -> defaultTopics.terms(id).forEach(term -> topics.add(term, id)));
 	}
 
@@ -41,8 +62,13 @@ public class SignalClassifier {
 		for (String hit : typeCues.scan(tokens)) {
 			cueHits.merge(hit.substring(0, hit.indexOf('|')), 1, Integer::sum);
 		}
-		if (question) {
-			cueHits.merge("QUESTION", 1, Integer::sum);
+		for (String[] sc : symbolCues) {
+			if (text != null && text.contains(sc[1])) {
+				cueHits.merge(sc[0], 1, Integer::sum);
+			}
+		}
+		for (String cancelled : negatives.scan(tokens)) {
+			cueHits.remove(cancelled);                                        // e.g. "incident review call" is not an incident
 		}
 		String type = lex.defaultType;
 		double best = -1;
@@ -52,6 +78,16 @@ public class SignalClassifier {
 				best = w;
 				type = e.getKey();
 			}
+		}
+		// A request that @mentions someone is a request, even when it talks about a failure (not a new incident).
+		if (mentionsSomeone && cueHits.containsKey("DIRECT_REQUEST") && !"SECURITY_ALERT".equals(type)) {
+			type = "DIRECT_REQUEST";
+			best = lex.types.get(type).weight();
+		}
+		// A plain question about an event, meeting, release or announcement is a question.
+		if (isPlainQuestion(text, tokens) && List.of("EVENT", "MEETING", "RELEASE", "ANNOUNCEMENT", "DISCUSSION", "OTHER").contains(type)) {
+			type = "QUESTION";
+			best = lex.types.get(type).weight();
 		}
 		double confidence = 0.5;
 		if (!cueHits.isEmpty()) {
@@ -65,12 +101,50 @@ public class SignalClassifier {
 			}
 		}
 
-		double u = lex.urgencyBase + sum(urgency.scan(tokens), lex.urgencyTerms) + sum(dampener.scan(tokens), lex.dampeners);
-		double a = lex.actionBase + sum(action.scan(tokens), lex.actionTerms) + (mentionsSomeone ? lex.directMentionBonus : 0);
+		// Start from the event type's prior, then adjust by cue terms (V1 design: type sets the baseline, words move it).
+		Lexicons.TypeCues tc = lex.types.get(type);
+		double uPrior = tc == null ? lex.defaultUrgencyPrior : tc.urgencyPrior();
+		double aPrior = tc == null ? lex.defaultActionPrior : tc.actionPrior();
+		double u = uPrior + sum(urgency.scan(tokens), lex.urgencyTerms) + sum(dampener.scan(tokens), lex.dampeners);
+		u += timeProximity(text);
+		for (var e : symbolUrgency.entrySet()) {
+			if (text != null && text.contains(e.getKey())) {
+				u += e.getValue();
+			}
+		}
+		double a = aPrior + sum(action.scan(tokens), lex.actionTerms) + sum(actionDampener.scan(tokens), lex.actionDampeners)
+				+ (mentionsSomeone ? lex.directMentionBonus : 0);
 
 		List<String> found = topics.scan(tokens).stream().sorted().toList();
 		return new EventSignals(type, found, round(clamp(u)), round(clamp(a)), lex.significance.getOrDefault(type, 0.2),
 				round(confidence), "rules");
+	}
+
+	private static final java.util.regex.Pattern IN_MINUTES = java.util.regex.Pattern.compile("(?i)\\bin\\s+(\\d{1,3})\\s*(?:m|min|mins|minute|minutes)\\b");
+	private static final java.util.regex.Pattern IN_HOURS = java.util.regex.Pattern.compile("(?i)\\bin\\s+(\\d{1,2})\\s*(?:h|hr|hrs|hour|hours)\\b");
+
+	/** "closes in 45 minutes" is imminent (+0.5 within an hour); "in 2 hours" is soon (+0.35 within 3 hours). */
+	static double timeProximity(String text) {
+		if (text == null) {
+			return 0;
+		}
+		var m = IN_MINUTES.matcher(text);
+		if (m.find() && Integer.parseInt(m.group(1)) <= 60) {
+			return 0.5;
+		}
+		var h = IN_HOURS.matcher(text);
+		if (h.find() && Integer.parseInt(h.group(1)) <= 3) {
+			return 0.35;
+		}
+		return 0;
+	}
+
+	static final java.util.Set<String> INTERROGATIVES = java.util.Set.of("when", "where", "what", "why", "how", "who", "which", "is", "are",
+			"doe", "do", "anyone", "can", "could", "should", "will");
+
+	/** Ends with "?" and starts like a question ("When is…", "Does anyone…"). */
+	static boolean isPlainQuestion(String text, List<String> tokens) {
+		return text != null && text.strip().endsWith("?") && !tokens.isEmpty() && INTERROGATIVES.contains(tokens.get(0));
 	}
 
 	/** Significance prior of an event type from the policy file. */

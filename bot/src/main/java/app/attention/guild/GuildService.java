@@ -111,14 +111,14 @@ public class GuildService {
 
 	@Transactional
 	public GuildPolicy setIntelligenceEnabled(long guildId, long actorId, int expectedVersion, boolean enabled) {
-		bump(guildId, actorId, expectedVersion, "intelligence_enabled = " + enabled);
+		bump(guildId, actorId, expectedVersion, Map.of("intelligence_enabled", enabled));
 		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("intelligence_enabled", enabled));
 		return policy(guildId);
 	}
 
 	@Transactional
 	public GuildPolicy setAllowDm(long guildId, long actorId, int expectedVersion, boolean allowDm) {
-		bump(guildId, actorId, expectedVersion, "allow_dm = " + allowDm);
+		bump(guildId, actorId, expectedVersion, Map.of("allow_dm", allowDm));
 		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("allow_dm", allowDm));
 		return policy(guildId);
 	}
@@ -129,7 +129,7 @@ public class GuildService {
 	 */
 	@Transactional
 	public GuildPolicy setAllowModel(long guildId, long actorId, int expectedVersion, boolean allow) {
-		bump(guildId, actorId, expectedVersion, "allow_model = " + allow);
+		bump(guildId, actorId, expectedVersion, Map.of("allow_model", allow));
 		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("allow_model", allow));
 		return policy(guildId);
 	}
@@ -143,7 +143,7 @@ public class GuildService {
 		if (contentTtlHours < 0 || contentTtlHours > 72) {
 			throw new UserError("Message text can be kept for 0 to 72 hours.");
 		}
-		bump(guildId, actorId, expectedVersion, "retention_days = " + retentionDays + ", content_ttl_hours = " + contentTtlHours);
+		bump(guildId, actorId, expectedVersion, Map.of("retention_days", retentionDays, "content_ttl_hours", contentTtlHours));
 		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("retention_days", retentionDays, "content_ttl_hours", contentTtlHours));
 		return policy(guildId);
 	}
@@ -157,7 +157,7 @@ public class GuildService {
 		if (channelIds.size() > 25) {
 			throw new UserError("You can include at most 25 channels.");
 		}
-		bump(guildId, actorId, expectedVersion, null);
+		bump(guildId, actorId, expectedVersion, Map.of());
 		jdbc.sql("delete from guild_channel_policy where guild_id = ? and mode = 'INCLUDE'").param(guildId).update();
 		for (long channelId : channelIds) {
 			jdbc.sql("insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'INCLUDE')")
@@ -173,11 +173,24 @@ public class GuildService {
 		jdbc.sql("delete from guild_channel_policy where guild_id = ? and channel_id = ?").params(guildId, channelId).update();
 	}
 
+	/** Columns {@link #bump} may set. Column names never come from input; every value is a bound parameter. */
+	private static final Set<String> POLICY_COLUMNS = Set.of("intelligence_enabled", "allow_dm", "allow_model", "retention_days",
+			"content_ttl_hours");
+
 	/** V-CFG-04: optimistic lock; the change applies only if nobody saved in between. */
-	private void bump(long guildId, long actorId, int expectedVersion, String assignments) {
-		String set = (assignments == null ? "" : assignments + ", ") + "version = version + 1, updated_by = ?, updated_at = now()";
-		int n = jdbc.sql("update guild_policy set " + set + " where guild_id = ? and version = ?")
-				.params(actorId, guildId, expectedVersion).update();
+	private void bump(long guildId, long actorId, int expectedVersion, Map<String, Object> values) {
+		StringBuilder set = new StringBuilder();
+		java.util.List<Object> params = new java.util.ArrayList<>();
+		for (var e : new java.util.TreeMap<>(values).entrySet()) {
+			if (!POLICY_COLUMNS.contains(e.getKey())) {
+				throw new IllegalArgumentException("not a policy column: " + e.getKey());
+			}
+			set.append(e.getKey()).append(" = ?, ");
+			params.add(e.getValue());
+		}
+		params.addAll(java.util.List.of(actorId, guildId, expectedVersion));
+		int n = jdbc.sql("update guild_policy set " + set + "version = version + 1, updated_by = ?, updated_at = now() where guild_id = ? and version = ?")
+				.params(params.toArray()).update();
 		if (n == 0) {
 			throw new UserError(STALE);
 		}

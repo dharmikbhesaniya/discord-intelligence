@@ -10,10 +10,12 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param enabled connect to Discord; false only for tests and local runs without a token
  * @param token   bot token, from the DISCORD_BOT_TOKEN environment variable; never commit it
+ * @param messageContentIntent request the privileged Message Content intent. false = limited mode (F16): only messages
+ *                that mention the bot or are shared with "Track this" carry text
  */
 @Validated
 @ConfigurationProperties("attention.discord")
-public record DiscordProperties(@DefaultValue("true") boolean enabled, String token) {
+public record DiscordProperties(@DefaultValue("true") boolean enabled, String token, @DefaultValue("true") boolean messageContentIntent) {
 
 	@AssertTrue(message = "attention.discord.token is required when attention.discord.enabled=true (set DISCORD_BOT_TOKEN)")
 	public boolean isTokenPresentWhenEnabled() {

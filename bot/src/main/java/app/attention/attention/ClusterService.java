@@ -53,8 +53,12 @@ class ClusterService {
 		}
 		UUID id = (UUID) existing.get()[0];
 		double max = (double) existing.get()[1];
-		boolean escalation = s.urgency() >= max + 0.2;
-		String state = resolves ? "RESOLVED" : escalation ? "ESCALATED" : (String) existing.get()[2];
+		String previous = (String) existing.get()[2];
+		// A new non-resolution message after a resolution reopens the cluster, and that counts as an escalation
+		// ("it's down again" must reach people even if they were told about the first outage minutes ago).
+		boolean reopened = "RESOLVED".equals(previous) && !resolves;
+		boolean escalation = s.urgency() >= max + 0.2 || reopened;
+		String state = resolves ? "RESOLVED" : escalation ? "ESCALATED" : previous;
 		jdbc.sql("update event_cluster set last_seen = now(), max_urgency = greatest(max_urgency, ?), state = ? where cluster_id = ?")
 				.params(s.urgency(), state, id).update();
 		return new Assignment(id, escalation, resolves);

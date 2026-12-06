@@ -14,7 +14,8 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M5 — Decide & deliver** | **done, 182 tests passing**: rule-based understanding (E01 baseline), event clusters, event-type candidates, the decision table from the contract (Java reproduces all 39 golden cases), priority lanes + sweeper, transactional outbox, dispatcher with send-time checks, rate limits, retries and dead-letter, DMs with a preview, a link and "why you're seeing this". Persona demo: the outage reaches backend + DevOps in < 2 s, nobody else. Corpus: 92.4% of need-to-know reached, 10/10 pushes correct |
 | **M6 — Lifecycle** | **done, 201 tests passing**: daily digest at each member's local time, `/attention inbox` (paged), `/attention why <message link>`, signed **Useful / Not useful / Why?** buttons on every DM, "Not useful" → reason → *suggested* settings change applied only on **Apply**, edits re-evaluated (unsent DM replaced, "Updated:" only on escalation), deletes cancel pending DMs at once, `/attention forget` also removes decisions/deliveries/feedback, removed servers purged after retention, old messages expire. Acceptance gates 1–4, 6, 7 covered by tests |
 | **M7 — Optional AI model** | **done, 219 tests passing (1 skipped: real-Jev comparison, needs a key)**: provider-neutral model interface, TypeSafe Jev client (contract confirmed on docs.typesafe.ai), used only when the server admin enables it **and** rules are unsure; redacted input (no ids, secrets, emails; ≤ 1,000 chars), schema/range checks, 800 ms timeout, circuit breaker, per-server budget, called outside the DB transaction; model outage → rules, nothing lost (gate 5) |
-| M8–M9 | not started |
+| **M8 — Hardening & accuracy** | **done, 234 tests passing**: load 100/s + 300/s burst (p95 decision 5 ms, first DM ≤ 297 ms, 0 lost), 1-hour soak, 200-member fan-out, chaos tests, Prometheus metrics + 8 alert rules, security review, SBOM + vulnerability scan (no known issues), non-root container. Accuracy work on a separate development set; gate 8 beats a keyword bot (precision 0.902 vs 0.515, urgent recall 0.936 vs 0.795); limited mode + *Track this*. Plan audit: [implementation-audit.md](../docs/plan/implementation-audit.md) |
+| **M9 — Submission** | package ready: [docs/submission.md](docs/submission.md); demo video needs your live server |
 
 ## Layout
 
@@ -108,6 +109,26 @@ curl localhost:8080/actuator/health/readiness
      with a message link explains any decision. Calm-but-relevant messages arrive in one daily digest at your time.
 
 If the token is wrong the bot stops with "The provided token is invalid!". If the intents aren't enabled it stops with a hint naming the switches in step 3.
+
+## Run modes and operations
+
+| Setting (env var) | Default | Meaning |
+|---|---|---|
+| `DISCORD_BOT_TOKEN` | — | required unless `ATTENTION_DISCORD_ENABLED=false` |
+| `CONTENT_KEY` | — | required; `openssl rand -base64 32`; keep it stable |
+| `ATTENTION_MESSAGE_CONTENT_INTENT` | `true` | `false` = **limited mode** (no privileged intent): only messages that mention the bot or are shared with *Apps → Track this* are read |
+| `ATTENTION_MODEL_PROVIDER` / `TYPESAFE_API_KEY` | `rules` | `jev` enables the optional AI model (admins still opt in per server) |
+| `DB_URL` / `DB_USER` / `DB_PASSWORD` | local Compose | PostgreSQL connection |
+
+```bash
+./mvnw -DskipTests package                                  # jar (+ SBOM in target/classes/META-INF/sbom)
+CONTENT_KEY=... docker compose --profile app up -d --build  # bot + PostgreSQL in containers (non-root, distroless)
+docker compose --profile observability up -d               # Prometheus with ops/alerts.yml on :9090
+curl localhost:8080/actuator/prometheus                     # metrics (keep port 8080 private)
+./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.rate=100 -Dload.seconds=60   # load benchmark
+```
+
+Reports: [benchmark report](docs/benchmark-report.md) · [security review](docs/security-review.md) · [policy checklist](docs/policy-checklist.md) · [live permission checklist](docs/live-permission-checklist.md).
 
 ## Before going beyond the test server
 

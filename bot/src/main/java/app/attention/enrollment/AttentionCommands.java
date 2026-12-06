@@ -65,6 +65,13 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 	private final DefaultTopics topics;
 	private final SetupDrafts drafts;
 
+	private boolean limitedMode;
+
+	@org.springframework.beans.factory.annotation.Value("${attention.discord.message-content-intent:true}")
+	void setContentIntent(boolean contentIntent) {
+		this.limitedMode = !contentIntent;
+	}
+
 	AttentionCommands(EnrollmentService enrollments, ProfileService profiles, DefaultTopics topics, SetupDrafts drafts) {
 		this.enrollments = enrollments;
 		this.profiles = profiles;
@@ -103,7 +110,9 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 		switch (String.valueOf(event.getSubcommandName())) {
 			case "setup" -> {
 				drafts.take(new SetupDrafts.Key(g, u));
-				event.reply(new MessageCreateBuilder().setContent(CONSENT).setComponents(setupRows()).build()).setEphemeral(true).queue();
+				String text = limitedMode ? CONSENT + "\n\n⚠️ This bot runs in **limited mode**: it only reads messages that mention it, or that "
+						+ "members share with right-click → *Apps → Track this*." : CONSENT;
+				event.reply(new MessageCreateBuilder().setContent(text).setComponents(setupRows()).build()).setEphemeral(true).queue();
 			}
 			case "profile" -> {
 				Enrollment e = enrollments.requireEnrolled(g, u);

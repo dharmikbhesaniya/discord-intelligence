@@ -32,9 +32,15 @@ public class IngestService {
 	private final Set<Long> warnedEmptyContent = ConcurrentHashMap.newKeySet();
 	private final ApplicationEventPublisher events;
 
+	private final boolean limitedMode;
+	private final app.attention.enrollment.OptedInMembers optedInMembers;
+
 	IngestService(GuildService guilds, OptedInCounter optedIn, EventJournal journal, IngestProperties properties, MeterRegistry meters,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events, app.attention.enrollment.OptedInMembers optedInMembers,
+			@org.springframework.beans.factory.annotation.Value("${attention.discord.message-content-intent:true}") boolean contentIntent) {
 		this.events = events;
+		this.limitedMode = !contentIntent;
+		this.optedInMembers = optedInMembers;
 		this.guilds = guilds;
 		this.optedIn = optedIn;
 		this.journal = journal;
@@ -48,6 +54,11 @@ public class IngestService {
 
 	public IngestGate.Verdict onEdit(IncomingMessage m, boolean botCanViewSource) {
 		return handle(m, botCanViewSource, true);
+	}
+
+	/** Whether this message is already journaled with text (so "Track this" has nothing to add). */
+	public boolean hasText(long messageId) {
+		return journal.hasText(messageId);
 	}
 
 	/** Deletes are applied whatever the current policy: if we hold text for a deleted message, it goes now. */
@@ -73,15 +84,32 @@ public class IngestService {
 		}
 		boolean storeContent = verdict == IngestGate.Verdict.STORE;
 		int ttl = policy.get().contentTtlHours();
+		m = withOptedInMentionsOnly(m);
 		Optional<UUID> id = edit ? journal.edit(m, storeContent, ttl) : journal.create(m, storeContent, ttl);
 		if (storeContent && id.isPresent()) {
 			checkContentIntent(m);
 			int revision = edit ? journal.revisionOf(id.get()) : 1;
 			events.publishEvent(new MessageJournaled(new JournaledMessage(id.get(), m.guildId(), m.channelId(), m.threadId(),
 					m.messageId(), revision, edit ? "EDIT" : "CREATE", m.origin().name(), m.authorId(), m.createdAt(),
-					ContentNormalizer.normalize(m.content()), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone())));
+					ContentNormalizer.normalize(m.content()), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(),
+					java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))));
 		}
 		return verdict;
+	}
+
+	/**
+	 * V-PRIV-04: nothing about members who never opted in is stored beyond the author id. Mentions are only used to
+	 * reach opted-in members, so mentions of anyone else are dropped before journaling.
+	 */
+	private IncomingMessage withOptedInMentionsOnly(IncomingMessage m) {
+		if (m.mentionedUsers().isEmpty()) {
+			return m;
+		}
+		var members = optedInMembers.of(m.guildId());
+		var kept = m.mentionedUsers().stream().filter(members::contains).toList();
+		return kept.size() == m.mentionedUsers().size() ? m : new IncomingMessage(m.guildId(), m.channelId(), m.threadId(), m.messageId(),
+				m.authorId(), m.authorIsBot(), m.webhookId(), m.systemMessage(), m.createdAt(), m.editedAt(), m.content(), kept,
+				m.mentionedRoles(), m.mentionsEveryone(), m.replyToMessageId(), m.attachments(), m.embeds(), m.stickers(), m.origin());
 	}
 
 	/** V-ING-10: a human message with no text, files, embeds or stickers means the Message Content intent is missing. */
@@ -89,7 +117,7 @@ public class IngestService {
 		boolean empty = (m.content() == null || m.content().isBlank()) && m.attachments() == 0 && m.embeds() == 0 && m.stickers() == 0;
 		if (empty) {
 			meters.counter("attention.ingest.empty_content").increment();
-			if (warnedEmptyContent.add(m.guildId())) {
+			if (!limitedMode && warnedEmptyContent.add(m.guildId())) {
 				log.warn("Guild {}: received a message with no content at all. Is the MESSAGE CONTENT intent enabled?", m.guildId());
 			}
 		}

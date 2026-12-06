@@ -328,7 +328,8 @@ For each candidate: `enrollment == OPTED_IN` and `member != null` and `member.ha
 
 ### 6.7 Personal scoring
 - `R` = `max(topicMatch, channelLevel)`, where `topicMatch` = max over matched explicit interests of (topic weight × match strength) and `channelLevel` = HIGH 0.8 / MEDIUM 0.5 / LOW 0.2 / unset 0. The result stays in [0,1]. The model is used for relevance only if it's enabled and the case is ambiguous.
-- `X` from explicit preferences (ALWAYS 1.0; BOOST 0.6–0.9; follows author 0.7; event type selected in profile 0.6).
+- `X` from explicit preferences (ALWAYS 1.0; BOOST 0.6–0.9; follows author 0.7; event type selected in profile 0.6; channel marked important 0.6).
+- M8 refinements (measured on the corpus, finding P49–P50): a critical incident/security alert in an event type the member follows gets `R ≥ 0.8`; a request or task that @mentions other people caps a bystander's `A` at 0.3.
 - Compute `score` and apply the decision table ([README §4](README.md#4-canonical-scoring-spec-policy_version--1)). Produce `reason_codes` such as `TOPIC_MATCH:redis`, `CHANNEL_HIGH:#incidents`, `URGENCY_HIGH`, `FOLLOWS_AUTHOR`, `QUIET_HOURS_DEFERRED`, `COOLDOWN_MERGED`.
 
 ### 6.8 Decision → outbox (one transaction)

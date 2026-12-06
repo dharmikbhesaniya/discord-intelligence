@@ -78,19 +78,38 @@ public class Dispatcher implements SmartLifecycle {
 		global.refill();
 	}
 
-	/** Processes every delivery that is ready now. Returns how many were handled (sent, cancelled, failed or rescheduled). */
+	/**
+	 * Processes every delivery that is ready now, up to {@code concurrency} at a time (claimed in priority order).
+	 * Returns how many were handled (sent, cancelled, failed or rescheduled); returns after all of them finished.
+	 */
 	public int dispatchOnce() {
 		int handled = 0;
-		Optional<Claim> claim;
-		while ((claim = claimNext()).isPresent()) {
-			handle(claim.get());
-			handled++;
+		Semaphore slots = new Semaphore(Math.max(1, props.concurrency()));
+		try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+			Optional<Claim> claim;
+			while ((claim = claimNext()).isPresent()) {
+				Claim c = claim.get();
+				slots.acquireUninterruptibly();
+				pool.submit(() -> {
+					try {
+						handle(c);
+					}
+					catch (RuntimeException e) {
+						log.error("Delivery {} failed unexpectedly; retrying later", c.deliveryId(), e);
+						reschedule(c, BACKOFF[0], true);
+					}
+					finally {
+						slots.release();
+					}
+				});
+				handled++;
+			}
 		}
 		return handled;
 	}
 
 	record Claim(UUID deliveryId, UUID decisionId, long guildId, long userId, int attempts, UUID eventId, List<String> reasons,
-			String eventType, String kind) {
+			String eventType, String kind, boolean clusterResolved) {
 	}
 
 	private Optional<Claim> claimNext() {
@@ -102,9 +121,12 @@ public class Dispatcher implements SmartLifecycle {
 				returning o.delivery_id, o.decision_id, o.guild_id, o.user_id, o.attempts, o.kind,
 				    (select event_id from decision d where d.decision_id = o.decision_id),
 				    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id),
-				    (select components->>'event_type' from decision d where d.decision_id = o.decision_id)""")
+				    (select components->>'event_type' from decision d where d.decision_id = o.decision_id),
+				    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
+				              where d.decision_id = o.decision_id), false)""")
 				.query((rs, i) -> new Claim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getLong(4),
-						rs.getInt(5), rs.getObject(7, UUID.class), List.of(rs.getString(8).split(",")), rs.getString(9), rs.getString(6)))
+						rs.getInt(5), rs.getObject(7, UUID.class), List.of(rs.getString(8).split(",")), rs.getString(9), rs.getString(6),
+						rs.getBoolean(10)))
 				.optional();
 	}
 
@@ -115,6 +137,10 @@ public class Dispatcher implements SmartLifecycle {
 			return;
 		}
 		JournaledMessage m = msg.get();
+		if (c.clusterResolved() && "DM".equals(c.kind())) {
+			finish(c, "CANCELLED", "RESOLVED_BEFORE_SEND");                  // V-DEC-10: don't alert about something already fixed
+			return;
+		}
 		Optional<GuildPolicy> policy = guilds.activePolicy(c.guildId());
 		if (policy.isEmpty() || !policy.get().intelligenceEnabled() || !policy.get().allowDm()) {
 			finish(c, "CANCELLED", "DM_NOT_ALLOWED");
@@ -133,10 +159,14 @@ public class Dispatcher implements SmartLifecycle {
 			finish(c, "CANCELLED", "ACCESS_REVOKED");                          // auth #2
 			return;
 		}
-		Instant now = clock.instant();
-		Instant last = lastSentTo.get(c.userId());
-		if ((last != null && last.plusSeconds(props.perUserSeconds()).isAfter(now)) || !global.tryTake()) {
+		Instant slot = reservePerUserSlot(c.userId());
+		if (slot == null) {
 			reschedule(c, Duration.ofSeconds(props.perUserSeconds()), false);
+			return;
+		}
+		if (!global.tryTake()) {
+			lastSentTo.remove(c.userId(), slot);                               // give the member's slot back
+			reschedule(c, Duration.ofMillis(1000L / Math.max(1, props.globalPerSecond())), false);
 			return;
 		}
 		String guildName = guilds.name(c.guildId()).orElse("your server");
@@ -145,12 +175,20 @@ public class Dispatcher implements SmartLifecycle {
 			text = "**Updated:** " + text;
 		}
 		DmSender.SendResult result = sender.send(c.userId(), new DmSender.DmMessage(text, m.jumpUrl(), actions(c)));
+		if (!(result instanceof DmSender.SendResult.Sent)) {
+			lastSentTo.remove(c.userId(), slot);                               // nothing was delivered; don't block retries
+		}
 		switch (result) {
 			case DmSender.SendResult.Sent s -> {
-				lastSentTo.put(c.userId(), clock.instant());
 				jdbc.sql("update delivery_outbox set status = 'SENT', sent_at = now(), discord_message_id = ?, last_error = null where delivery_id = ?")
 						.params(s.discordMessageId(), c.deliveryId()).update();
 				meters.counter("attention.deliveries", "status", "SENT").increment();
+				if (m.receivedAt() != null) {
+					io.micrometer.core.instrument.Timer.builder("attention.delivery.latency")
+							.description("Message received by the bot → DM accepted by Discord")
+							.publishPercentileHistogram().register(meters)
+							.record(Duration.between(m.receivedAt().toInstant(), clock.instant()));
+				}
 			}
 			case DmSender.SendResult.DmClosed d -> {
 				enrollments.markDmUnavailable(c.guildId(), c.userId());
@@ -167,6 +205,21 @@ public class Dispatcher implements SmartLifecycle {
 				}
 			}
 		}
+	}
+
+	/** V-DLV-06: at most one DM per member per {@code perUserSeconds}; reserved atomically so parallel sends can't race. */
+	/** @return the reservation (to release it if nothing is sent), or null if the member's slot is taken */
+	private Instant reservePerUserSlot(long userId) {
+		Instant now = clock.instant();
+		boolean[] ok = { false };
+		lastSentTo.compute(userId, (u, last) -> {
+			if (last != null && last.plusSeconds(props.perUserSeconds()).isAfter(now)) {
+				return last;
+			}
+			ok[0] = true;
+			return now;
+		});
+		return ok[0] ? now : null;
 	}
 
 	/** Feedback buttons; ids are signed so they only work for this member and this decision (V-DLV-08). */

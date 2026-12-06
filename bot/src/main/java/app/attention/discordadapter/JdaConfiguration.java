@@ -34,7 +34,11 @@ class JdaConfiguration {
 	JDA jda(DiscordProperties properties, List<EventListener> listeners, ObjectProvider<MemberCacheFilter> cacheFilter,
 			ConfigurableApplicationContext context) {
 		MemberCacheFilter filter = cacheFilter.getIfAvailable(() -> (g, u) -> false);
-		return JDABuilder.createLight(properties.token(), INTENTS)
+		EnumSet<GatewayIntent> intents = EnumSet.copyOf(INTENTS);
+		if (!properties.messageContentIntent()) {
+			intents.remove(GatewayIntent.MESSAGE_CONTENT);                    // F16 limited mode
+		}
+		return JDABuilder.createLight(properties.token(), intents)
 				.enableCache(CacheFlag.MEMBER_OVERRIDES)
 				.setMemberCachePolicy(member -> filter.shouldCache(member.getGuild().getIdLong(), member.getIdLong()))
 				.setChunkingFilter(ChunkingFilter.NONE)

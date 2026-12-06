@@ -1,4 +1,7 @@
-# Local development database. Credentials are for local use only.
+# Local development. Credentials are for local use only.
+#   docker compose up -d                          → PostgreSQL only (run the bot with ./mvnw spring-boot:run)
+#   docker compose --profile app up -d --build    → PostgreSQL + the bot image (build the jar first)
+#   docker compose --profile observability up -d  → also Prometheus with the alert rules (http://localhost:9090)
 services:
   postgres:
     image: postgres:17
@@ -10,5 +13,39 @@ services:
       - "5432:5432"
     volumes:
       - attention-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U attention -d attention"]
+      interval: 5s
+      retries: 10
+
+  bot:
+    profiles: [app]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/attention
+      DB_USER: attention
+      DB_PASSWORD: attention
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      CONTENT_KEY: ${CONTENT_KEY:?set CONTENT_KEY (openssl rand -base64 32)}
+      ATTENTION_DISCORD_ENABLED: ${ATTENTION_DISCORD_ENABLED:-true}
+      ATTENTION_MODEL_PROVIDER: ${ATTENTION_MODEL_PROVIDER:-rules}
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+    ports:
+      - "8080:8080"
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
 volumes:
   attention-pg:

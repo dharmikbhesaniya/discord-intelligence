@@ -1,0 +1,80 @@
+{
+  "when" : "2026-12-06T13:23:56.994137Z",
+  "machine" : "Mac OS X aarch64, 10 CPUs",
+  "java" : "21.0.7",
+  "config" : {
+    "burstSeconds" : 10,
+    "sendDelayMs" : 150,
+    "seconds" : 60,
+    "burstRate" : 300,
+    "lanes" : "urgent 4 / normal 8 virtual threads",
+    "db" : "PostgreSQL 17 in Docker (Testcontainers)",
+    "rate" : 100
+  },
+  "phases" : {
+    "sustained" : {
+      "ingestAvgMicros" : 2040,
+      "achievedRate" : 100.0,
+      "targetRate" : 100,
+      "maxUnprocessedBacklog" : 1,
+      "ingestMaxMicros" : 12328,
+      "messages" : 6000
+    },
+    "burst" : {
+      "ingestAvgMicros" : 825,
+      "achievedRate" : 300.1,
+      "targetRate" : 300,
+      "maxUnprocessedBacklog" : 3,
+      "ingestMaxMicros" : 8610,
+      "messages" : 3000
+    }
+  },
+  "drainAfterLoadMs" : 203,
+  "unprocessedAtEnd" : 0,
+  "decisionLatencyMs" : {
+    "n" : 9981,
+    "p50" : 3,
+    "p95" : 5,
+    "p99" : 71,
+    "max" : 131
+  },
+  "firstDmPerMemberLatencyMs" : {
+    "n" : 4,
+    "p50" : 214,
+    "p95" : 291,
+    "p99" : 296,
+    "max" : 297
+  },
+  "fanout" : {
+    "members" : 200,
+    "sent" : 198,
+    "allSentAfterMs" : 60016,
+    "latencyMs" : {
+      "n" : 198,
+      "p50" : 3467,
+      "p95" : 6333,
+      "p99" : 6493,
+      "max" : 6494
+    }
+  },
+  "dmLatencyMs" : {
+    "n" : 208,
+    "p50" : 3543,
+    "p95" : 6333,
+    "p99" : 11197,
+    "max" : 12726
+  },
+  "outcomes" : {
+    "DIGEST" : 3160,
+    "IMMEDIATE" : 208,
+    "INBOX" : 3757,
+    "SUPPRESS" : 2856
+  },
+  "outbox" : {
+    "SENT" : 208
+  },
+  "heapUsedAfterGcMiB" : 41,
+  "processRssMiB" : 304,
+  "cpuSeconds" : 19.808513,
+  "note" : "Process figures include the JUnit/Spring test runtime and Testcontainers client, not only the bot."
+}

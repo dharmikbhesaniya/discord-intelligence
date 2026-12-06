@@ -34,7 +34,16 @@ class InteractionRouter extends ListenerAdapter {
 	private final Map<String, ComponentHandler> componentsByPrefix;
 	private final Map<String, SubcommandContributor> contributed;     // "command/subcommand" → contributor
 
+	private final Map<String, MessageCommandHandler> messageCommands;
+
 	InteractionRouter(List<SlashCommandHandler> commands, List<ComponentHandler> components, List<SubcommandContributor> contributors) {
+		this(commands, components, contributors, List.of());
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	InteractionRouter(List<SlashCommandHandler> commands, List<ComponentHandler> components, List<SubcommandContributor> contributors,
+			List<MessageCommandHandler> messageCommands) {
+		this.messageCommands = messageCommands.stream().collect(Collectors.toMap(MessageCommandHandler::name, Function.identity()));
 		this.commands = commands;
 		this.commandsByName = commands.stream().collect(Collectors.toMap(SlashCommandHandler::name, Function.identity()));
 		this.componentsByPrefix = components.stream().collect(Collectors.toMap(ComponentHandler::prefix, Function.identity()));
@@ -61,7 +70,8 @@ class InteractionRouter extends ListenerAdapter {
 
 	private void register(Guild guild) {
 		guild.updateCommands()
-				.addCommands(commands.stream().map(this::definitionOf).toList())
+				.addCommands(java.util.stream.Stream.concat(commands.stream().map(this::definitionOf),
+						messageCommands.values().stream().map(MessageCommandHandler::definition)).toList())
 				.queue(ok -> log.info("Registered {} command(s) in guild {}", ok.size(), guild.getId()),
 						err -> log.warn("Command registration failed in guild {}: {}", guild.getId(), err.getMessage()));
 	}
@@ -82,6 +92,16 @@ class InteractionRouter extends ListenerAdapter {
 				handler.handle(event);
 			}
 		});
+	}
+
+	@Override
+	public void onMessageContextInteraction(net.dv8tion.jda.api.events.interaction.command.MessageContextInteractionEvent event) {
+		MessageCommandHandler handler = messageCommands.get(event.getName());
+		if (handler == null) {
+			event.reply("Unknown command.").setEphemeral(true).queue();
+			return;
+		}
+		run(event, "message command " + event.getName(), () -> handler.handle(event));
 	}
 
 	@Override

@@ -11,6 +11,8 @@ public class SwitchableAccess implements MemberAccess {
 
 	private final FixtureGuild fixture;
 	private final Set<Long> revoked = new HashSet<>();
+	/** Load tests: synthetic members not in the fixture can see everything. */
+	public volatile boolean allowUnknownMembers = false;
 
 	public SwitchableAccess(FixtureGuild fixture) {
 		this.fixture = fixture;
@@ -22,11 +24,16 @@ public class SwitchableAccess implements MemberAccess {
 
 	public synchronized void reset() {
 		revoked.clear();
+		allowUnknownMembers = false;
 	}
 
 	@Override
 	public synchronized Access canView(long guildId, long userId, long channelId, Long threadId) {
-		return revoked.contains(userId) ? Access.DENIED : fixture.canView(guildId, userId, channelId, threadId);
+		if (revoked.contains(userId)) {
+			return Access.DENIED;
+		}
+		Access a = fixture.canView(guildId, userId, channelId, threadId);
+		return a == Access.UNKNOWN && allowUnknownMembers ? Access.ALLOWED : a;
 	}
 
 	@Override

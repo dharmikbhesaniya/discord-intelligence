@@ -108,10 +108,10 @@ All values are **initial parameters to be tuned on the labeled evaluation set**,
 | Signal | Level | Source (bot) | Source (native) |
 |---|---|---|---|
 | `urgency` U | event | lexicon + time expressions; optional model | model |
-| `actionability` A | event | direct request / assignment / question patterns; optional model | model |
+| `actionability` A (M8: capped at 0.3 for members *not* mentioned in a request/task addressed to others) | event | direct request / assignment / question patterns; optional model | model |
 | `significance` S | event | event-type prior (incident 0.9, social 0.1…) | E-Score (§native) |
-| `relevance` R | user | overlap of event topics/channel/type with the user's **declared** interests; optional model for ambiguous cases | learned R-Score |
-| `explicit` X | user | strongest matching explicit preference: ALWAYS rule 1.0, BOOST rule 0.6–0.9, follows author 0.7, event type selected in profile 0.6, none 0 | same |
+| `relevance` R (M8: for a **critical** incident/security alert in an event type the member follows, R ≥ 0.8) | user | overlap of event topics/channel/type with the user's **declared** interests; optional model for ambiguous cases | learned R-Score |
+| `explicit` X | user | strongest matching explicit preference: ALWAYS rule 1.0, BOOST rule 0.6–0.9, follows author 0.7, event type selected in profile 0.6, channel marked important 0.6 (M8), none 0 | same |
 | `confidence` C | event | rule certainty or model confidence | model calibration |
 
 ### 4.2 Attention score (bot) — one formula

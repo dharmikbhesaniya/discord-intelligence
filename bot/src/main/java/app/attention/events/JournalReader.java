@@ -27,7 +27,7 @@ public class JournalReader {
 	public Optional<JournaledMessage> find(UUID eventId) {
 		return jdbc.sql("""
 				select event_id, guild_id, channel_id, thread_id, message_id, revision, op, origin, author_id, created_at,
-				       content_enc, mentions::text
+				       content_enc, mentions::text, received_at
 				from source_event where event_id = ?""")
 				.param(eventId)
 				.query((rs, i) -> {
@@ -36,7 +36,8 @@ public class JournalReader {
 					return new JournaledMessage(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3),
 							(Long) rs.getObject(4), rs.getLong(5), rs.getInt(6), rs.getString(7), rs.getString(8), rs.getLong(9),
 							rs.getObject(10, OffsetDateTime.class), enc == null ? null : cipher.decrypt(enc),
-							ids(m.get("users")), ids(m.get("roles")), m.has("everyone") && m.get("everyone").asBoolean());
+							ids(m.get("users")), ids(m.get("roles")), m.has("everyone") && m.get("everyone").asBoolean(),
+							rs.getObject(13, OffsetDateTime.class));
 				})
 				.optional();
 	}
@@ -51,6 +52,27 @@ public class JournalReader {
 	public boolean markProcessed(UUID eventId, String signalsJson, UUID clusterId) {
 		return jdbc.sql("update source_event set processed_at = now(), signals = ?::jsonb, cluster_id = ? where event_id = ? and processed_at is null")
 				.params(signalsJson, clusterId, eventId).update() == 1;
+	}
+
+	/** Backlog for monitoring: revisions not processed yet, and expired text not purged yet (V-PRIV-02, must stay ~0). */
+	public long unprocessedCount() {
+		return jdbc.sql("select count(*) from source_event where processed_at is null").query(Long.class).single();
+	}
+
+	public long expiredTextPending() {
+		return jdbc.sql("select count(*) from source_event where content_enc is not null and content_expires_at <= now() - interval '15 minutes'")
+				.query(Long.class).single();
+	}
+
+	/** Urgency and type recorded for the previous revision of a message (edits), if it was processed. */
+	public Optional<double[]> previousUrgencyAndSeverity(long messageId, int revision) {
+		return jdbc.sql("""
+				select (signals->>'urgency')::float8, signals->>'eventType' from source_event
+				where message_id = ? and revision < ? and signals is not null order by revision desc limit 1""")
+				.params(messageId, revision)
+				.query((rs, i) -> new double[] { rs.getDouble(1),
+						"INCIDENT".equals(rs.getString(2)) || "SECURITY_ALERT".equals(rs.getString(2)) ? 1 : 0 })
+				.optional();
 	}
 
 	/** V-DLV-02: true if the message has a DELETE revision. */

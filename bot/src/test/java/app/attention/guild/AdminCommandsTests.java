@@ -30,7 +30,7 @@ class AdminCommandsTests {
 
 	@Test
 	void commandIsGuildOnlyAndHiddenFromNonAdminsByDefault() {
-		var def = new AdminCommands(null, null, "rules").definition();
+		var def = new AdminCommands(null, null, "rules", true).definition();
 		assertThat(def.getName()).isEqualTo("admin");
 		assertThat(def.getContexts()).containsExactly(InteractionContextType.GUILD);
 		assertThat(def.getDefaultPermissions().getPermissionsRaw()).isEqualTo(Permission.MANAGE_SERVER.getRawValue());
@@ -61,6 +61,12 @@ class AdminCommandsTests {
 		String text = new StatusReport("dev", 42, 1, Duration.ofSeconds(3725), "Acme Engineering (test)", true, 3, 5).format();
 		assertThat(text).contains("Acme Engineering (test)", "Intelligence: on", "Channels the bot may read: 3",
 				"Members opted in: 5", "42 ms", "1h 2m 5s");
+	}
+
+	@Test
+	void statusSaysWhenTheBotRunsInLimitedMode_F16() {
+		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, 1, 1, true).format()).contains("Reading mode: limited", "Track this");
+		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, 1, 1, false).format()).contains("Reading mode: full");
 	}
 
 	@Test
