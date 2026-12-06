@@ -69,6 +69,10 @@ public class GuildService {
 				.optional();
 	}
 
+	public Optional<String> name(long guildId) {
+		return jdbc.sql("select name from guild where guild_id = ?").param(guildId).query(String.class).optional();
+	}
+
 	/** V-ENR-01: members can only opt in where an admin enabled the bot. */
 	public boolean isEnabled(long guildId) {
 		return jdbc.sql("""

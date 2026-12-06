@@ -1,4 +1,4 @@
-package app.attention.candidates;
+package app.attention.text;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

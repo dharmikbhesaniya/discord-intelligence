@@ -51,11 +51,7 @@ class CorpusCandidatesTests {
 		TestData.clean(jdbc);
 		optedInCache.clear();
 		indexCache.clear();
-		guilds.installed(g.guildId, "Acme Engineering (test)");
-		guilds.setIntelligenceEnabled(g.guildId, 1, 1, true);
-		for (String key : g.optedInKeys()) {
-			setUpPersona(key);
-		}
+		app.attention.FixtureSetup.install(g, guilds, enrollments, profiles);
 		long paused = g.member("m-engineer-paused");
 		long guest = g.member("m-guest");
 		long designer = g.member("p-designer");
@@ -115,38 +111,6 @@ class CorpusCandidatesTests {
 	 * in M5. Raise this floor when M5 adds event-type candidates.
 	 */
 	static final double RECALL_FLOOR = 0.85;
-
-	private void setUpPersona(String key) {
-		long id = g.member(key);
-		JsonNode p = g.profile(key);
-		Set<String> watched = new LinkedHashSet<>(p.get("topics").propertyNames());
-		Set<String> eventTypes = new LinkedHashSet<>(p.get("event_types").valueStream().map(JsonNode::asString).toList());
-		enrollments.optIn(g.guildId, id, false, watched, eventTypes, Enrollment.DeliveryMode.IMMEDIATE);
-		Set<String> muted = new LinkedHashSet<>();
-		List<String> always = new ArrayList<>();
-		for (JsonNode rule : p.get("rules")) {
-			String v = rule.get("value").asString();
-			switch (rule.get("kind").asString() + "/" + rule.get("action").asString()) {
-				case "TOPIC/NEVER" -> muted.add(v);
-				case "KEYWORD/ALWAYS" -> always.add(v);
-				default -> throw new IllegalStateException("unhandled fixture rule " + rule);
-			}
-		}
-		profiles.setTopics(g.guildId, id, watched, muted);
-		List<String> keywords = new ArrayList<>(p.get("keywords").valueStream().map(JsonNode::asString).toList());
-		profiles.setKeywords(g.guildId, id, keywords, always);
-		List<ChannelChoice> high = new ArrayList<>(), ignore = new ArrayList<>();
-		p.get("channels").properties().forEach(e -> {
-			long ch = g.channel(e.getKey());
-			ChannelChoice c = new ChannelChoice(ch, e.getKey(), g.canView(id, ch));
-			switch (e.getValue().asString()) {
-				case "HIGH" -> high.add(c);
-				case "IGNORE" -> ignore.add(c);
-				default -> { }                                         // MEDIUM/LOW are not member settings in V1
-			}
-		});
-		profiles.setChannels(g.guildId, id, high, ignore);
-	}
 
 	private static String top(List<String> items) {
 		var counts = new java.util.TreeMap<Long, List<String>>(java.util.Comparator.reverseOrder());

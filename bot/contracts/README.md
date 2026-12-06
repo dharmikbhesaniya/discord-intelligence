@@ -8,7 +8,7 @@ The single source of truth that every implementation (Java bot, optional Rust ch
 | `schemas/*.schema.json` | JSON Schemas: `source-event/1`, `event-signals/1`, `decision/1`, plus the two golden-case formats | humans |
 | `lexicon/*.json` | Default topics, event-type cues, urgency/actionability terms for the rule-only classifier | humans |
 | `fixtures/guild.json` | Fictional test guild: 9 channels, 5 roles, 5 opted-in personas with profiles, 2 members who are not enrolled | humans |
-| `golden/decision-cases.json` | 33 hand-computed decision-table cases; every outcome and reason code is covered | humans |
+| `golden/decision-cases.json` | 39 hand-computed decision-table cases (policy v2); every outcome and reason code is covered | humans |
 | `golden/understanding-cases.json` | 40 hand-labeled messages → expected event type, topics, urgency/actionability bands (incl. adversarial jokes and prompt injection) | humans |
 | `corpus/templates.json` | Hand-written message templates with intent labels | humans |
 | `corpus/corpus.jsonl` | 1,000 rows (960 creates, 25 edits, 15 deletes) generated from the templates | `tools/generate_corpus.py` |

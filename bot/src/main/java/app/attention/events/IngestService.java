@@ -11,6 +11,7 @@ import app.attention.guild.OptedInCounter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,8 +30,11 @@ public class IngestService {
 	private final Set<Long> allowedWebhooks;
 	private final MeterRegistry meters;
 	private final Set<Long> warnedEmptyContent = ConcurrentHashMap.newKeySet();
+	private final ApplicationEventPublisher events;
 
-	IngestService(GuildService guilds, OptedInCounter optedIn, EventJournal journal, IngestProperties properties, MeterRegistry meters) {
+	IngestService(GuildService guilds, OptedInCounter optedIn, EventJournal journal, IngestProperties properties, MeterRegistry meters,
+			ApplicationEventPublisher events) {
+		this.events = events;
 		this.guilds = guilds;
 		this.optedIn = optedIn;
 		this.journal = journal;
@@ -69,6 +73,11 @@ public class IngestService {
 		Optional<UUID> id = edit ? journal.edit(m, storeContent, ttl) : journal.create(m, storeContent, ttl);
 		if (storeContent && id.isPresent()) {
 			checkContentIntent(m);
+			if (!edit) {
+				events.publishEvent(new MessageJournaled(new JournaledMessage(id.get(), m.guildId(), m.channelId(), m.threadId(),
+						m.messageId(), 1, "CREATE", m.origin().name(), m.authorId(), m.createdAt(), ContentNormalizer.normalize(m.content()),
+						m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone())));
+			}
 		}
 		return verdict;
 	}

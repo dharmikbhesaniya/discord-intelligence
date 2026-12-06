@@ -8,6 +8,7 @@ public enum Reason {
 	KEYWORD(0.8),
 	TOPIC(0.8),
 	CHANNEL_HIGH(0.8),
+	EVENT_TYPE(0.6),
 	EVERYONE_MENTIONED(0.3);
 
 	public final double strength;

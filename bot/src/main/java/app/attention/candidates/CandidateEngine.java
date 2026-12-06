@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import app.attention.authorization.MemberAccess;
+import app.attention.text.Tokens;
 import org.springframework.stereotype.Service;
 
 /**
@@ -58,6 +59,9 @@ public class CandidateEngine {
 			index.members.forEach(user -> add(found, user, Reason.EVERYONE_MENTIONED, null));
 		}
 		index.highChannels.getOrDefault(in.channelId(), Set.of()).forEach(user -> add(found, user, Reason.CHANNEL_HIGH, null));
+		if (in.eventType() != null) {
+			index.eventTypes.getOrDefault(in.eventType(), Set.of()).forEach(user -> add(found, user, Reason.EVENT_TYPE, in.eventType()));
+		}
 
 		Set<Long> ignored = index.ignoredChannels.getOrDefault(in.channelId(), Set.of());
 		int excluded = 0;

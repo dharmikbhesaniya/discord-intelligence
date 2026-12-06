@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import app.attention.profile.Profile;
+import app.attention.text.PhraseMatcher;
 
 /**
  * A server's compiled rules (blueprint §6.5): one phrase matcher for every opted-in member's topics and
@@ -23,6 +24,7 @@ final class RuleIndex {
 	final PhraseMatcher<Target> phrases = new PhraseMatcher<>();
 	final Map<Long, Set<Long>> highChannels = new HashMap<>();
 	final Map<Long, Set<Long>> ignoredChannels = new HashMap<>();
+	final Map<String, Set<Long>> eventTypes = new HashMap<>();
 
 	private RuleIndex(Set<Long> members) {
 		this.members = Set.copyOf(members);
@@ -51,6 +53,7 @@ final class RuleIndex {
 			}
 			p.keywords().forEach(k -> index.phrases.add(k, new Target(user, Kind.KEYWORD, k)));
 			p.alwaysKeywords().forEach(k -> index.phrases.add(k, new Target(user, Kind.ALWAYS, k)));
+			p.eventTypes().forEach(t -> index.eventTypes.computeIfAbsent(t, k -> new HashSet<>()).add(user));
 			p.channels().forEach((channel, level) -> (level == Profile.ChannelLevel.HIGH ? index.highChannels : index.ignoredChannels)
 					.computeIfAbsent(channel, c -> new HashSet<>()).add(user));
 		});

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "policy_version": 1,
+  "policy_version": 2,
   "description": "Golden decision cases for the decision table (docs/plan/README.md section 4). Inputs are already-computed signals; expected values were computed by hand. Every implementation (Java bot, Rust challenger) must reproduce these exactly.",
   "cases": [
     {
@@ -713,6 +713,132 @@
           "SCORE_DIGEST"
         ],
         "score": 0.758
+      }
+    },
+    {
+      "id": "D034",
+      "description": "Own topic in an important channel, nothing urgent: relevance floor lifts SUPPRESS to INBOX",
+      "input": {
+        "event_type": "DISCUSSION",
+        "U": 0.1,
+        "A": 0.05,
+        "C": 0.75,
+        "R": 0.8,
+        "X": 0.0,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "SCORE_SUPPRESS",
+          "RELEVANCE_FLOOR_INBOX"
+        ],
+        "score": 0.325
+      }
+    },
+    {
+      "id": "D035",
+      "description": "Strong match plus a followed event type: floor lifts to DIGEST",
+      "input": {
+        "event_type": "DECISION",
+        "U": 0.1,
+        "A": 0.05,
+        "C": 0.75,
+        "R": 0.8,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_SUPPRESS",
+          "RELEVANCE_FLOOR_DIGEST"
+        ],
+        "score": 0.445
+      }
+    },
+    {
+      "id": "D036",
+      "description": "Followed event type alone (no topic/channel match): INBOX",
+      "input": {
+        "event_type": "MEETING",
+        "U": 0.3,
+        "A": 0.05,
+        "C": 0.75,
+        "R": 0.0,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "SCORE_SUPPRESS",
+          "RELEVANCE_FLOOR_INBOX"
+        ],
+        "score": 0.255
+      }
+    },
+    {
+      "id": "D037",
+      "description": "Weak match (everyone-mention only) is not lifted",
+      "input": {
+        "event_type": "ANNOUNCEMENT",
+        "U": 0.1,
+        "A": 0.05,
+        "C": 0.75,
+        "R": 0.3,
+        "X": 0.0,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "SCORE_SUPPRESS"
+        ],
+        "score": 0.15
+      }
+    },
+    {
+      "id": "D038",
+      "description": "Floors never apply to social chatter",
+      "input": {
+        "event_type": "SOCIAL",
+        "U": 0.1,
+        "A": 0.05,
+        "C": 0.75,
+        "R": 0.8,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "SCORE_SUPPRESS"
+        ],
+        "score": 0.445
+      }
+    },
+    {
+      "id": "D039",
+      "description": "Floors never create a push: a DIGEST-floor message in QUIET mode goes to the inbox",
+      "input": {
+        "event_type": "DECISION",
+        "U": 0.1,
+        "A": 0.05,
+        "C": 0.75,
+        "R": 0.8,
+        "X": 0.6,
+        "user": {
+          "delivery_mode": "QUIET"
+        }
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "RELEVANCE_FLOOR_DIGEST",
+          "QUIET_MODE_INBOX"
+        ],
+        "score": 0.445
       }
     }
   ]

@@ -18,6 +18,13 @@ attention:
     content-key: ${CONTENT_KEY:}   # base64 of 32 bytes: openssl rand -base64 32
   ingest:
     allowed-webhook-ids: []        # webhooks treated like members (e.g. monitoring alerts, demo feed)
+  pipeline:
+    async: true
+  delivery:
+    dispatcher-enabled: true
+    global-per-second: 30
+    per-user-seconds: 5
+    max-attempts: 5
 
 management:
   endpoints:

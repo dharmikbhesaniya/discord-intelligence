@@ -1,4 +1,4 @@
-package app.attention.candidates;
+package app.attention.text;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -10,12 +10,12 @@ import java.util.Set;
  * Whole-word phrase lookup: every phrase is stored by its token sequence, and a message is scanned once by
  * looking up its 1..N-word windows. Cost grows with message length, not with the number of rules.
  */
-final class PhraseMatcher<T> {
+public final class PhraseMatcher<T> {
 
 	private final Map<String, Set<T>> byPhrase = new HashMap<>();
 	private int maxWords = 1;
 
-	void add(String phrase, T target) {
+	public void add(String phrase, T target) {
 		String key = Tokens.key(phrase);
 		if (key.isEmpty()) {
 			return;
@@ -24,7 +24,7 @@ final class PhraseMatcher<T> {
 		maxWords = Math.max(maxWords, key.split(" ").length);
 	}
 
-	Set<T> scan(List<String> tokens) {
+	public Set<T> scan(List<String> tokens) {
 		Set<T> hits = new HashSet<>();
 		for (int i = 0; i < tokens.size(); i++) {
 			StringBuilder window = new StringBuilder();
@@ -42,7 +42,7 @@ final class PhraseMatcher<T> {
 		return hits;
 	}
 
-	int size() {
+	public int size() {
 		return byPhrase.size();
 	}
 }

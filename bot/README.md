@@ -11,7 +11,8 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M2 — Config & enrollment** | **done, 69 tests passing** (integration tests on real PostgreSQL via Testcontainers): Flyway schema, `/admin setup` (on/off, channels, DMs, retention, stale-edit protection), `/attention setup` with consent, `/attention topics|keywords|channels|events|notifications|profile|pause|resume|forget`, audit log, member-left handling |
 | **M3 — Ingestion** | **done, 96 tests passing**: message journal (one row per revision), AES-256-GCM text encryption with expiry and a purge job, ingestion checks V-ING-01…10, edits (stale/no-op skipped), deletes (text wiped at once), thread/forum handling, catch-up after restarts (≤ 100 messages / 1 h per channel), full M0 corpus replay test |
 | **M4 — Candidates & access** | **done, 121 tests passing**: compiled per-server rule index (whole-word phrase matching on topics/keywords), candidates from topics, keywords, always-keywords, mentions, role mentions, @everyone and important channels; muted topics / ignored channels / author removed; access check fails closed incl. private-thread membership; only opted-in members cached by JDA and loaded on startup; corpus baseline: recall 0.856 vs labels, 0.93 candidates per message, zero unauthorized candidates. Live check: [docs/live-permission-checklist.md](docs/live-permission-checklist.md) |
-| M5–M9 | not started |
+| **M5 — Decide & deliver** | **done, 182 tests passing**: rule-based understanding (E01 baseline), event clusters, event-type candidates, the decision table from the contract (Java reproduces all 39 golden cases), priority lanes + sweeper, transactional outbox, dispatcher with send-time checks, rate limits, retries and dead-letter, DMs with a preview, a link and "why you're seeing this". Persona demo: the outage reaches backend + DevOps in < 2 s, nobody else. Corpus: 92.4% of need-to-know reached, 10/10 pushes correct |
+| M6–M9 | not started |
 
 ## Layout
 
@@ -26,6 +27,10 @@ bot/
  │   ├─ events/           message journal: ingestion checks, encryption, edits/deletes, purge, catch-up
  │   ├─ authorization/    can this member see the message now? (JDA state, private threads, fail closed)
  │   ├─ candidates/       compiled rule index and candidate selection
+ │   ├─ text/             shared tokenizer and phrase matcher
+ │   ├─ understanding/    rule-based event type, topics, urgency, actionability
+ │   ├─ attention/        decision table (policy contract), clusters, pipeline lanes + sweeper
+ │   ├─ delivery/         outbox, dispatcher, DM composer and sender
  │   └─ audit/            audit log (ids and counts only)
  ├─ src/main/resources/db/migration/   Flyway SQL
  ├─ compose.yaml          local PostgreSQL 17
@@ -87,7 +92,11 @@ curl localhost:8080/actuator/health/readiness
      `docker compose exec postgres psql -U attention -c "select message_id, revision, op, content_enc is not null as has_text from source_event"`.
      Messages in channels you didn't include are never stored.
 
-   No notifications are sent yet — deciding and sending arrive in M4–M5.
+   - **Get a notification (M5):** as a member watching topic `redis` with "Incidents & outages" selected, have another
+     account post `Production Redis is down, checkout API returning 500 errors` in an included channel you can see.
+     You get a DM within a couple of seconds: what happened, where, a short preview, **Open message**, and
+     *Why you're seeing this*. Members who can't see the channel, or don't match, get nothing.
+   - Feedback buttons, digests, `/inbox` and edit/delete handling arrive in M6.
 
 If the token is wrong the bot stops with "The provided token is invalid!". If the intents aren't enabled it stops with a hint naming the switches in step 3.
 

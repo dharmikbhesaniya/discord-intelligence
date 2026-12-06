@@ -207,6 +207,14 @@ def decide(inp):
     else:
         outcome = "SUPPRESS"; reasons.append("SCORE_SUPPRESS")
 
+    # Part 1b - relevance floors (policy v2): lift SUPPRESS/INBOX for explicit matches, never for low-significance types
+    fl = policy.get("relevance_floors")
+    if fl and outcome in ("SUPPRESS", "INBOX") and D(policy["significance_prior"][et]) > D(policy["low_significance"]["max_significance"]):
+        if R >= D(fl["digest_min_relevance"]) and X >= D(fl["digest_min_explicit"]):
+            outcome = "DIGEST"; reasons.append("RELEVANCE_FLOOR_DIGEST")
+        elif outcome == "SUPPRESS" and max(R, X) >= D(fl["inbox_min_match"]):
+            outcome = "INBOX"; reasons.append("RELEVANCE_FLOOR_INBOX")
+
     # Part 2 - downgrades, in order, only while IMMEDIATE
     if outcome == "IMMEDIATE":
         mode = u["delivery_mode"]

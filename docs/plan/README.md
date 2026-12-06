@@ -127,6 +127,8 @@ if S ≤ 0.2 (SOCIAL / OTHER) and no ALWAYS rule:  score = min(score, 0.64)   # 
 
 ### 4.3 Decision table
 
+**Current: `policy_version = 2`** (v1 plus the relevance floors in Part 1b).
+
 **Part 1 — base outcome:** the first matching row wins.
 
 | Step | Condition | Base outcome |
@@ -139,6 +141,15 @@ if S ≤ 0.2 (SOCIAL / OTHER) and no ALWAYS rule:  score = min(score, 0.64)   # 
 | 6 | `0.65 ≤ score < 0.85` | `DIGEST` |
 | 7 | `0.45 ≤ score < 0.65` | `INBOX` (visible in `/inbox`, never pushed) |
 | 8 | `score < 0.45` | `SUPPRESS` |
+
+**Part 1b — relevance floors (policy v2):** only lift `SUPPRESS`/`INBOX`, never create a push, and never apply to low-significance types (SOCIAL, OTHER). `match = max(R, X)`.
+
+| Step | Condition | Result |
+|---|---|---|
+| 8a | `R ≥ 0.8` and `X ≥ 0.6` (strong match plus a followed event type or keyword) | at least `DIGEST` (`RELEVANCE_FLOOR_DIGEST`) |
+| 8b | base `SUPPRESS` and `match ≥ 0.6` (the member's own explicit topic, keyword, channel, role or event type) | `INBOX` (`RELEVANCE_FLOOR_INBOX`) |
+
+Why: the score weights urgency heavily, which is right for pushes, but without it the maximum is 0.55, so relevant-but-calm messages (a decision in your own area, a meeting change you follow) were suppressed entirely. Found by the M5 corpus run (finding P32).
 
 **Part 2 — downgrades:** applied in order, only to an `IMMEDIATE` base outcome.
 

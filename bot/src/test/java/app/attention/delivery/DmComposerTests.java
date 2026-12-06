@@ -1,0 +1,39 @@
+package app.attention.delivery;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+class DmComposerTests {
+
+	@Test
+	void explainsTheTopReasonsInPlainWords() {
+		String why = DmComposer.explain(List.of("SCORE_IMMEDIATE", "TOPIC:redis", "CHANNEL_HIGH", "EVENT_TYPE:INCIDENT", "KEYWORD:checkout"));
+		assertThat(why).isEqualTo("topic redis, you marked this channel important, you follow incidents & outages");
+	}
+
+	@Test
+	void previewIsShortQuotedAndCannotPingAnyone_V_DLV_05() {
+		String text = DmComposer.compose("INCIDENT", "Acme", 1, null, "@everyone " + "x".repeat(500), List.of("TOPIC:redis"));
+		assertThat(text).contains("@​everyone").doesNotContain("@everyone");
+		String quoted = text.lines().filter(l -> l.startsWith("> ")).findFirst().orElseThrow();
+		assertThat(quoted.length()).isLessThanOrEqualTo(2 + DmComposer.PREVIEW_CHARS + 1);
+		assertThat(text).startsWith("🔴 **Incidents & outages** in <#1> · Acme");
+	}
+
+	@Test
+	void expiredTextIsSaidPlainly() {
+		assertThat(DmComposer.compose("MEETING", "Acme", 1, 2L, null, List.of())).contains("<#2>", "no longer stored", "it matched your settings");
+	}
+
+	@Test
+	void globalBucketLimitsBursts() {
+		Dispatcher.TokenBucket bucket = new Dispatcher.TokenBucket(3);
+		assertThat(bucket.tryTake()).isTrue();
+		assertThat(bucket.tryTake()).isTrue();
+		assertThat(bucket.tryTake()).isTrue();
+		assertThat(bucket.tryTake()).isFalse();
+	}
+}

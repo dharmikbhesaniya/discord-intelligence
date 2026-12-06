@@ -1,6 +1,6 @@
 {
-  "policy_version": 1,
-  "description": "Canonical starting scoring and decision policy. Mirrors docs/plan/README.md section 4. Values are initial parameters, not validated results.",
+  "policy_version": 2,
+  "description": "Canonical scoring and decision policy (file name kept for history; see policy_version). Mirrors docs/plan/README.md section 4. Values are initial parameters, not validated results. v2 adds relevance floors.",
   "weights": {
     "relevance": 0.35,
     "urgency_or_actionability": 0.45,
@@ -62,5 +62,11 @@
     "QUIET": "IMMEDIATE and DIGEST become INBOX"
   },
   "formula": "score = round(clamp01(0.35*R + 0.45*max(U,A) + 0.20*X), 3); if significance_prior[type] <= 0.2 and no ALWAYS rule: score = min(score, 0.64)",
-  "score_rounding": "Compute in decimal arithmetic (Java BigDecimal / Python Decimal), round to 3 decimals with HALF_UP, then compare with thresholds. Never compare raw binary floats."
+  "score_rounding": "Compute in decimal arithmetic (Java BigDecimal / Python Decimal), round to 3 decimals with HALF_UP, then compare with thresholds. Never compare raw binary floats.",
+  "relevance_floors": {
+    "inbox_min_match": 0.6,
+    "digest_min_relevance": 0.8,
+    "digest_min_explicit": 0.6,
+    "note": "Applied after the score tiers, only to raise SUPPRESS/INBOX, never to IMMEDIATE, and never for low-significance types. match = max(R, X)."
+  }
 }

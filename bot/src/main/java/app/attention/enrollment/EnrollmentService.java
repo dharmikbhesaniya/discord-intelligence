@@ -124,8 +124,14 @@ public class EnrollmentService implements OptedInCounter {
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("delivery_mode", mode.name()));
 	}
 
+	/** Parses and saves digest time, quiet hours ("23:00-08:00" or empty), time zone and hourly cap (V-CFG-03). */
 	@Transactional
-	public void setSchedule(long guildId, long userId, Schedule s) {
+	public void setSchedule(long guildId, long userId, String digest, String quiet, String timezone, String cap) {
+		setSchedule(guildId, userId, Schedule.parse(digest, quiet, timezone, cap));
+	}
+
+	@Transactional
+	void setSchedule(long guildId, long userId, Schedule s) {
 		requireEnrolled(guildId, userId);
 		jdbc.sql("""
 				update member_enrollment set digest_time = ?, quiet_start = ?, quiet_end = ?, timezone = ?,
@@ -134,6 +140,13 @@ public class EnrollmentService implements OptedInCounter {
 						s.quietEnd() == null ? null : Time.valueOf(s.quietEnd()), s.timezone(), s.hourlyCap(), guildId, userId)
 				.update();
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("schedule", true));
+	}
+
+	/** V-DLV-04: Discord refused a DM (privacy settings); stop trying until the member interacts again. */
+	@Transactional
+	public void markDmUnavailable(long guildId, long userId) {
+		jdbc.sql("update member_enrollment set dm_available = false, updated_at = now() where guild_id = ? and user_id = ?")
+				.params(guildId, userId).update();
 	}
 
 	@Override

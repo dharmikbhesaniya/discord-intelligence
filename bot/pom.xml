@@ -121,6 +121,10 @@
 				<directory>contracts/lexicon</directory>
 				<targetPath>lexicon</targetPath>
 			</resource>
+			<resource>
+				<directory>contracts/policy</directory>
+				<targetPath>policy</targetPath>
+			</resource>
 		</resources>
 		<plugins>
 			<plugin>
