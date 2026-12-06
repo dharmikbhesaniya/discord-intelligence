@@ -11,7 +11,11 @@ import org.springframework.context.annotation.Import;
 /** Full application against a real database, without connecting to Discord. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "attention.discord.enabled=false")
+@SpringBootTest(properties = { "attention.discord.enabled=false",
+		"attention.security.content-key=" + IntegrationTest.TEST_CONTENT_KEY })
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {
+
+	/** Fixed test-only key (32 bytes of 0x2A). Never used outside tests. */
+	String TEST_CONTENT_KEY = "KioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKio=";
 }

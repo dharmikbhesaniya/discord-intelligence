@@ -782,7 +782,7 @@ Effort estimates are for one developer, only to help ordering.
 | M0 ✅ | Contracts & data ([bot/contracts](../../bot/contracts/README.md)) | JSON schemas (§8), lexicons, 1,000-message synthetic corpus with 5 personas + labels, golden vectors, policy checklist (DIS-09..12) | corpus + vectors committed; policy questions written down | 1 wk |
 | M1 ✅ code | Skeleton (Docker/Compose moved to M2, when Postgres arrives) | Discord app, Maven project, JDA config with intents, health endpoints, `/admin status`, Compose stack | bot online in a private test guild | 3 d |
 | M2 ✅ | Config & enrollment | Flyway V1, guild policy, channel policy, `/admin setup`, `/attention setup` + edit commands, audit | settings persist and are validated (V-CFG, V-ENR, V-RULE) | 1 wk |
-| M3 | Ingestion | listeners for create/update/delete, journal, revisions, content encryption + TTL, lanes, reconciliation stub | V-ING tests green; excluded channels never stored | 1 wk |
+| M3 ✅ | Ingestion | listeners for create/update/delete, journal, revisions, content encryption + TTL, lanes, reconciliation stub | V-ING tests green; excluded channels never stored | 1 wk |
 | M4 | Candidates & auth | rule compiler + indexes, candidate engine, permission cache + invalidation listeners | permission-matrix tests green | 1 wk |
 | M5 | Decide & deliver | features, rule signals, clustering, scoring table, outbox + LISTEN/NOTIFY, dispatcher, DM template with buttons | persona demo: right person gets the DM ≤ 2 s; others don't | 1.5 wk |
 | M6 | Lifecycle | digest job, `/inbox`, `/attention why`, feedback + suggestions, edit/delete/revoke flows, pause/forget, guild removal purge | acceptance gates 1–4, 6–7 | 1.5 wk |

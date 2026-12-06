@@ -1,0 +1,64 @@
+package app.attention.events;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageType;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
+import org.junit.jupiter.api.Test;
+
+class MessageMapperTests {
+
+	private static Message message(ChannelType channelType, MessageType type, boolean webhook) {
+		Message m = mock(Message.class, RETURNS_DEEP_STUBS);
+		when(m.getGuild().getIdLong()).thenReturn(1L);
+		when(m.getIdLong()).thenReturn(10L);
+		when(m.getAuthor().getIdLong()).thenReturn(20L);
+		when(m.getAuthor().isBot()).thenReturn(webhook);
+		when(m.isWebhookMessage()).thenReturn(webhook);
+		when(m.getType()).thenReturn(type);
+		when(m.getTimeCreated()).thenReturn(OffsetDateTime.parse("2026-12-07T08:00:00Z"));
+		when(m.getContentRaw()).thenReturn("Redis is down");
+		when(m.getMentions().getUsers()).thenReturn(List.of());
+		when(m.getMentions().getRoles()).thenReturn(List.of());
+		when(m.getMessageReference()).thenReturn(null);
+		when(m.getChannel().getType()).thenReturn(channelType);
+		when(m.getChannel().getIdLong()).thenReturn(30L);
+		when(m.getChannel().asThreadChannel().getIdLong()).thenReturn(31L);
+		when(m.getChannel().asThreadChannel().getParentChannel().getIdLong()).thenReturn(30L);
+		return m;
+	}
+
+	@Test
+	void plainChannelMessage() {
+		IncomingMessage in = MessageMapper.from(message(ChannelType.TEXT, MessageType.DEFAULT, false), IncomingMessage.Origin.LIVE);
+		assertThat(in.channelId()).isEqualTo(30L);
+		assertThat(in.threadId()).isNull();
+		assertThat(in.systemMessage()).isFalse();
+		assertThat(in.webhookId()).isNull();
+		assertThat(in.content()).isEqualTo("Redis is down");
+	}
+
+	@Test
+	void threadMessageUsesParentAsChannel() {
+		IncomingMessage in = MessageMapper.from(message(ChannelType.GUILD_PUBLIC_THREAD, MessageType.INLINE_REPLY, false),
+				IncomingMessage.Origin.LIVE);
+		assertThat(in.channelId()).isEqualTo(30L);
+		assertThat(in.threadId()).isEqualTo(31L);
+		assertThat(in.sourceChannelId()).isEqualTo(31L);
+	}
+
+	@Test
+	void webhookAndSystemMessagesAreFlagged() {
+		IncomingMessage hook = MessageMapper.from(message(ChannelType.TEXT, MessageType.DEFAULT, true), IncomingMessage.Origin.LIVE);
+		assertThat(hook.webhookId()).isEqualTo(20L);
+		IncomingMessage join = MessageMapper.from(message(ChannelType.TEXT, MessageType.GUILD_MEMBER_JOIN, false), IncomingMessage.Origin.LIVE);
+		assertThat(join.systemMessage()).isTrue();
+	}
+}

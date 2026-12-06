@@ -1,0 +1,86 @@
+package app.attention.events;
+
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import app.attention.guild.GuildPolicy;
+import app.attention.guild.GuildService;
+import app.attention.guild.OptedInCounter;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Ingestion entry point (blueprint F4 first half, F5, F6, F15). Runs on the gateway thread and does only
+ * cheap checks plus one insert, so it never delays Discord events. Understanding and decisions run later
+ * (M5) from the journal.
+ */
+@Service
+public class IngestService {
+
+	private static final Logger log = LoggerFactory.getLogger(IngestService.class);
+
+	private final GuildService guilds;
+	private final OptedInCounter optedIn;
+	private final EventJournal journal;
+	private final Set<Long> allowedWebhooks;
+	private final MeterRegistry meters;
+	private final Set<Long> warnedEmptyContent = ConcurrentHashMap.newKeySet();
+
+	IngestService(GuildService guilds, OptedInCounter optedIn, EventJournal journal, IngestProperties properties, MeterRegistry meters) {
+		this.guilds = guilds;
+		this.optedIn = optedIn;
+		this.journal = journal;
+		this.allowedWebhooks = Set.copyOf(properties.allowedWebhookIds());
+		this.meters = meters;
+	}
+
+	public IngestGate.Verdict onCreate(IncomingMessage m, boolean botCanViewSource) {
+		return handle(m, botCanViewSource, false);
+	}
+
+	public IngestGate.Verdict onEdit(IncomingMessage m, boolean botCanViewSource) {
+		return handle(m, botCanViewSource, true);
+	}
+
+	/** Deletes are applied whatever the current policy: if we hold text for a deleted message, it goes now. */
+	public void onDelete(long messageId) {
+		if (journal.delete(messageId)) {
+			meters.counter("attention.ingest.deletes").increment();
+		}
+	}
+
+	private IngestGate.Verdict handle(IncomingMessage m, boolean botCanViewSource, boolean edit) {
+		Optional<GuildPolicy> policy = guilds.activePolicy(m.guildId());
+		boolean enabled = policy.map(GuildPolicy::intelligenceEnabled).orElse(false);
+		Set<Long> included = policy.map(GuildPolicy::includedChannels).orElse(Set.of());
+		long members = enabled && included.contains(m.channelId()) ? optedIn.countOptedIn(m.guildId()) : 0;
+		IngestGate.Verdict verdict = IngestGate.check(m,
+				new IngestGate.Context(enabled, included, botCanViewSource, members, allowedWebhooks));
+		meters.counter("attention.ingest.events", "verdict", verdict.name(), "op", edit ? "EDIT" : "CREATE").increment();
+		if (!verdict.stored()) {
+			return verdict;
+		}
+		boolean storeContent = verdict == IngestGate.Verdict.STORE;
+		int ttl = policy.get().contentTtlHours();
+		Optional<UUID> id = edit ? journal.edit(m, storeContent, ttl) : journal.create(m, storeContent, ttl);
+		if (storeContent && id.isPresent()) {
+			checkContentIntent(m);
+		}
+		return verdict;
+	}
+
+	/** V-ING-10: a human message with no text, files, embeds or stickers means the Message Content intent is missing. */
+	private void checkContentIntent(IncomingMessage m) {
+		boolean empty = (m.content() == null || m.content().isBlank()) && m.attachments() == 0 && m.embeds() == 0 && m.stickers() == 0;
+		if (empty) {
+			meters.counter("attention.ingest.empty_content").increment();
+			if (warnedEmptyContent.add(m.guildId())) {
+				log.warn("Guild {}: received a message with no content at all. Is the MESSAGE CONTENT intent enabled?", m.guildId());
+			}
+		}
+	}
+}

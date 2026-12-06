@@ -9,7 +9,8 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M0 — Contracts & data** | **done**: policy, schemas, lexicons, test guild, 33 golden decision cases, 40 golden understanding cases, 1,000-row synthetic corpus, checker, policy checklist (Discord questions still open) |
 | **M1 — Skeleton** | **code done, 13 tests passing**: Java 21, Spring Boot 4.2, JDA 6.7, Spring Modulith; JDA connection with the planned intents, fail-fast on missing/invalid token or disallowed intents, `/admin status`, health/readiness endpoints. **Exit criterion (bot online in your test server) needs your Discord token** — see below |
 | **M2 — Config & enrollment** | **done, 69 tests passing** (integration tests on real PostgreSQL via Testcontainers): Flyway schema, `/admin setup` (on/off, channels, DMs, retention, stale-edit protection), `/attention setup` with consent, `/attention topics|keywords|channels|events|notifications|profile|pause|resume|forget`, audit log, member-left handling |
-| M3–M9 | not started |
+| **M3 — Ingestion** | **done, 96 tests passing**: message journal (one row per revision), AES-256-GCM text encryption with expiry and a purge job, ingestion checks V-ING-01…10, edits (stale/no-op skipped), deletes (text wiped at once), thread/forum handling, catch-up after restarts (≤ 100 messages / 1 h per channel), full M0 corpus replay test |
+| M4–M9 | not started |
 
 ## Layout
 
@@ -21,6 +22,7 @@ bot/
  │   ├─ guild/            install/remove tracking, server policy, /admin
  │   ├─ enrollment/       opt-in, pause, forget, delivery settings, /attention
  │   ├─ profile/          explicit Attention Profile (topics, keywords, channels, event types)
+ │   ├─ events/           message journal: ingestion checks, encryption, edits/deletes, purge, catch-up
  │   └─ audit/            audit log (ids and counts only)
  ├─ src/main/resources/db/migration/   Flyway SQL
  ├─ compose.yaml          local PostgreSQL 17
@@ -51,6 +53,7 @@ cd bot
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ./mvnw verify                                   # compile + all tests (needs Docker running for the database tests)
 docker compose up -d                            # local PostgreSQL on :5432 (db/user/password: attention — local only)
+export CONTENT_KEY=$(openssl rand -base64 32)   # encrypts stored message text; keep the same value between runs
 java -jar target/attention-bot-0.1.0-SNAPSHOT.jar --attention.discord.enabled=false   # run without Discord
 curl localhost:8080/actuator/health/readiness
 ```
@@ -66,6 +69,7 @@ curl localhost:8080/actuator/health/readiness
 6. Run it:
    ```bash
    export DISCORD_BOT_TOKEN='<your token>'
+   export CONTENT_KEY='<output of: openssl rand -base64 32>'   # keep it; a new key makes stored text unreadable
    export JAVA_HOME=$(/usr/libexec/java_home -v 21)
    cd bot && docker compose up -d && ./mvnw spring-boot:run
    ```
@@ -76,7 +80,11 @@ curl localhost:8080/actuator/health/readiness
    - `/attention keywords`, `/attention channels`, `/attention notifications` to fine-tune; `/attention profile` to see everything; `/admin status` now shows the opted-in count.
    - `/attention forget` deletes everything about you in that server.
 
-   No notifications are sent yet — reading messages starts in M3 and deciding/sending in M5.
+   - Post a message in an included channel: it's journaled (text encrypted, deleted after the retention you set). Check with
+     `docker compose exec postgres psql -U attention -c "select message_id, revision, op, content_enc is not null as has_text from source_event"`.
+     Messages in channels you didn't include are never stored.
+
+   No notifications are sent yet — deciding and sending arrive in M4–M5.
 
 If the token is wrong the bot stops with "The provided token is invalid!". If the intents aren't enabled it stops with a hint naming the switches in step 3.
 

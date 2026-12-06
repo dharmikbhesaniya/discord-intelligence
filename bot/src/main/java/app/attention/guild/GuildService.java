@@ -2,6 +2,7 @@ package app.attention.guild;
 
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import app.attention.audit.AuditLog;
@@ -53,14 +54,19 @@ public class GuildService {
 	}
 
 	public GuildPolicy policy(long guildId) {
+		return activePolicy(guildId)
+				.orElseThrow(() -> new UserError("This server isn't set up yet. Please try again in a moment."));
+	}
+
+	/** The policy of an active (installed) server, or empty if unknown or removed. */
+	public Optional<GuildPolicy> activePolicy(long guildId) {
 		return jdbc.sql("""
 				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version
 				from guild_policy p join guild g using (guild_id) where p.guild_id = ? and g.status = 'ACTIVE'""")
 				.param(guildId)
 				.query((rs, i) -> new GuildPolicy(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4), rs.getInt(5),
 						rs.getInt(6), includedChannels(guildId)))
-				.optional()
-				.orElseThrow(() -> new UserError("This server isn't set up yet. Please try again in a moment."));
+				.optional();
 	}
 
 	/** V-ENR-01: members can only opt in where an admin enabled the bot. */

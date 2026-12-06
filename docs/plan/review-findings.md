@@ -47,6 +47,9 @@ A full review of every document in the repository against the plan in this folde
 | P22 | Bot V-RULE-01 | "Max 50 rules per member" conflicted with "max 100 keywords" when each keyword is a rule. Found while building M2. | One rule row per (kind, action) holding a list; limits are per list (see V-RULE-01). |
 | P23 | Bot §3 | `audit_log` was owned by the `delivery` module, but M2 needs auditing long before delivery exists. | Separate small `audit` module (12th module); everything else unchanged. |
 | P24 | Bot §4.1 | Caching only opted-in members needs enrollment data inside the Discord adapter (a module cycle). Not needed until permission checks in M4, because interaction payloads carry the member. | Deferred to M4; member cache stays `NONE` until then. |
+| P25 | Bot §6.1, §10.2 | Priority lanes were planned for M3, but M3 has no work to prioritise yet (understanding and decisions start in M5). The journal itself is the durable hand-off. | Journal insert runs on the gateway thread as designed (one indexed insert, order-preserving per channel); lanes and the worker pool move to M5. |
+| P26 | Bot F15 | Catch-up after downtime can recover new messages, but not edits or deletes made while the bot was offline (Discord sends no history of those). | Documented as a known limit; deleted messages missed this way still expire through the text TTL (V-PRIV-02). |
+| P27 | Bot §12 | The content hash was planned as a plain hash, which could be brute-forced for short messages. | HMAC-SHA256 with a key derived from the content key; equal texts are still detectable for no-op edits. |
 
 ## 3. Still open (needs a decision or outside information)
 

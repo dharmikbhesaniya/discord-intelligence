@@ -14,6 +14,10 @@ attention:
   discord:
     enabled: true
     token: ${DISCORD_BOT_TOKEN:}
+  security:
+    content-key: ${CONTENT_KEY:}   # base64 of 32 bytes: openssl rand -base64 32
+  ingest:
+    allowed-webhook-ids: []        # webhooks treated like members (e.g. monitoring alerts, demo feed)
 
 management:
   endpoints:

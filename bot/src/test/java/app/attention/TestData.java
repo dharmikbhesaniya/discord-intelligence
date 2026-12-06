@@ -9,7 +9,7 @@ public final class TestData {
 	}
 
 	public static void clean(JdbcClient jdbc) {
-		jdbc.sql("truncate audit_log, attention_rule, member_enrollment, guild_channel_policy, guild_policy, guild cascade").update();
+		jdbc.sql("truncate source_event, audit_log, attention_rule, member_enrollment, guild_channel_policy, guild_policy, guild cascade").update();
 	}
 
 	public static long count(JdbcClient jdbc, String sql, Object... params) {
