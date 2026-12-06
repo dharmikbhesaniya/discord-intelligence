@@ -5,7 +5,15 @@ public interface DmSender {
 
 	SendResult send(long userId, DmMessage message);
 
-	record DmMessage(String text, String jumpUrl) {
+	/** @param actions extra buttons (custom id, label); ids are signed by the caller */
+	record DmMessage(String text, String jumpUrl, java.util.List<Action> actions) {
+
+		public DmMessage(String text, String jumpUrl) {
+			this(text, jumpUrl, java.util.List.of());
+		}
+	}
+
+	record Action(String customId, String label) {
 	}
 
 	sealed interface SendResult {

@@ -45,6 +45,11 @@ public class OptedInMembers implements MemberCacheFilter {
 		return entry(guildId).members().contains(userId);
 	}
 
+	@org.springframework.context.event.EventListener
+	void on(app.attention.guild.GuildPurged e) {
+		byGuild.remove(e.guildId());
+	}
+
 	/** Forget everything cached; the next lookup reloads from the database (tests, bulk data changes). */
 	public void clear() {
 		byGuild.clear();

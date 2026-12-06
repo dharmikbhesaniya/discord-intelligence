@@ -76,6 +76,23 @@ class EventJournal {
 		return true;
 	}
 
+	public Optional<Long> guildOf(long messageId) {
+		return jdbc.sql("select guild_id from source_event where message_id = ? limit 1").param(messageId).query(Long.class).optional();
+	}
+
+	public int revisionOf(UUID eventId) {
+		return jdbc.sql("select revision from source_event where event_id = ?").param(eventId).query(Integer.class).single();
+	}
+
+	/** Deletes revisions older than the retention period (whole messages only). Returns rows deleted. */
+	public int deleteOlderThan(long guildId, int retentionDays) {
+		return jdbc.sql("""
+				delete from source_event where message_id in (
+				    select message_id from source_event where guild_id = ? group by message_id
+				    having max(received_at) < now() - make_interval(days => ?))""")
+				.params(guildId, retentionDays).update();
+	}
+
 	/** V-PRIV-02: remove text whose time is up. Returns the number of revisions cleared. */
 	public int purgeExpiredContent() {
 		return jdbc.sql("update source_event set content_enc = null where content_enc is not null and content_expires_at <= now()")

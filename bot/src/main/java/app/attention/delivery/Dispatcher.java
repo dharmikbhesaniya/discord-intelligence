@@ -44,6 +44,7 @@ public class Dispatcher implements SmartLifecycle {
 	private final EnrollmentService enrollments;
 	private final MemberAccess access;
 	private final DmSender sender;
+	private final app.attention.events.ComponentSigner signer;
 	private final DeliveryProperties props;
 	private final MeterRegistry meters;
 	private final Clock clock = Clock.systemUTC();
@@ -54,7 +55,8 @@ public class Dispatcher implements SmartLifecycle {
 	private Thread loop;
 
 	Dispatcher(JdbcClient jdbc, JournalReader journal, GuildService guilds, EnrollmentService enrollments, MemberAccess access,
-			DmSender sender, DeliveryProperties props, MeterRegistry meters) {
+			DmSender sender, app.attention.events.ComponentSigner signer, DeliveryProperties props, MeterRegistry meters) {
+		this.signer = signer;
 		this.jdbc = jdbc;
 		this.journal = journal;
 		this.guilds = guilds;
@@ -88,7 +90,7 @@ public class Dispatcher implements SmartLifecycle {
 	}
 
 	record Claim(UUID deliveryId, UUID decisionId, long guildId, long userId, int attempts, UUID eventId, List<String> reasons,
-			String eventType) {
+			String eventType, String kind) {
 	}
 
 	private Optional<Claim> claimNext() {
@@ -97,12 +99,12 @@ public class Dispatcher implements SmartLifecycle {
 				where delivery_id = (select delivery_id from delivery_outbox
 				                     where status = 'PENDING' and next_attempt_at <= now()
 				                     order by priority, created_at limit 1 for update skip locked)
-				returning o.delivery_id, o.decision_id, o.guild_id, o.user_id, o.attempts,
+				returning o.delivery_id, o.decision_id, o.guild_id, o.user_id, o.attempts, o.kind,
 				    (select event_id from decision d where d.decision_id = o.decision_id),
 				    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id),
 				    (select components->>'event_type' from decision d where d.decision_id = o.decision_id)""")
 				.query((rs, i) -> new Claim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getLong(4),
-						rs.getInt(5), rs.getObject(6, UUID.class), List.of(rs.getString(7).split(",")), rs.getString(8)))
+						rs.getInt(5), rs.getObject(7, UUID.class), List.of(rs.getString(8).split(",")), rs.getString(9), rs.getString(6)))
 				.optional();
 	}
 
@@ -139,7 +141,10 @@ public class Dispatcher implements SmartLifecycle {
 		}
 		String guildName = guilds.name(c.guildId()).orElse("your server");
 		String text = DmComposer.compose(c.eventType(), guildName, m.channelId(), m.threadId(), m.text(), c.reasons());
-		DmSender.SendResult result = sender.send(c.userId(), new DmSender.DmMessage(text, m.jumpUrl()));
+		if ("UPDATE".equals(c.kind())) {
+			text = "**Updated:** " + text;
+		}
+		DmSender.SendResult result = sender.send(c.userId(), new DmSender.DmMessage(text, m.jumpUrl(), actions(c)));
 		switch (result) {
 			case DmSender.SendResult.Sent s -> {
 				lastSentTo.put(c.userId(), clock.instant());
@@ -162,6 +167,15 @@ public class Dispatcher implements SmartLifecycle {
 				}
 			}
 		}
+	}
+
+	/** Feedback buttons; ids are signed so they only work for this member and this decision (V-DLV-08). */
+	private List<DmSender.Action> actions(Claim c) {
+		String id = c.decisionId().toString();
+		return List.of(
+				new DmSender.Action(FeedbackIds.of("useful", id, c.userId(), signer), "Useful"),
+				new DmSender.Action(FeedbackIds.of("notuseful", id, c.userId(), signer), "Not useful"),
+				new DmSender.Action(FeedbackIds.of("why", id, c.userId(), signer), "Why?"));
 	}
 
 	private void finish(Claim c, String status, String reason) {

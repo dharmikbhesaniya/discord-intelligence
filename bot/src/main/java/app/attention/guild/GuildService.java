@@ -19,10 +19,12 @@ public class GuildService {
 
 	private final JdbcClient jdbc;
 	private final AuditLog audit;
+	private final org.springframework.context.ApplicationEventPublisher events;
 
-	GuildService(JdbcClient jdbc, AuditLog audit) {
+	GuildService(JdbcClient jdbc, AuditLog audit, org.springframework.context.ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.audit = audit;
+		this.events = events;
 	}
 
 	/** Bot joined (or was already in) a server. Idempotent; a returning server is reactivated with its old policy. */
@@ -67,6 +69,32 @@ public class GuildService {
 				.query((rs, i) -> new GuildPolicy(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4), rs.getInt(5),
 						rs.getInt(6), includedChannels(guildId)))
 				.optional();
+	}
+
+	public java.util.List<GuildPolicy> activePolicies() {
+		return jdbc.sql("select guild_id from guild where status = 'ACTIVE'").query(Long.class).list().stream()
+				.map(this::activePolicy).flatMap(Optional::stream).toList();
+	}
+
+	/**
+	 * F13: delete everything about servers that removed the bot once their retention period is over
+	 * (0 days = at the next run). Cascades through every table keyed by the server. Returns purged server ids.
+	 */
+	@Transactional
+	public java.util.List<Long> purgeRemoved() {
+		java.util.List<Long> due = jdbc.sql("""
+				select g.guild_id from guild g join guild_policy p using (guild_id)
+				where g.status = 'REMOVED' and g.removed_at + make_interval(days => p.retention_days) <= now()""")
+				.query(Long.class).list();
+		for (long guildId : due) {
+			jdbc.sql("delete from audit_log where guild_id = ?").param(guildId).update();
+			jdbc.sql("delete from guild where guild_id = ?").param(guildId).update();
+			events.publishEvent(new GuildPurged(guildId));
+		}
+		if (!due.isEmpty()) {
+			jdbc.sql("delete from dead_letter d where d.event_id is not null and not exists (select 1 from source_event s where s.event_id = d.event_id)").update();
+		}
+		return due;
 	}
 
 	public Optional<String> name(long guildId) {

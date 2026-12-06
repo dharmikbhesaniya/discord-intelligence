@@ -785,7 +785,7 @@ Effort estimates are for one developer, only to help ordering.
 | M3 ✅ | Ingestion | listeners for create/update/delete, journal, revisions, content encryption + TTL, lanes, reconciliation stub | V-ING tests green; excluded channels never stored | 1 wk |
 | M4 ✅ | Candidates & auth | rule compiler + indexes, candidate engine, permission cache + invalidation listeners | permission-matrix tests green | 1 wk |
 | M5 ✅ | Decide & deliver | features, rule signals, clustering, scoring table, outbox + LISTEN/NOTIFY, dispatcher, DM template with buttons | persona demo: right person gets the DM ≤ 2 s; others don't | 1.5 wk |
-| M6 | Lifecycle | digest job, `/inbox`, `/attention why`, feedback + suggestions, edit/delete/revoke flows, pause/forget, guild removal purge | acceptance gates 1–4, 6–7 | 1.5 wk |
+| M6 ✅ | Lifecycle | digest job, `/inbox`, `/attention why`, feedback + suggestions, edit/delete/revoke flows, pause/forget, guild removal purge | acceptance gates 1–4, 6–7 | 1.5 wk |
 | M7 | Model adapter | `DecisionModel` SPI, Jev client (after verifying the API), validator, breaker, budget | gate 5; model on/off comparison report | 1 wk |
 | M8 | Hardening | load + soak + chaos, metrics/alerts, security review, SBOM, docs | all gates green; benchmark report with raw data | 1 wk |
 | M9 | Submission | demo script + video, README/install guide, architecture diagrams, ADRs, link to the native proposal | package complete | 3 d |

@@ -149,6 +149,33 @@ public class EnrollmentService implements OptedInCounter {
 				.params(guildId, userId).update();
 	}
 
+	/** Opted-in members in active servers who get digests (not QUIET). The caller checks each member's local date. */
+	public java.util.List<Enrollment> digestCandidates() {
+		return jdbc.sql("""
+				select e.* from member_enrollment e join guild g using (guild_id)
+				where e.status = 'OPTED_IN' and e.delivery_mode <> 'QUIET' and g.status = 'ACTIVE'""")
+				.query(EnrollmentService::map).list();
+	}
+
+	public java.util.Optional<java.time.LocalDate> lastDigestOn(long guildId, long userId) {
+		return jdbc.sql("select last_digest_on from member_enrollment where guild_id = ? and user_id = ?").params(guildId, userId)
+				.query((rs, i) -> rs.getDate(1) == null ? null : rs.getDate(1).toLocalDate()).optional();
+	}
+
+	public void markDigestSent(long guildId, long userId, java.time.LocalDate localDate) {
+		jdbc.sql("update member_enrollment set last_digest_on = ? where guild_id = ? and user_id = ?")
+				.params(java.sql.Date.valueOf(localDate), guildId, userId).update();
+	}
+
+	/** Feedback suggestion: lower the hourly limit (V-FB-03, applied only on [Apply]). */
+	@Transactional
+	public void setHourlyCap(long guildId, long userId, int cap) {
+		requireEnrolled(guildId, userId);
+		jdbc.sql("update member_enrollment set max_immediate_per_hour = ?, updated_at = now() where guild_id = ? and user_id = ?")
+				.params(Math.max(1, Math.min(30, cap)), guildId, userId).update();
+		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("hourly_cap", cap, "source", "feedback"));
+	}
+
 	@Override
 	public long countOptedIn(long guildId) {
 		return jdbc.sql("select count(*) from member_enrollment where guild_id = ? and status = 'OPTED_IN'")

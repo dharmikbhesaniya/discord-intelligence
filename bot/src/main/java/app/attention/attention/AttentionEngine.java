@@ -69,10 +69,11 @@ public class AttentionEngine {
 	public int process(JournaledMessage m) {
 		Instant started = Instant.now();
 		Integer n = tx.execute(status -> {
-			if (!"CREATE".equals(m.op())) {
-				journal.markProcessed(m.eventId(), null, null);              // edits/deletes affect deliveries in M6
+			if ("DELETE".equals(m.op())) {
+				journal.markProcessed(m.eventId(), null, null);              // pending DMs are cancelled by MessageDeleted
 				return 0;
 			}
+			boolean edit = "EDIT".equals(m.op());
 			EventSignals s = signals(m);
 			ClusterService.Assignment cluster = clusters.assign(m, s);
 			if (!journal.markProcessed(m.eventId(), json.writeValueAsString(s), cluster.clusterId())) {
@@ -81,12 +82,17 @@ public class AttentionEngine {
 			}
 			CandidateResult result = candidates.candidates(new CandidateInput(m.guildId(), m.channelId(), m.threadId(), m.authorId(),
 					m.text(), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType()));
+			java.util.Set<Long> alreadyNotified = java.util.Set.of();
+			if (edit) {
+				delivery.cancelSuperseded(m.messageId(), m.eventId());        // F5: an unsent DM for an older revision is replaced
+				alreadyNotified = delivery.notifiedAbout(m.messageId());
+			}
 			int written = 0;
 			for (Candidate c : result.selected()) {
-				written += decideFor(m, s, cluster, c, false);
+				written += decideFor(m, s, cluster, c, false, alreadyNotified.contains(c.userId()));
 			}
 			for (Candidate c : result.overflow()) {
-				written += decideFor(m, s, cluster, c, true);
+				written += decideFor(m, s, cluster, c, true, alreadyNotified.contains(c.userId()));
 			}
 			return written;
 		});
@@ -94,7 +100,8 @@ public class AttentionEngine {
 		return n == null ? 0 : n;
 	}
 
-	private int decideFor(JournaledMessage m, EventSignals s, ClusterService.Assignment cluster, Candidate c, boolean overflow) {
+	private int decideFor(JournaledMessage m, EventSignals s, ClusterService.Assignment cluster, Candidate c, boolean overflow,
+			boolean alreadyNotified) {
 		Optional<Enrollment> enrollment = enrollments.find(m.guildId(), c.userId());
 		if (enrollment.isEmpty()) {
 			return 0;
@@ -132,6 +139,17 @@ public class AttentionEngine {
 		if (outcome == Outcome.DROP) {
 			return 0;
 		}
+		// F5: the member already got a DM about this message. Re-notify only if it escalated; otherwise update the inbox.
+		boolean update = false;
+		if (alreadyNotified && outcome != Outcome.SUPPRESS) {
+			if (outcome == Outcome.IMMEDIATE && cluster.escalation()) {
+				update = true;
+			}
+			else {
+				outcome = Outcome.INBOX;
+				reasons.add("EDIT_ALREADY_NOTIFIED");
+			}
+		}
 		c.matches().forEach(match -> reasons.add(match.toString()));
 		Map<String, Object> components = new LinkedHashMap<>();
 		components.put("R", relevance);
@@ -152,22 +170,30 @@ public class AttentionEngine {
 		meters.counter("attention.decisions", "outcome", outcome.name()).increment();
 		if (outcome == Outcome.IMMEDIATE) {
 			boolean critical = EventSignals.SEVERE.contains(s.eventType()) && s.urgency() >= 0.9;
-			delivery.enqueue(decisionId, m.eventId(), m.guildId(), c.userId(), critical || c.has(Reason.ALWAYS_KEYWORD) ? 0 : 1);
+			delivery.enqueue(decisionId, m.eventId(), m.guildId(), c.userId(), critical || c.has(Reason.ALWAYS_KEYWORD) ? 0 : 1,
+					update ? "UPDATE" : "DM");
 		}
 		return 1;
 	}
 
-	/** V-DEC-05: this member was already pushed about the same cluster within the cooldown. */
+	/**
+	 * V-DEC-05: this member was actually pushed (or is about to be) about the same cluster within the cooldown.
+	 * Counts real deliveries, not decisions: a DM that was cancelled (superseded by an edit, source deleted,
+	 * access revoked) or failed must not stop the replacement.
+	 */
 	private boolean cooldownActive(long guildId, long userId, UUID clusterId) {
 		return jdbc.sql("""
-				select exists (select 1 from decision where guild_id = ? and user_id = ? and cluster_id = ? and outcome = 'IMMEDIATE'
-				               and created_at > now() - make_interval(mins => ?))""")
+				select exists (select 1 from delivery_outbox o join decision d using (decision_id)
+				               where o.guild_id = ? and o.user_id = ? and d.cluster_id = ?
+				               and o.status in ('PENDING', 'SENDING', 'SENT') and o.created_at > now() - make_interval(mins => ?))""")
 				.params(guildId, userId, clusterId, table.policyCooldownMinutes()).query(Boolean.class).single();
 	}
 
-	/** V-DEC-06: pushes to this member in the last hour reached their cap. */
+	/** V-DEC-06: real pushes (sent or queued) to this member in the last hour reached their cap. */
 	private boolean hourlyCapReached(long guildId, long userId, int cap) {
-		return jdbc.sql("select count(*) from decision where guild_id = ? and user_id = ? and outcome = 'IMMEDIATE' and created_at > now() - interval '1 hour'")
+		return jdbc.sql("""
+				select count(*) from delivery_outbox where guild_id = ? and user_id = ?
+				and status in ('PENDING', 'SENDING', 'SENT') and created_at > now() - interval '1 hour'""")
 				.params(guildId, userId).query(Long.class).single() >= cap;
 	}
 }

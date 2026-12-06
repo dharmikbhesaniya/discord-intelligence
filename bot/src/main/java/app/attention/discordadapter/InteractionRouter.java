@@ -32,11 +32,21 @@ class InteractionRouter extends ListenerAdapter {
 	private final List<SlashCommandHandler> commands;
 	private final Map<String, SlashCommandHandler> commandsByName;
 	private final Map<String, ComponentHandler> componentsByPrefix;
+	private final Map<String, SubcommandContributor> contributed;     // "command/subcommand" → contributor
 
-	InteractionRouter(List<SlashCommandHandler> commands, List<ComponentHandler> components) {
+	InteractionRouter(List<SlashCommandHandler> commands, List<ComponentHandler> components, List<SubcommandContributor> contributors) {
 		this.commands = commands;
 		this.commandsByName = commands.stream().collect(Collectors.toMap(SlashCommandHandler::name, Function.identity()));
 		this.componentsByPrefix = components.stream().collect(Collectors.toMap(ComponentHandler::prefix, Function.identity()));
+		this.contributed = contributors.stream()
+				.collect(Collectors.toMap(c -> c.command() + "/" + c.definition().getName(), Function.identity()));
+	}
+
+	/** A command's definition including subcommands contributed by other modules. */
+	net.dv8tion.jda.api.interactions.commands.build.SlashCommandData definitionOf(SlashCommandHandler h) {
+		var def = h.definition();
+		contributed.values().stream().filter(c -> c.command().equals(h.name())).forEach(c -> def.addSubcommands(c.definition()));
+		return def;
 	}
 
 	@Override
@@ -51,7 +61,7 @@ class InteractionRouter extends ListenerAdapter {
 
 	private void register(Guild guild) {
 		guild.updateCommands()
-				.addCommands(commands.stream().map(SlashCommandHandler::definition).toList())
+				.addCommands(commands.stream().map(this::definitionOf).toList())
 				.queue(ok -> log.info("Registered {} command(s) in guild {}", ok.size(), guild.getId()),
 						err -> log.warn("Command registration failed in guild {}: {}", guild.getId(), err.getMessage()));
 	}
@@ -63,7 +73,15 @@ class InteractionRouter extends ListenerAdapter {
 			event.reply("Unknown command.").setEphemeral(true).queue();
 			return;
 		}
-		run(event, "/" + event.getFullCommandName(), () -> handler.handle(event));
+		SubcommandContributor contributor = contributed.get(event.getName() + "/" + event.getSubcommandName());
+		run(event, "/" + event.getFullCommandName(), () -> {
+			if (contributor != null) {
+				contributor.handle(event);
+			}
+			else {
+				handler.handle(event);
+			}
+		});
 	}
 
 	@Override

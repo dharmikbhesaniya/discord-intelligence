@@ -30,7 +30,9 @@ class JdaDmSender implements DmSender {
 		}
 		var data = new MessageCreateBuilder().setContent(message.text())
 				.setAllowedMentions(List.<Message.MentionType>of())
-				.setComponents(ActionRow.of(Button.link(message.jumpUrl(), "Open message")))
+				.setComponents(ActionRow.of(java.util.stream.Stream.concat(
+						java.util.stream.Stream.of(Button.link(message.jumpUrl(), "Open message")),
+						message.actions().stream().map(a -> Button.secondary(a.customId(), a.label()))).toList()))
 				.build();
 		try {
 			Message sent = api.retrieveUserById(userId).flatMap(u -> u.openPrivateChannel()).flatMap(ch -> ch.sendMessage(data)).complete();

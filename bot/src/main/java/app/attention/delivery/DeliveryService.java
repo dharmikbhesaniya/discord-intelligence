@@ -23,11 +23,11 @@ public class DeliveryService {
 	}
 
 	/** Idempotent (V-DLV-01): the same event revision is never queued twice for the same member. */
-	public void enqueue(UUID decisionId, UUID eventId, long guildId, long userId, int priority) {
+	public void enqueue(UUID decisionId, UUID eventId, long guildId, long userId, int priority, String kind) {
 		jdbc.sql("""
-				insert into delivery_outbox (decision_id, guild_id, user_id, priority, status, idempotency_key)
-				values (?, ?, ?, ?, 'PENDING', ?) on conflict (idempotency_key) do nothing""")
-				.params(decisionId, guildId, userId, priority, key(eventId, userId)).update();
+				insert into delivery_outbox (decision_id, guild_id, user_id, priority, status, idempotency_key, kind)
+				values (?, ?, ?, ?, 'PENDING', ?, ?) on conflict (idempotency_key) do nothing""")
+				.params(decisionId, guildId, userId, priority, key(eventId, userId), kind).update();
 		if (TransactionSynchronizationManager.isSynchronizationActive()) {
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
@@ -39,6 +39,33 @@ public class DeliveryService {
 		else {
 			dispatcher.wake();
 		}
+	}
+
+	/** F5: cancel unsent DMs about older revisions of an edited message. Returns how many were cancelled. */
+	public int cancelSuperseded(long messageId, UUID newEventId) {
+		return jdbc.sql("""
+				update delivery_outbox set status = 'CANCELLED', last_error = 'SUPERSEDED'
+				where status = 'PENDING' and decision_id in (
+				    select d.decision_id from decision d join source_event s using (event_id)
+				    where s.message_id = ? and s.event_id <> ?)""")
+				.params(messageId, newEventId).update();
+	}
+
+	/** Members who were already sent a DM about any revision of this message. */
+	public java.util.Set<Long> notifiedAbout(long messageId) {
+		return new java.util.HashSet<>(jdbc.sql("""
+				select o.user_id from delivery_outbox o join decision d using (decision_id) join source_event s using (event_id)
+				where s.message_id = ? and o.status = 'SENT'""").param(messageId).query(Long.class).list());
+	}
+
+	/** F6: the source was deleted; cancel everything not yet sent. */
+	@org.springframework.context.event.EventListener
+	void on(app.attention.events.MessageDeleted e) {
+		jdbc.sql("""
+				update delivery_outbox set status = 'CANCELLED', last_error = 'SOURCE_DELETED'
+				where status = 'PENDING' and decision_id in (
+				    select d.decision_id from decision d join source_event s using (event_id) where s.message_id = ?)""")
+				.param(e.messageId()).update();
 	}
 
 	static byte[] key(UUID eventId, long userId) {

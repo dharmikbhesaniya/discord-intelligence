@@ -60,6 +60,11 @@ A full review of every document in the repository against the plan in this folde
 | P35 | Bot §11 | A crash after Discord accepts a DM but before the outbox row is marked SENT re-sends that DM on restart. | Documented at-least-once delivery; the idempotency key still prevents duplicate *queuing*. |
 | P36 | Bot F5/F6, F8 | M5 processes new messages only; edits/deletes after a decision, feedback buttons, digests and `/inbox` are M6. Deleted sources are still never sent (checked at send time). | M6 scope. |
 | P37 | Corpus tests | Replay compresses five days into seconds, so clusters, cooldowns and hourly caps turn most pushes into digests (only 10 pushes). Quality is therefore also reported as "push-worthy before throttling" (1.8%). | For experiment E05, add a replay clock so time-based rules see the corpus timestamps. |
+| P38 | Bot V-DEC-05/06 | **Bug found in M6:** cooldown and hourly cap counted *decisions*, not deliveries. After an edit cancelled an unsent DM, the cooldown then merged the replacement into the digest, so the member was never notified. Cancelled/failed DMs also counted toward the hourly cap. | Both now count only deliveries that were sent or are still queued. Covered by `editBeforeSendingReplacesTheDm_F5`. |
+| P39 | Bot §4.3 | `/inbox` and `/attention why <id>` were planned; decision ids aren't something members see. | `/attention inbox` and `/attention why <message link>` (one command group), plus a **Why?** button on every DM. Modules contribute subcommands to `/attention` without depending on each other. |
+| P40 | Bot F7 | Proactive cancellation on every permission-change event was planned. Access is already re-checked at send time (auth #2) and when showing inbox/digest/why (auth #3), so pending items can't leak; already-sent DMs can't be recalled anyway. | No separate permission-change listener; documented. |
+| P41 | Bot §12 | A separate `COMPONENT_HMAC_KEY` secret was planned for button signatures. | Derived from `CONTENT_KEY` with HMAC and a fixed label: one secret to manage, separate key material. |
+| P42 | Bot §11 | Digests are sent directly, not through the outbox; a crash between sending and recording can repeat one digest. | Same at-least-once trade-off as P35; the daily date guard prevents repeats otherwise. |
 
 ## 3. Still open (needs a decision or outside information)
 

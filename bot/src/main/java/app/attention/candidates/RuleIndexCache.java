@@ -48,6 +48,11 @@ class RuleIndexCache {
 		}).index();
 	}
 
+	@org.springframework.context.event.EventListener
+	void on(app.attention.guild.GuildPurged e) {
+		byGuild.remove(e.guildId());
+	}
+
 	void clear() {
 		byGuild.clear();
 	}

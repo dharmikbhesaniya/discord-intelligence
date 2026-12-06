@@ -52,9 +52,12 @@ public class IngestService {
 
 	/** Deletes are applied whatever the current policy: if we hold text for a deleted message, it goes now. */
 	public void onDelete(long messageId) {
-		if (journal.delete(messageId)) {
-			meters.counter("attention.ingest.deletes").increment();
-		}
+		journal.guildOf(messageId).ifPresent(guildId -> {
+			if (journal.delete(messageId)) {
+				meters.counter("attention.ingest.deletes").increment();
+				events.publishEvent(new MessageDeleted(guildId, messageId));
+			}
+		});
 	}
 
 	private IngestGate.Verdict handle(IncomingMessage m, boolean botCanViewSource, boolean edit) {
@@ -73,11 +76,10 @@ public class IngestService {
 		Optional<UUID> id = edit ? journal.edit(m, storeContent, ttl) : journal.create(m, storeContent, ttl);
 		if (storeContent && id.isPresent()) {
 			checkContentIntent(m);
-			if (!edit) {
-				events.publishEvent(new MessageJournaled(new JournaledMessage(id.get(), m.guildId(), m.channelId(), m.threadId(),
-						m.messageId(), 1, "CREATE", m.origin().name(), m.authorId(), m.createdAt(), ContentNormalizer.normalize(m.content()),
-						m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone())));
-			}
+			int revision = edit ? journal.revisionOf(id.get()) : 1;
+			events.publishEvent(new MessageJournaled(new JournaledMessage(id.get(), m.guildId(), m.channelId(), m.threadId(),
+					m.messageId(), revision, edit ? "EDIT" : "CREATE", m.origin().name(), m.authorId(), m.createdAt(),
+					ContentNormalizer.normalize(m.content()), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone())));
 		}
 		return verdict;
 	}
