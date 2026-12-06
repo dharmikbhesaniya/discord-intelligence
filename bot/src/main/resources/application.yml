@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: attention-bot
+  threads:
+    virtual:
+      enabled: true
+
+attention:
+  discord:
+    enabled: true
+    token: ${DISCORD_BOT_TOKEN:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always   # local/dev only; restrict before exposing the port publicly
+      validate-group-membership: false   # 'discord' only exists when attention.discord.enabled=true
+      group:
+        readiness:
+          include: readinessState,discord

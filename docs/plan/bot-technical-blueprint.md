@@ -42,8 +42,8 @@ Working name: **Attention Bot**. Avoid "Discord" in the product name, per Discor
 | Layer | Choice | Notes |
 |---|---|---|
 | Language/runtime | **Java 21** (LTS), virtual threads | `spring.threads.virtual.enabled=true` |
-| Framework | **Spring Boot 3.x** + **Spring Modulith** | module boundaries enforced and tested |
-| Discord SDK | **JDA 5.x** (pin exact version) | Gateway, sharding, REST, interactions, rate-limit buckets |
+| Framework | **Spring Boot 4.x** (pinned: 4.2.0) + **Spring Modulith 2.x** (2.2.0) | module boundaries enforced and tested |
+| Discord SDK | **JDA 6.x** (pinned: 6.7.0) | Gateway, sharding, REST, interactions, rate-limit buckets |
 | Database | **PostgreSQL 16** | single source of truth: config, journal, decisions, outbox |
 | Migrations | **Flyway** | versioned SQL |
 | Data access | Spring Data JDBC or JPA (pick one; JDBC recommended for outbox/queue SQL) | `SELECT … FOR UPDATE SKIP LOCKED` for workers |
@@ -780,7 +780,7 @@ Effort estimates are for one developer, only to help ordering.
 | # | Milestone | Tasks | Exit criteria | Est. |
 |---|---|---|---|---|
 | M0 ✅ | Contracts & data ([bot/contracts](../../bot/contracts/README.md)) | JSON schemas (§8), lexicons, 1,000-message synthetic corpus with 5 personas + labels, golden vectors, policy checklist (DIS-09..12) | corpus + vectors committed; policy questions written down | 1 wk |
-| M1 | Skeleton | Discord app, Maven project, JDA config with intents, health endpoints, `/admin status`, Compose stack | bot online in a private test guild | 3 d |
+| M1 ✅ code | Skeleton (Docker/Compose moved to M2, when Postgres arrives) | Discord app, Maven project, JDA config with intents, health endpoints, `/admin status`, Compose stack | bot online in a private test guild | 3 d |
 | M2 | Config & enrollment | Flyway V1, guild policy, channel policy, `/admin setup`, `/attention setup` + edit commands, audit | settings persist and are validated (V-CFG, V-ENR, V-RULE) | 1 wk |
 | M3 | Ingestion | listeners for create/update/delete, journal, revisions, content encryption + TTL, lanes, reconciliation stub | V-ING tests green; excluded channels never stored | 1 wk |
 | M4 | Candidates & auth | rule compiler + indexes, candidate engine, permission cache + invalidation listeners | permission-matrix tests green | 1 wk |
