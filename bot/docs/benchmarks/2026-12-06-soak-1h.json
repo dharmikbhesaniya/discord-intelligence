@@ -1,0 +1,452 @@
+{
+  "when": "2026-12-06T13:29:13.700324Z",
+  "machine": "Mac OS X aarch64, 10 CPUs",
+  "java": "21.0.7",
+  "config": {
+    "seconds": 3600,
+    "burstRate": 300,
+    "lanes": "urgent 4 / normal 8 virtual threads",
+    "db": "PostgreSQL 17 in Docker (Testcontainers)",
+    "rate": 100,
+    "burstSeconds": 10,
+    "sendDelayMs": 150
+  },
+  "phases": {
+    "sustained": {
+      "targetRate": 100,
+      "maxUnprocessedBacklog": 4,
+      "ingestMaxMicros": 269133,
+      "messages": 360000,
+      "ingestAvgMicros": 1536,
+      "achievedRate": 100.0
+    },
+    "burst": {
+      "targetRate": 300,
+      "maxUnprocessedBacklog": 2,
+      "ingestMaxMicros": 9526,
+      "messages": 3000,
+      "ingestAvgMicros": 855,
+      "achievedRate": 300.1
+    }
+  },
+  "timelinePerMinute": [
+    {
+      "heapUsedMiB": 51,
+      "minute": 0,
+      "unprocessed": 1,
+      "rssMiB": 336
+    },
+    {
+      "heapUsedMiB": 87,
+      "minute": 1,
+      "unprocessed": 0,
+      "rssMiB": 327
+    },
+    {
+      "heapUsedMiB": 79,
+      "minute": 2,
+      "unprocessed": 0,
+      "rssMiB": 319
+    },
+    {
+      "heapUsedMiB": 69,
+      "minute": 3,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 60,
+      "minute": 4,
+      "unprocessed": 0,
+      "rssMiB": 188
+    },
+    {
+      "heapUsedMiB": 52,
+      "minute": 5,
+      "unprocessed": 0,
+      "rssMiB": 186
+    },
+    {
+      "heapUsedMiB": 45,
+      "minute": 6,
+      "unprocessed": 0,
+      "rssMiB": 184
+    },
+    {
+      "heapUsedMiB": 43,
+      "minute": 7,
+      "unprocessed": 0,
+      "rssMiB": 187
+    },
+    {
+      "heapUsedMiB": 81,
+      "minute": 8,
+      "unprocessed": 0,
+      "rssMiB": 176
+    },
+    {
+      "heapUsedMiB": 71,
+      "minute": 9,
+      "unprocessed": 0,
+      "rssMiB": 178
+    },
+    {
+      "heapUsedMiB": 56,
+      "minute": 10,
+      "unprocessed": 0,
+      "rssMiB": 170
+    },
+    {
+      "heapUsedMiB": 76,
+      "minute": 11,
+      "unprocessed": 0,
+      "rssMiB": 174
+    },
+    {
+      "heapUsedMiB": 90,
+      "minute": 12,
+      "unprocessed": 0,
+      "rssMiB": 174
+    },
+    {
+      "heapUsedMiB": 55,
+      "minute": 13,
+      "unprocessed": 0,
+      "rssMiB": 170
+    },
+    {
+      "heapUsedMiB": 66,
+      "minute": 14,
+      "unprocessed": 0,
+      "rssMiB": 168
+    },
+    {
+      "heapUsedMiB": 77,
+      "minute": 15,
+      "unprocessed": 0,
+      "rssMiB": 169
+    },
+    {
+      "heapUsedMiB": 86,
+      "minute": 16,
+      "unprocessed": 0,
+      "rssMiB": 187
+    },
+    {
+      "heapUsedMiB": 45,
+      "minute": 17,
+      "unprocessed": 0,
+      "rssMiB": 204
+    },
+    {
+      "heapUsedMiB": 52,
+      "minute": 18,
+      "unprocessed": 0,
+      "rssMiB": 195
+    },
+    {
+      "heapUsedMiB": 60,
+      "minute": 19,
+      "unprocessed": 0,
+      "rssMiB": 166
+    },
+    {
+      "heapUsedMiB": 69,
+      "minute": 20,
+      "unprocessed": 0,
+      "rssMiB": 168
+    },
+    {
+      "heapUsedMiB": 81,
+      "minute": 21,
+      "unprocessed": 0,
+      "rssMiB": 170
+    },
+    {
+      "heapUsedMiB": 88,
+      "minute": 22,
+      "unprocessed": 0,
+      "rssMiB": 158
+    },
+    {
+      "heapUsedMiB": 48,
+      "minute": 23,
+      "unprocessed": 0,
+      "rssMiB": 201
+    },
+    {
+      "heapUsedMiB": 53,
+      "minute": 24,
+      "unprocessed": 0,
+      "rssMiB": 186
+    },
+    {
+      "heapUsedMiB": 59,
+      "minute": 25,
+      "unprocessed": 0,
+      "rssMiB": 169
+    },
+    {
+      "heapUsedMiB": 66,
+      "minute": 26,
+      "unprocessed": 0,
+      "rssMiB": 176
+    },
+    {
+      "heapUsedMiB": 74,
+      "minute": 27,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 84,
+      "minute": 28,
+      "unprocessed": 0,
+      "rssMiB": 178
+    },
+    {
+      "heapUsedMiB": 45,
+      "minute": 29,
+      "unprocessed": 0,
+      "rssMiB": 174
+    },
+    {
+      "heapUsedMiB": 49,
+      "minute": 30,
+      "unprocessed": 0,
+      "rssMiB": 176
+    },
+    {
+      "heapUsedMiB": 54,
+      "minute": 31,
+      "unprocessed": 0,
+      "rssMiB": 194
+    },
+    {
+      "heapUsedMiB": 58,
+      "minute": 32,
+      "unprocessed": 0,
+      "rssMiB": 196
+    },
+    {
+      "heapUsedMiB": 64,
+      "minute": 33,
+      "unprocessed": 0,
+      "rssMiB": 186
+    },
+    {
+      "heapUsedMiB": 69,
+      "minute": 34,
+      "unprocessed": 0,
+      "rssMiB": 181
+    },
+    {
+      "heapUsedMiB": 76,
+      "minute": 35,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 80,
+      "minute": 36,
+      "unprocessed": 0,
+      "rssMiB": 172
+    },
+    {
+      "heapUsedMiB": 87,
+      "minute": 37,
+      "unprocessed": 0,
+      "rssMiB": 198
+    },
+    {
+      "heapUsedMiB": 45,
+      "minute": 38,
+      "unprocessed": 0,
+      "rssMiB": 191
+    },
+    {
+      "heapUsedMiB": 50,
+      "minute": 39,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 55,
+      "minute": 40,
+      "unprocessed": 0,
+      "rssMiB": 179
+    },
+    {
+      "heapUsedMiB": 61,
+      "minute": 41,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 65,
+      "minute": 42,
+      "unprocessed": 0,
+      "rssMiB": 177
+    },
+    {
+      "heapUsedMiB": 71,
+      "minute": 43,
+      "unprocessed": 0,
+      "rssMiB": 179
+    },
+    {
+      "heapUsedMiB": 78,
+      "minute": 44,
+      "unprocessed": 0,
+      "rssMiB": 171
+    },
+    {
+      "heapUsedMiB": 84,
+      "minute": 45,
+      "unprocessed": 0,
+      "rssMiB": 170
+    },
+    {
+      "heapUsedMiB": 89,
+      "minute": 46,
+      "unprocessed": 0,
+      "rssMiB": 179
+    },
+    {
+      "heapUsedMiB": 47,
+      "minute": 47,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 55,
+      "minute": 48,
+      "unprocessed": 0,
+      "rssMiB": 183
+    },
+    {
+      "heapUsedMiB": 63,
+      "minute": 49,
+      "unprocessed": 0,
+      "rssMiB": 182
+    },
+    {
+      "heapUsedMiB": 70,
+      "minute": 50,
+      "unprocessed": 0,
+      "rssMiB": 192
+    },
+    {
+      "heapUsedMiB": 84,
+      "minute": 51,
+      "unprocessed": 0,
+      "rssMiB": 181
+    },
+    {
+      "heapUsedMiB": 88,
+      "minute": 52,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 45,
+      "minute": 53,
+      "unprocessed": 0,
+      "rssMiB": 187
+    },
+    {
+      "heapUsedMiB": 49,
+      "minute": 54,
+      "unprocessed": 0,
+      "rssMiB": 180
+    },
+    {
+      "heapUsedMiB": 53,
+      "minute": 55,
+      "unprocessed": 0,
+      "rssMiB": 181
+    },
+    {
+      "heapUsedMiB": 57,
+      "minute": 56,
+      "unprocessed": 0,
+      "rssMiB": 177
+    },
+    {
+      "heapUsedMiB": 62,
+      "minute": 57,
+      "unprocessed": 0,
+      "rssMiB": 176
+    },
+    {
+      "heapUsedMiB": 67,
+      "minute": 58,
+      "unprocessed": 0,
+      "rssMiB": 162
+    },
+    {
+      "heapUsedMiB": 71,
+      "minute": 59,
+      "unprocessed": 0,
+      "rssMiB": 165
+    },
+    {
+      "heapUsedMiB": 75,
+      "minute": 0,
+      "unprocessed": 0,
+      "rssMiB": 166
+    }
+  ],
+  "drainAfterLoadMs": 203,
+  "unprocessedAtEnd": 0,
+  "decisionLatencyMs": {
+    "n": 393644,
+    "p50": 2,
+    "p95": 4,
+    "p99": 6,
+    "max": 323
+  },
+  "firstDmPerMemberLatencyMs": {
+    "n": 4,
+    "p50": 210,
+    "p95": 287,
+    "p99": 292,
+    "max": 294
+  },
+  "fanout": {
+    "members": 150,
+    "immediate": 150,
+    "sent": 150,
+    "allSentAfterMs": 5347,
+    "outcomes": [
+      "IMMEDIATE/SENT SCORE_IMMEDIATE,TOPIC:redis,EVENT_TYPE:INCIDENT \u00d7150"
+    ],
+    "latencyMs": {
+      "n": 150,
+      "p50": 2891,
+      "p95": 5178,
+      "p99": 5339,
+      "max": 5339
+    }
+  },
+  "dmLatencyMs": {
+    "n": 192,
+    "p50": 1572,
+    "p95": 6374,
+    "p99": 13012,
+    "max": 13668
+  },
+  "outcomes": {
+    "DIGEST": 128028,
+    "IMMEDIATE": 192,
+    "INBOX": 150455,
+    "SUPPRESS": 114969
+  },
+  "outbox": {
+    "SENT": 192
+  },
+  "heapUsedAfterGcMiB": 41,
+  "processRssMiB": 234,
+  "cpuSeconds": 447.735647,
+  "note": "Process figures include the JUnit/Spring test runtime and Testcontainers client, not only the bot."
+}

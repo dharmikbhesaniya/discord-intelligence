@@ -139,7 +139,7 @@ flowchart TD
 |---|---|---|
 | `GUILDS` | guilds, channels, roles, threads, permission overwrites | no |
 | `GUILD_MESSAGES` | message create/update/delete in guilds | no |
-| `MESSAGE_CONTENT` | reading message text (otherwise empty except mentions/DMs to bot) | **yes** — toggle in portal under 100 servers; review needed after that (verify DIS-10/11) |
+| `MESSAGE_CONTENT` | reading message text (otherwise empty except mentions/DMs to bot) | **yes** — toggle in portal while under 10,000 users who can see the app (since 10 June 2026; was 100 servers); review needed after that, renewed yearly (verify DIS-10/11) |
 | `GUILD_MEMBERS` | member role changes, leaves → permission invalidation; member cache for opted-in users | **yes** |
 
 **Not requested:** `GUILD_PRESENCES` (not needed), `DIRECT_MESSAGES` content, voice.

@@ -81,6 +81,7 @@ A full review of every document in the repository against the plan in this folde
 | P56 | Delivery throughput | One DM at a time (~150 ms each) → the 100th member of an outage alert waits ~15 s. A per-member slot was held after failed sends, blocking retries. | Up to 8 concurrent sends within the 30/s global limit; atomic per-member reservation released on failure. Fan-out of 200 now ≈ 6.6 s, bounded by the global limit. |
 | P57 | Supply chain | — | Spring Boot's own SBOM (99 components); OSV scan: no known vulnerabilities; licences mostly Apache-2.0, trove4j (JDA dependency) is LGPL-2.1 — fine for a service, note for redistribution. |
 | P58 | SQL | Policy updates built SQL text from values (typed, internal, not exploitable). | Allow-listed column names, all values bound. |
+| P59 | Delivery under an incident storm | One DM per member per 5 s is enforced by queueing: with several urgent messages per second for the same member, later DMs wait (load test: p95 12 s, max 67 s; resolved incidents are cancelled before sending). | Open, product decision: combine a member's waiting urgent DMs into one ("3 more urgent updates"). See [benchmark report](../../bot/docs/benchmark-report.md). |
 
 ## 3. Still open (needs a decision or outside information)
 

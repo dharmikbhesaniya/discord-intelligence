@@ -1,6 +1,6 @@
 # Implementation audit — plan vs. bot (M0–M8)
 
-Date: 2026-12-06. Compares every item of the [bot technical blueprint](bot-technical-blueprint.md) and the [plan README](README.md) with the code in [bot/](../../bot/). "Evidence" names the automated test (in `bot/src/test/java/app/attention/…`) that fails if the item is removed or broken. Full suite: **234 tests, 0 failures** (1 skipped: real-Jev comparison, needs an API key).
+Date: 2026-12-06. Compares every item of the [bot technical blueprint](bot-technical-blueprint.md) and the [plan README](README.md) with the code in [bot/](../../bot/). "Evidence" names the automated test (in `bot/src/test/java/app/attention/…`) that fails if the item is removed or broken. Full suite: **235 tests, 0 failures** (1 skipped: real-Jev comparison, needs an API key).
 
 Status legend: ✅ done and tested · ✅* done, verified manually or by a run (not a unit test) · ⏸ deliberately deferred (reason given) · ❌ not done.
 
@@ -83,10 +83,10 @@ R1–R11: all ✅ through the evidence above. R11 (Discord limits and policy) is
 
 | Target (plan) | Measured | Where |
 |---|---|---|
-| p95 decision ≤ 100 ms | **5 ms** (p99 71 ms) | [benchmark report](../../bot/docs/benchmark-report.md) |
-| First DM ≤ 2 s | **max 297 ms** | benchmark report |
-| 100 ev/s sustained, 3× burst bounded | 100/s and 300/s, backlog ≤ 3, 0 lost | benchmark report |
-| 1 h soak, memory stable | see benchmark report | benchmark report |
+| p95 decision ≤ 100 ms | **5 ms** (p99 62 ms; 4 ms over the 1 h soak) | [benchmark report](../../bot/docs/benchmark-report.md) |
+| First DM ≤ 2 s | **max 327 ms** | benchmark report |
+| 100 ev/s sustained, 3× burst bounded | 100/s and 300/s, backlog ≤ 4, 0 lost | benchmark report |
+| 1 h soak, memory stable | 363,000 messages; heap flat (avg 64 → 65 MiB), 0 lost | benchmark report |
 | Pushes ≤ 15 % of messages per persona | ≤ 0.6 % pushed, 4.5 % push-worthy | `CorpusPipelineTests` |
 | Need-to-know reached | **94.5 %** | `CorpusPipelineTests` |
 | Understanding (held-out golden, 40) | type 38, topics 38, urgency 31, actionability 33 | `GoldenUnderstandingTests` |

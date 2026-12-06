@@ -231,6 +231,6 @@ Review of the existing documents and a log of changes to this plan: [review-find
 
 1. **Demo persona:** company/engineering server (incidents, deploys) or community/hackathon server? (Plan assumes engineering server with 5 personas.)
 2. **Model:** is TypeSafe Jev real and available to you (API key, pricing, data retention)? If not, rule-only POC or another structured-output model?
-3. **Message content intent:** will the POC stay under 100 servers (toggle in portal), or do you need verification?
+3. **Message content intent:** will the POC stay under 10,000 users who can see the app (toggle in portal; Discord's rule since 10 June 2026, previously 100 servers), or do you need privileged-intent review?
 4. **Hosting:** local Docker for the demo, or a cloud host (the chats suggested AWS ECS)?
 5. **Repo visibility:** this repo is public; raw chat exports contain personal details — keep, move, or redact?

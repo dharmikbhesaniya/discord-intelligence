@@ -25,3 +25,6 @@ venv/
 
 # Logs
 *.log
+
+# Live-test webhook URLs (secrets)
+bot/tools/live-feed.local.json

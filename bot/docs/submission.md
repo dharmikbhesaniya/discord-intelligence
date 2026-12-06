@@ -17,6 +17,7 @@ An external Discord bot that tells each opted-in member about the messages that 
 | [Benchmark report](benchmark-report.md) | latency, throughput, soak, fan-out, accuracy |
 | [Security review](security-review.md) | threats and controls, accepted risks, SBOM and licences |
 | [Demo script](demo-script.md) | the live demo, every outcome backed by `DemoScriptTests` |
+| [Live testing on Discord](live-testing.md) | how to test on a real server: setup, webhook feed (`tools/live_feed.py`), sessions S1–S9 |
 | [Policy checklist](policy-checklist.md) | Discord and AI-vendor questions still open |
 | [Live permission checklist](live-permission-checklist.md) | checks that need a real Discord server |
 
@@ -40,14 +41,14 @@ docker compose --profile app --profile observability up -d   # bot + Prometheus 
 | Understanding | held-out golden (40): type 38, topics 38, urgency 31, actionability 33; development set (106): 100 / 100 / 80 / 95 % |
 | End-to-end accuracy | 1,000-message corpus: 94.5 % need-to-know reached; push precision 0.902 vs 0.515 for a keyword bot; urgent recall 0.936 vs 0.795 |
 | Privacy & access | zero unauthorized candidates on the corpus; access rechecked at send and read; forget/removal leave zero rows |
-| Performance | see benchmark report: p95 decision single-digit ms, first DM well under the 2 s target |
+| Performance | p95 decision 5 ms, first DM ≤ 327 ms at 100 msg/s; 1 h soak (363k messages) with flat memory; 190-member fan-out in 6.5 s |
 | Operations | Prometheus metrics, 8 alert rules, non-root distroless container, health checks |
 
 ## 5. Not done here (needs a person or a live server)
 
-1. Demo video on a real server: follow the [demo script](demo-script.md).
+1. Demo video and live sessions on a real server: [live testing](live-testing.md), [demo script](demo-script.md).
 2. [Live permission checklist](live-permission-checklist.md) (Discord's own role and overwrite calculation).
 3. Real TypeSafe Jev comparison (`JevComparisonTests`, needs `TYPESAFE_API_KEY`).
 4. Answers from Discord and TypeSafe ([policy checklist](policy-checklist.md)).
 5. User interviews (experiment E09).
-6. Product decision on the 200-member candidate cap (finding P48).
+6. Product decisions: the 200-member candidate cap (P48) and combining queued urgent DMs during an incident storm (P59).

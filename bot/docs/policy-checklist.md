@@ -19,7 +19,7 @@ Status: **open — must be completed before the bot runs on any server that isn'
 ## B. Must be done before any real server
 
 - [ ] Re-read the current Developer Policy and Developer Terms (dates change); record the revision date here.
-- [ ] Request/enable the `MESSAGE_CONTENT` and `GUILD_MEMBERS` privileged intents in the Developer Portal with an accurate use-case description (section A). Under 100 servers this is a portal toggle; at 100+ servers it needs review (DIS-11).
+- [ ] Request/enable the `MESSAGE_CONTENT` and `GUILD_MEMBERS` privileged intents in the Developer Portal with an accurate use-case description (section A). While fewer than 10,000 unique users can see the app this is a portal toggle; above that it needs review, renewed every year (DIS-11; Discord changed the rule from 100 servers on 10 June 2026: https://docs.discord.com/developers/gateway/getting-started-with-privileged-intent-review).
 - [ ] Publish a privacy policy and terms of service URL in the app settings, matching section A.
 - [ ] Confirm that "follow a person" rules (explicit, user-chosen) are acceptable and not "relationship profiling" (open question in [review-findings](../../docs/plan/review-findings.md)). Until answered, ship with person rules disabled by default.
 - [ ] If the optional model is used — TypeSafe Jev, checked 2026-12-06 on docs.typesafe.ai: states "Jev is not trained on customer requests or responses"; **zero data retention only for enterprise customers**; retention, region and subprocessor terms are on their Legal page (not yet reviewed). Before enabling on any real server: read https://docs.typesafe.ai/legal.md, decide whether ZDR is required, name TypeSafe in the privacy policy, and ask Discord question 4 below.
