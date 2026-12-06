@@ -262,6 +262,8 @@ Based on public statements about Discord moving shared client logic to Rust (see
 | Chat SLO impact | no measurable p99 regression |
 | Cost per useful notification | within approved budget |
 
+Evidence for these gates comes from experiments E01–E10 in [references §11](../library/references.md#11--required-experiments-and-acceptance-evidence). E02 (retrieval), E03 (ranking), E04 (lifecycle) and E06 (revocation) matter most for the native design. The bot POC can supply only E01, E05 and E06–E08 style evidence on synthetic data. Native-scale numbers need Discord's own shadow-mode measurements.
+
 ---
 
 ## 14. Proposal plan (documents to write)

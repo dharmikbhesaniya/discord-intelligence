@@ -11,7 +11,7 @@ Working name: **Attention Bot**. Avoid "Discord" in the product name, per Discor
 2. Tech stack
 3. Pieces: the 11 modules (and the V2 split into 5 services)
 4. Discord setup: intents, permissions, commands
-5. Application flows (15 flows)
+5. Application flows (16 flows)
 6. Processing details, stage by stage
 7. Data model
 8. Contracts (event, decision, model adapter)
@@ -23,6 +23,7 @@ Working name: **Attention Bot**. Avoid "Discord" in the product name, per Discor
 14. Testing and acceptance
 15. Repository layout and configuration
 16. Build milestones (step by step)
+17. Running cost (inputs for the estimate)
 
 ---
 
@@ -80,6 +81,22 @@ One deployable (`attention-bot`) containing 11 Spring Modulith modules. Modules 
 
 Cross-cutting packages (not modules): `common` (ids, clock, errors), `config`, `observability`.
 
+**Name mapping to the earlier ADR** in [bot-mvp-delivery](../architecture/bot-mvp-delivery.md#implementation-modules-and-sequence). Same scope, finer split. Use either set of names, but only one in code.
+
+| This blueprint | bot-mvp-delivery |
+|---|---|
+| discord-adapter | discord-adapter |
+| guild + enrollment | identity-and-consent |
+| profile | attention-profile + rules |
+| events | events |
+| understanding | (part of rules / attention-policy) |
+| candidates | candidates |
+| authorization | authorization |
+| inference | inference-spi |
+| attention | attention-policy |
+| delivery | delivery |
+| `observability` package | observability |
+
 ### 3.1 Dependency direction (no cycles)
 
 ```mermaid
@@ -131,7 +148,7 @@ JDA config: `MemberCachePolicy` = **only opted-in members** (custom policy backe
 
 ### 4.2 Bot permissions (install URL)
 
-`View Channels`, `Read Message History` (for links/context only), `Send Messages` (only in an optional notify channel), `Embed Links`, `Use Application Commands`. **No** Administrator, Manage, or Mention Everyone.
+`View Channels` and `Read Message History` (needed for thread context and the F15 reconciliation). Nothing else. DMs, embeds and buttons in DMs don't need guild permissions. Slash commands come from the `applications.commands` scope, not a bot permission. **No** Administrator, Manage, Send Messages or Mention Everyone. If a future feature posts in a server channel, add `Send Messages` + `Embed Links` then.
 
 ### 4.3 Commands and components
 
@@ -150,7 +167,11 @@ JDA config: `MemberCachePolicy` = **only opted-in members** (custom policy backe
 | Message context menu **"Track this"** | member | follow a thread/topic from a message |
 | Buttons on DMs | member | `[Open message] [Useful] [Not useful] [Why?] [Mute this topic]` |
 
-Custom-id format: `att:{action}:{decisionId}:{sig}`. `sig` is an HMAC of the action, decisionId and userId, so forged or replayed ids are rejected.
+Custom-id format: `att:{action}:{decisionId}:{sig}`. `sig` is a truncated HMAC of the action, decisionId and userId, so forged or replayed ids are rejected. Discord caps a custom id at 100 characters, so use a base64url-encoded UUID and 16-byte HMAC.
+
+**Mapping to the command names in [external-bot B02](../architecture/external-bot.md#b02--installation-and-individual-enrollment):** `/setup` → `/attention setup`, `/rules` and `/preferences` → `/attention topics|keywords|channels|people|events|notifications`, `/digest` → `/attention notifications` + `/inbox`, `/pause` → `/attention pause`, `/forget` → `/attention forget`. One root command (`/attention`) keeps everything in one place in Discord's command picker.
+
+Discord UI limits to design around: a select menu has ≤ 25 options, a message has ≤ 5 action rows, a modal has ≤ 5 inputs. Long lists (channels, topics) are paged, or chosen by category.
 
 ---
 
@@ -160,7 +181,7 @@ Custom-id format: `att:{action}:{decisionId}:{sig}`. `sig` is an HMAC of the act
 1. Admin opens the install URL (scopes `bot applications.commands`, permissions from §4.2).
 2. `GuildJoinEvent` → `guild` row `ACTIVE`, default `guild_policy` (intelligence **off** until setup; private channels excluded).
 3. Register guild commands (or global once stable).
-4. Post a one-time ephemeral hint to the installer via the interaction flow (never DM all members).
+4. Send no message on install: there is no interaction to reply to, and the bot has no Send Messages permission. The install guide and the bot's profile description tell the admin to run `/admin setup`. Never DM members.
 
 ### F2 — Admin setup
 1. `/admin setup` → check `MANAGE_SERVER` (V-CFG-01) → deferred ephemeral reply (3 s ack rule).
@@ -241,7 +262,7 @@ Triggers: `GuildMemberRoleRemove/Add`, `RoleUpdatePermissions`, `PermissionOverr
 1. Button `Useful` / `Not useful` → verify HMAC + owner (V-FB-01..03) → store `feedback`.
 2. `Not useful` → ephemeral reason select: *Not relevant · Too frequent · Already knew · Wrong topic · Not important*.
 3. The reason produces a **suggestion** with buttons, never an automatic change. For example: "Mute topic `kubernetes`?" `[Apply] [No]`, "Move #general to Digest?", or "Lower hourly cap to 4?"
-4. `[Apply]` → creates or edits an explicit rule (version+1, audit). Feedback is also kept as anonymised evaluation data for threshold tuning; it is **not** used to train models on content.
+4. `[Apply]` → creates or edits an explicit rule (version+1, audit). Threshold tuning uses only **aggregate counts** (verdicts per event type, reason and outcome) and the synthetic labeled set. Individual feedback rows are deleted with the user's other data and are never used to train models or to infer interests.
 
 ### F9 — Digest
 Scheduler every minute: users whose `digest_time` (in their timezone) is due → collect `digest_item`s → **re-check access per item** → group by event type and cluster → one DM (embed pages if long) → mark items sent. Nothing due → no DM.
@@ -263,6 +284,13 @@ Circuit breaker opens (error rate > 50 % over 20 calls, or p95 > timeout) → `i
 
 ### F15 — Gateway disconnect / downtime
 JDA resumes sessions and replays events missed during short disconnects. After longer downtime, events are **not** replayed by the gateway. A reconciliation job then fetches channel history (`Get Channel Messages`, 100 per request, rate-limited) only for included channels and only back to the last journaled message, capped at 1 h. These are marked `backfill` and never sent as `IMMEDIATE` if older than 15 min (they go to `DIGEST`).
+
+### F16 — Limited-capability mode (no Message Content intent)
+If the `MESSAGE_CONTENT` intent is not granted (not approved, or turned off), content arrives empty, except in messages that mention the bot. The bot detects this at startup and through V-ING-10, and switches the guild to limited mode instead of producing wrong results:
+- Candidates and signals come only from metadata: user/role mentions, replies, thread activity, channel level, attachments, author follows.
+- Members can still share content on purpose: the **"Track this"** message command, and mentioning the bot in a message (for example `@Attention announce …`), both give the bot that message's content.
+- `/admin status` and `/attention setup` say clearly that the server is in limited mode.
+- The demo can run in either mode. Limited mode shows that the design works without broad content access ([bot-mvp-delivery](../architecture/bot-mvp-delivery.md#mvp-scope-and-user-flow), step 3).
 
 ---
 
@@ -299,7 +327,7 @@ Candidates = ∪ of hits + directly mentioned opted-in users (for the duplicate-
 For each candidate: `enrollment == OPTED_IN` and `member != null` and `member.hasAccess(channel)` (thread: parent access + private-thread membership) and the bot itself can still view the channel. Cache `(guild, user, channel) → bool` for 5 min, invalidated by F7 events. Unknown → **deny**.
 
 ### 6.7 Personal scoring
-- `R` = max over matched explicit interests (topic weight × match strength), plus channel level (HIGH 0.8 / MEDIUM 0.5 / LOW 0.2). The model is used for relevance only if enabled and the case is ambiguous.
+- `R` = `max(topicMatch, channelLevel)`, where `topicMatch` = max over matched explicit interests of (topic weight × match strength) and `channelLevel` = HIGH 0.8 / MEDIUM 0.5 / LOW 0.2 / unset 0. The result stays in [0,1]. The model is used for relevance only if it's enabled and the case is ambiguous.
 - `X` from rules (ALWAYS 1.0; BOOST 0.6–0.9; follows author 0.7).
 - Compute `score` and apply the decision table ([README §4](README.md#4-canonical-scoring-spec-policy_version--1)). Produce `reason_codes` such as `TOPIC_MATCH:redis`, `CHANNEL_HIGH:#incidents`, `URGENCY_HIGH`, `FOLLOWS_AUTHOR`, `QUIET_HOURS_DEFERRED`, `COOLDOWN_MERGED`.
 
@@ -375,6 +403,10 @@ feedback(feedback_id uuid pk, decision_id uuid, user_id bigint, verdict text, re
       suggestion text null, suggestion_applied bool, created_at timestamptz)
 
 audit_log(id bigserial pk, guild_id bigint, actor_id bigint, action text, details jsonb, at timestamptz)
+
+dead_letter(id bigserial pk, stage text, event_id uuid null, delivery_id uuid null,
+      error_code text, error_detail text /* no message content */, attempts int,
+      first_failed_at timestamptz, last_failed_at timestamptz, resolved bool default false)
 ```
 
 Retention jobs (hourly): null `content_enc` after `content_expires_at`; delete `source_event` / `decision` / `delivery_outbox` older than `retention_days`; delete everything for `REMOVED` guilds after their retention.
@@ -448,7 +480,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | ID | Check | On failure |
 |---|---|---|
 | V-CFG-01 | Admin commands require `MANAGE_SERVER` (checked live, not only via command default permissions) | ephemeral error |
-| V-CFG-02 | Channel ids belong to this guild and are text/announcement/forum/thread types | reject item |
+| V-CFG-02 | Channel ids belong to this guild and are a supported type: text, announcement, forum, media, or their threads. Voice, stage and category channels are not sources (a category can be chosen as a shortcut for its children) | reject item |
 | V-CFG-03 | Retention 0–365, content TTL 0–72 h, hourly cap 1–30, valid IANA timezone, quiet hours parse | reject with message |
 | V-CFG-04 | Optimistic lock: submitted `version` == current | "settings changed, reopen" |
 | V-CFG-05 | Enabling the model requires the admin to accept the data-transfer notice | block until accepted |
@@ -462,7 +494,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | V-ENR-03 | Current consent version accepted (re-prompt if the version increases) | user excluded until accepted |
 | V-RULE-01 | Max 50 rules/user/guild; max 100 keywords; keyword length 2–64 | reject |
 | V-RULE-02 | Regex: allowed only in server defaults (admin), compiled with a timeout-safe engine (RE2J); per-user regex disabled | reject |
-| V-RULE-03 | PERSON rules may reference only guild members; stored as an explicit follow; never shown to the followed person | reject unknown |
+| V-RULE-03 | PERSON rules may reference only guild members. They're stored as an explicit follow set by the user, never inferred or shown to the followed person, and dropped if the guild policy disables person rules (default on, but listed for Discord policy review, since "relationship" data is a sensitive area under DIS-09) | reject unknown |
 | V-RULE-04 | CHANNEL rules only for channels the user can currently see | reject |
 | V-RULE-05 | Conflicting ALWAYS + NEVER on the same condition → NEVER wins; warn the user | warn |
 | V-RULE-06 | Composite rule depth ≤ 3, ≤ 10 conditions | reject |
@@ -525,7 +557,16 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | V-FB-03 | Suggestions apply only on an explicit `[Apply]` click | — |
 | V-FB-04 | Feedback rate limit 30/min/user | ignore extra |
 
-### 9.9 Privacy & ops — V-PRIV / V-OPS
+### 9.9 Interactions — V-INT
+| ID | Check | On failure |
+|---|---|---|
+| V-INT-01 | Every interaction is acknowledged within 3 s (`deferReply`/`deferEdit` first for anything that touches the DB) | Discord shows "interaction failed"; metric |
+| V-INT-02 | Follow-ups only within the 15-minute interaction token lifetime; after that, send a new ephemeral prompt | restart the flow |
+| V-INT-03 | Setup flows carry state in the custom id (step + nonce) and expire after 10 min | "this menu expired, run the command again" |
+| V-INT-04 | All configuration replies are ephemeral; no user setting is ever visible to others | — |
+| V-INT-05 | Modal/free-text input is length-limited, trimmed and validated with the same V-RULE checks | reject with a message |
+
+### 9.10 Privacy & ops — V-PRIV / V-OPS
 | ID | Check |
 |---|---|
 | V-PRIV-01 | No message content in logs, metrics labels or traces (only ids + hashes) |
@@ -565,7 +606,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | P2 | edits, events with 0 candidates, digest building | shared pool | delay |
 | P3 | backfill, retention, reconciliation | single thread | pause |
 
-Queues are bounded (e.g. 10k events). When full, the journal still records the event and a catch-up worker processes it later as `DIGEST` only. The bot never drops a journaled event silently and never blocks the JDA thread.
+The lane is picked right after the journal insert, from cheap facts available without any model: urgency-lexicon hit, a channel any opted-in user marked HIGH, an ALWAYS keyword hit in the Aho-Corasick pass, or a direct mention of an opted-in user → P0; else P1 if the guild has opted-in users; edits → P2. Deliveries inherit the lane of their decision. Queues are bounded (e.g. 10k events). When full, the journal still records the event and a catch-up worker processes it later as `DIGEST` only. The bot never drops a journaled event silently and never blocks the JDA thread.
 
 ### 10.3 Things that keep it fast
 - Compute event signals **once**, then do only cheap per-user arithmetic.
@@ -649,6 +690,26 @@ Tracing: one trace per event (`event_id` as attribute) across stages; no content
 6. Rate limits respected (no 429 storms), DMs closed handled.
 7. `/attention forget` and bot removal → zero rows left for that scope.
 8. Precision and urgent recall beat the keyword baseline on the synthetic set; notification volume ≤ 15 % of messages for the median persona (target, to be tuned).
+9. Limited mode (F16): with `MESSAGE_CONTENT` off, no crash and no content-based decisions; mention and "Track this" paths still work.
+10. Every interaction acknowledged in < 3 s at load (V-INT-01).
+
+### 14.1 Requirement → flow → checks → tests (traceability)
+
+This is required by the release standard in [references §11](../library/references.md#11--required-experiments-and-acceptance-evidence).
+
+| Requirement | Flow | Checks | Test / experiment |
+|---|---|---|---|
+| R1 Only opted-in members are processed or notified | F3, F4, F12 | V-ENR-01..03, V-AUTH-01 | acceptance 1, 7 |
+| R2 Never disclose a message to someone who can't see it | F4, F7, F9, F10 | V-AUTH-01..08, V-DLV-02 | permission matrix, acceptance 2–3, E06 |
+| R3 Each member's settings drive their outcome | F3, F4 | V-RULE-*, V-DEC-03 | golden vectors, acceptance 1, E03 |
+| R4 Important messages arrive fast | F4 | V-DEC-*, §10 budgets | load test, E07 |
+| R5 Not too many notifications | F4, F9, F11 | V-DEC-05..07 | replay, E05 |
+| R6 No duplicates, edits and deletes are handled | F5, F6, F15 | V-ING-07..08, V-DLV-01..02 | chaos, acceptance 3–4, E07 |
+| R7 Works when the model is off or down | F14 | V-AI-01..07 | acceptance 5, E08 |
+| R8 Works without the content intent | F16 | V-ING-10 | acceptance 9 |
+| R9 Explainable decisions | F4, F8 | V-DEC-02 | `/attention why` tests |
+| R10 Data deletion and minimization | F6, F12, F13 | V-PRIV-01..04 | acceptance 7, E10 |
+| R11 Respect Discord limits and policy | all | V-DLV-06, V-INT-*, V-OPS-01 | acceptance 6, 10, policy checklist (M0) |
 
 ---
 
@@ -729,4 +790,22 @@ Effort estimates are for one developer, only to help ordering.
 | M8 | Hardening | load + soak + chaos, metrics/alerts, security review, SBOM, docs | all gates green; benchmark report with raw data | 1 wk |
 | M9 | Submission | demo script + video, README/install guide, architecture diagrams, ADRs, link to the native proposal | package complete | 3 d |
 
+**Demo data rule:** all demo and test messages are synthetic, posted by test accounts (people you invite) or an allowlisted test webhook (V-ING-01) in a private test guild that you own. Don't use a real community's messages, even with consent (references policy gate).
+
 **Optional after M8:** the Rust/Twilight challenger slice (ingest → rules → decision on the golden vectors), benchmarked per [bot-mvp-delivery](../architecture/bot-mvp-delivery.md#poc-acceptance-and-runtime-comparison).
+
+---
+
+## 17. Running cost (inputs for the estimate)
+
+No prices are assumed here; fill these in when you choose a host and a model. The references cost model lists the same inputs.
+
+| Cost driver | Formula / input | POC expectation |
+|---|---|---|
+| Compute | 1 container (2 vCPU / 2 GiB target) | fixed monthly |
+| Database | managed Postgres, small tier; storage ≈ events × retention × ~1 KB + decisions × ~0.3 KB | small; dominated by retention days |
+| Model calls | `messages/day × p(has candidates) × p(ambiguous) × price per call` | 0 in rule-only mode; aim for model calls on < 10 % of messages |
+| Discord | free; the real limits are rate limits and intent approval | — |
+| Observability | Prometheus/Grafana self-hosted, or a free tier | small |
+
+Report cost per 1,000 processed messages and per useful notification (E08). Don't claim production costs from POC numbers.

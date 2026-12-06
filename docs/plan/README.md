@@ -8,6 +8,7 @@ This folder turns everything gathered so far into one buildable plan:
 |---|---|
 | **README.md** (this file) | Big picture, the shared intelligence core, the one canonical scoring spec, how many services, the delivery plan |
 | [bot-technical-blueprint.md](bot-technical-blueprint.md) | **Track A — external Discord bot**: tech stack, modules, every application flow, data model, contracts, full validation catalogue, near-real-time design, testing, build milestones |
+| [review-findings.md](review-findings.md) | Review of all existing documents against this plan, plus the log of fixes made to the plan |
 | [native-technical-blueprint.md](native-technical-blueprint.md) | **Track B — native built-in Discord Intelligence**: logical services, placement inside Discord, flows, authorization, realtime path, algorithms by phase, rollout |
 
 Sources gathered: the 8 chat exports ([review](../review/full-chat-review.md), [crosswalk](../review/conversation-crosswalk.md)), [shared-intelligence](../architecture/shared-intelligence.md), [external-bot](../architecture/external-bot.md), [bot-mvp-delivery](../architecture/bot-mvp-delivery.md), [native-discord](../architecture/native-discord.md), [phoenix-native-performance](../architecture/phoenix-native-performance.md), [algorithm-catalogue](../architecture/algorithm-catalogue.md), [references + policy gate](../library/references.md), [report index](../report/master-index.md).
@@ -116,25 +117,36 @@ All values are **initial parameters to be tuned on the labeled evaluation set**,
 ### 4.2 Attention score (bot) — one formula
 
 ```
-score = 0.35·R + 0.25·U + 0.20·A + 0.20·X        (range 0..1; S used as a floor/ceiling prior)
+score = clamp01(0.35·R + 0.25·U + 0.20·A + 0.20·X)
+if S ≤ 0.2 (SOCIAL / OTHER) and no ALWAYS rule:  score = min(score, 0.64)   # low-significance chatter is never pushed
 ```
 
-### 4.3 Decision table (applied in this order)
+**Critical event** (used below) = `event_type ∈ {INCIDENT, SECURITY_ALERT}` **and** `U ≥ 0.9`.
 
-| Step | Condition | Outcome |
+### 4.3 Decision table
+
+**Part 1 — base outcome:** the first matching row wins.
+
+| Step | Condition | Base outcome |
 |---|---|---|
 | 1 | Not opted in, paused, or cannot view source | `DROP` (no record of content) |
 | 2 | User rule `NEVER` matches | `SUPPRESS` |
-| 3 | User rule `ALWAYS` matches | `IMMEDIATE` (still subject to step 7 quiet hours unless `critical`) |
-| 4 | User was already pinged by Discord itself (direct @mention) and has "skip native pings" on | `SUPPRESS` (avoid duplicate) |
+| 3 | User was already pinged by Discord itself (direct @mention) and has "skip native pings" on | `SUPPRESS` (avoid duplicate) |
+| 4 | User rule `ALWAYS` matches | `IMMEDIATE` (marked `rule_forced`) |
 | 5 | `score ≥ 0.85` | `IMMEDIATE` |
 | 6 | `0.65 ≤ score < 0.85` | `DIGEST` |
-| 6b | `0.45 ≤ score < 0.65` | `INBOX` (visible in `/inbox`, never pushed) |
-| 6c | `score < 0.45` | `SUPPRESS` |
-| 7 | `IMMEDIATE` but `C < 0.70` | downgrade to `DIGEST` |
-| 8 | `IMMEDIATE` inside quiet hours and event is not `INCIDENT`/`SECURITY_ALERT` with U ≥ 0.9 | `DIGEST` |
-| 9 | `IMMEDIATE` but same cluster/topic cooldown active (15 min) | append to existing notification thread / `DIGEST` |
-| 10 | `IMMEDIATE` but user hourly cap reached (default 6/h) | `DIGEST` |
+| 7 | `0.45 ≤ score < 0.65` | `INBOX` (visible in `/inbox`, never pushed) |
+| 8 | `score < 0.45` | `SUPPRESS` |
+
+**Part 2 — downgrades:** applied in order, only to an `IMMEDIATE` base outcome.
+
+| Step | Condition | Result |
+|---|---|---|
+| 9 | `C < 0.70` and not `rule_forced` (an explicit ALWAYS rule is deterministic, so confidence doesn't apply) | `DIGEST` |
+| 10 | Event is backfill or older than 15 min | `DIGEST` |
+| 11 | Inside the user's quiet hours and not critical | `DIGEST` |
+| 12 | Cooldown active for the same cluster or topic (15 min) and not an escalation | merge into the existing notification thread / `DIGEST` |
+| 13 | User's hourly cap reached (default 6/h) and not critical | `DIGEST` |
 
 Every decision stores: `score`, each component, `reason_codes[]`, `policy_version`, `rule_versions`, `model_version` — this feeds the "Why you're seeing this" text.
 
@@ -190,6 +202,10 @@ flowchart LR
 | M9 | Demo video/script, README, architecture + benchmark report, native proposal linked |
 
 Native work (N1, N2) runs in parallel as writing; it should cite POC evidence rather than claim Discord-scale numbers.
+
+**Experiments and evidence.** The milestones produce the evidence for experiments E01–E10 in [references §11](../library/references.md#11--required-experiments-and-acceptance-evidence): E01, E02, E03 and E05 from the replay CLI (M5–M6), E06 and E07 from the permission-matrix and chaos tests (M4, M8), E08 from the model on/off comparison (M7), and E10 from the security review (M8). E09 (user interviews) and E04 (lifecycle rescoring) need separate work and are not covered by the POC. The "release standard" in [references §11](../library/references.md#11--required-experiments-and-acceptance-evidence) is the bar for the submission package.
+
+Review of the existing documents and a log of changes to this plan: [review-findings.md](review-findings.md).
 
 ---
 

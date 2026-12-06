@@ -20,10 +20,12 @@ An authorization-aware, personalized need-to-know intelligence layer for Discord
 
 - [Original master report index](docs/report/master-index.md) — 44 parts, 196 chapters, 46 appendices; planning scope 700+ pages.
 - [Research archive audit and diagram crosswalk](docs/review/conversation-crosswalk.md) — eight exports, duplicate evidence and nine distinct original SVG assets.
+- [Full chat archive review](docs/review/full-chat-review.md) — deduplicated turn-by-turn review, branch map, bot vs native separation, contradictions and unverified claims.
+- [Technical plan](docs/plan/README.md) — locked decisions, scoring spec, [bot blueprint](docs/plan/bot-technical-blueprint.md), [native blueprint](docs/plan/native-technical-blueprint.md) and [review findings](docs/plan/review-findings.md).
 - [Original conversation archive](docs/chatGPT/) — retained verbatim as source evidence.
 - [Bot source directory](bot/) — reserved for implementation.
 
-The architecture files include 22 reconstructed Mermaid diagrams. Original SVGs are retained separately. Read shared design first, then the appropriate implementation track. Model outputs and cached access information never override authoritative permissions. Native integration and provider capabilities are proposed, not independently verified facts.
+The architecture files include 26 reconstructed Mermaid diagrams. Original SVGs are retained separately. Read shared design first, then the appropriate implementation track. Model outputs and cached access information never override authoritative permissions. Native integration and provider capabilities are proposed, not independently verified facts.
 
 ## Working status
 

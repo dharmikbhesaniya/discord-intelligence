@@ -27,7 +27,7 @@ All eight text exports were retrieved; the raw archives are preserved. Exact tri
 | 3 and 5 | 388 | 96% |
 | 4 and 5 | 222 | 73% |
 
-These measurements are evidence of branching and substantial repeated prose, not proof that the smaller file contains no unique short lines, tables or diagrams. Never delete archival text solely on this metric. Read canonical documents for engineering decisions; consult raw files for detail and provenance.
+These measurements are evidence of branching and substantial repeated prose, not proof that the smaller file contains no unique short lines, tables or diagrams. Never delete archival text solely on this metric. Read canonical documents for engineering decisions; consult raw files for detail and provenance. Follow-up: the [full chat review](full-chat-review.md) (§1, §7) shows chat2, chat3 and chat5 have no long lines absent from chat1 or chat4, and that chat1:1290–4917 is mostly external-plane design even where later recaps describe it as native.
 
 ## Existing SVG inventory
 

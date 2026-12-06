@@ -55,7 +55,7 @@ flowchart LR
  G --> H[Demo and submission]
 ```
 
-Proposed Java modules: discord-adapter, identity-and-consent, attention-profile, events, rules, authorization, candidates, inference-spi, attention-policy, delivery, observability. Keep pure decision logic testable without Discord. Define contracts first and pin SDK/dependencies. Implement explicit rule schema, source revision, policy version, decision/reason code and idempotency keys. Provide migration scripts, Compose environment, example config without secrets, local synthetic replay CLI, CI tests and README.
+Proposed Java modules: discord-adapter, identity-and-consent, attention-profile, events, rules, authorization, candidates, inference-spi, attention-policy, delivery, observability (the [bot blueprint](../plan/bot-technical-blueprint.md#3-pieces--the-11-modules) uses a finer split with a name mapping; pick one naming before coding). Keep pure decision logic testable without Discord. Define contracts first and pin SDK/dependencies. Implement explicit rule schema, source revision, policy version, decision/reason code and idempotency keys. Provide migration scripts, Compose environment, example config without secrets, local synthetic replay CLI, CI tests and README.
 
 ## POC acceptance and runtime comparison
 

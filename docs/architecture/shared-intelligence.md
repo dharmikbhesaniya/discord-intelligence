@@ -50,7 +50,7 @@ stateDiagram-v2
  Archived --> [*]
  Invalidated --> [*]
 ```
-Permission revocation is recipient-specific and invalidates derived items even while the shared event remains valid. Edits advance event revision; deadline changes trigger rescoring. Model confidence alone cannot establish urgency.
+Permission revocation is recipient-specific and invalidates derived items even while the shared event remains valid. Edits advance event revision; deadline changes trigger rescoring. Model confidence alone cannot establish urgency. The bot POC uses a simplified 4-state cluster lifecycle: Observed/Classified ≈ OPEN, Emerging/Significant/Critical ≈ ESCALATED, Cooling ≈ RESOLVED, Archived/Invalidated ≈ CLOSED.
 
 ## S03 — Algorithm routing and exceptional events
 
@@ -87,7 +87,7 @@ flowchart TD
  G --> H[Quiet hours and fatigue budget]
  H --> I[Inbox digest or push]
 ```
-Separate server policy from personal rules. Predefined rules include meetings, hackathons, deadlines, announcements, tasks and decisions. Explicit exclusions override inferred interest. The same message can have a different outcome for each eligible user.
+**Track scope:** behavioral signals and learned profile updates apply to the native track only. The external bot uses explicit settings and user-accepted suggestions, per the [policy gate](../library/references.md#blocking-policy-gate--external-bot). Separate server policy from personal rules. Predefined rules include meetings, hackathons, deadlines, announcements, tasks and decisions. Explicit exclusions override inferred interest. The same message can have a different outcome for each eligible user.
 
 ## S05 — Logical data relationships
 
@@ -121,7 +121,7 @@ flowchart TD
  I -->|Allowed| J[Deliver]
  I -->|Denied or unknown| X
 ```
-Illustrative scoring dimensions: relevance, urgency, actionability, novelty, miss cost, confidence and fatigue. Exact formula, thresholds and weights are unvalidated. Treat uncertainty, contradictory evidence and model failures as reasons to defer rather than invent a decision.
+Illustrative scoring dimensions: relevance, urgency, actionability, novelty, miss cost, confidence and fatigue. Exact formula, thresholds and weights are unvalidated; the starting values (`policy_version = 1`) are in the [plan scoring spec](../plan/README.md#4-canonical-scoring-spec-policy_version--1). Treat uncertainty, contradictory evidence and model failures as reasons to defer rather than invent a decision.
 
 ## S07 — Learning and validation
 
