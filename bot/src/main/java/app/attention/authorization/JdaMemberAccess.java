@@ -1,0 +1,59 @@
+package app.attention.authorization;
+
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+
+/**
+ * Access from JDA's live cache, which Discord keeps current through gateway events (role, overwrite and
+ * membership changes), so no extra permission cache is needed.
+ *
+ * <p>JDA's {@code hasAccess} checks VIEW_CHANNEL only. For a <b>private thread</b> Discord also requires
+ * membership (or Manage Threads), so that is checked here; unknown membership fails closed.
+ */
+@Component
+class JdaMemberAccess implements MemberAccess {
+
+	private final ObjectProvider<JDA> jda;
+
+	JdaMemberAccess(ObjectProvider<JDA> jda) {
+		this.jda = jda;
+	}
+
+	@Override
+	public Access canView(long guildId, long userId, long channelId, Long threadId) {
+		JDA api = jda.getIfAvailable();
+		Guild guild = api == null ? null : api.getGuildById(guildId);
+		Member member = guild == null ? null : guild.getMemberById(userId);
+		if (member == null) {
+			return Access.UNKNOWN;                                     // V-AUTH-04: not cached → deny
+		}
+		GuildChannel channel = threadId != null ? guild.getThreadChannelById(threadId) : guild.getGuildChannelById(channelId);
+		if (channel == null || !member.hasAccess(channel)) {
+			return Access.DENIED;                                      // V-AUTH-02
+		}
+		if (channel instanceof ThreadChannel thread && !thread.isPublic()) {    // V-AUTH-03
+			if (member.hasPermission(thread.getParentChannel(), Permission.MANAGE_THREADS)) {
+				return Access.ALLOWED;
+			}
+			return thread.getThreadMemberById(userId) != null ? Access.ALLOWED : Access.UNKNOWN;
+		}
+		return Access.ALLOWED;
+	}
+
+	@Override
+	public Set<Long> roleIds(long guildId, long userId) {
+		JDA api = jda.getIfAvailable();
+		Guild guild = api == null ? null : api.getGuildById(guildId);
+		Member member = guild == null ? null : guild.getMemberById(userId);
+		return member == null ? Set.of() : member.getUnsortedRoles().stream().map(r -> r.getIdLong()).collect(Collectors.toSet());
+	}
+}

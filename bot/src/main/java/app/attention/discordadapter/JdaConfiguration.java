@@ -9,8 +9,8 @@ import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.hooks.EventListener;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.ChunkingFilter;
-import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -18,8 +18,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Builds the single JDA connection. Intents and caches follow bot blueprint §4.1:
- * guilds/channels/roles are always cached (implicit GUILDS intent); members are not cached yet
- * (M2 adds a policy that caches only opted-in members); member permission overrides are cached
+ * guilds/channels/roles are always cached (implicit GUILDS intent); only opted-in members are cached
+ * ({@link MemberCacheFilter}); member permission overrides are cached
  * so per-user channel access can be computed correctly. Every Spring bean that is a JDA
  * {@link EventListener} (e.g. a module's {@code ListenerAdapter}) is registered automatically.
  */
@@ -31,10 +31,12 @@ class JdaConfiguration {
 			GatewayIntent.GUILD_MEMBERS);
 
 	@Bean(destroyMethod = "shutdown")
-	JDA jda(DiscordProperties properties, List<EventListener> listeners, ConfigurableApplicationContext context) {
+	JDA jda(DiscordProperties properties, List<EventListener> listeners, ObjectProvider<MemberCacheFilter> cacheFilter,
+			ConfigurableApplicationContext context) {
+		MemberCacheFilter filter = cacheFilter.getIfAvailable(() -> (g, u) -> false);
 		return JDABuilder.createLight(properties.token(), INTENTS)
 				.enableCache(CacheFlag.MEMBER_OVERRIDES)
-				.setMemberCachePolicy(MemberCachePolicy.NONE)
+				.setMemberCachePolicy(member -> filter.shouldCache(member.getGuild().getIdLong(), member.getIdLong()))
 				.setChunkingFilter(ChunkingFilter.NONE)
 				.addEventListeners(listeners.toArray())
 				.addEventListeners(new FatalCloseWatcher(context))

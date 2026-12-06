@@ -9,6 +9,7 @@ import java.util.Set;
 
 import app.attention.audit.AuditLog;
 import app.attention.discordadapter.UserError;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,20 +37,38 @@ public class ProfileService {
 	private final JdbcClient jdbc;
 	private final AuditLog audit;
 	private final DefaultTopics defaults;
+	private final ApplicationEventPublisher events;
 	private final JsonMapper json = JsonMapper.builder().build();
 
-	ProfileService(JdbcClient jdbc, AuditLog audit, DefaultTopics defaults) {
+	ProfileService(JdbcClient jdbc, AuditLog audit, DefaultTopics defaults, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.audit = audit;
 		this.defaults = defaults;
+		this.events = events;
 	}
 
 	public Profile profile(long guildId, long userId) {
-		Map<String, JsonNode> rules = new HashMap<>();
-		jdbc.sql("select kind, action, condition::text from attention_rule where guild_id = ? and user_id = ? and enabled")
-				.params(guildId, userId)
-				.query((rs, i) -> rules.put(rs.getString(1) + "/" + rs.getString(2), json.readTree(rs.getString(3))))
-				.list();
+		return profiles(guildId, List.of(userId)).getOrDefault(userId, Profile.empty());
+	}
+
+	/** Profiles of many members in one query (for compiling a server's rule index). Members without rules are absent. */
+	public Map<Long, Profile> profiles(long guildId, java.util.Collection<Long> userIds) {
+		Map<Long, Map<String, JsonNode>> byUser = new HashMap<>();
+		if (userIds.isEmpty()) {
+			return Map.of();
+		}
+		jdbc.sql("select user_id, kind, action, condition::text from attention_rule where guild_id = :g and user_id in (:u) and enabled")
+				.param("g", guildId).param("u", userIds)
+				.query(rs -> {
+					byUser.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())
+							.put(rs.getString(2) + "/" + rs.getString(3), json.readTree(rs.getString(4)));
+				});
+		Map<Long, Profile> out = new HashMap<>();
+		byUser.forEach((user, rules) -> out.put(user, toProfile(rules)));
+		return out;
+	}
+
+	private Profile toProfile(Map<String, JsonNode> rules) {
 		Map<Long, Profile.ChannelLevel> channels = new HashMap<>();
 		strings(rules.get("CHANNEL/BOOST"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.HIGH));
 		strings(rules.get("CHANNEL/NEVER"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.IGNORE));
@@ -124,6 +143,7 @@ public class ProfileService {
 	/** V-PRIV-03: removes every rule of this member in this server. Returns the number of rows deleted. */
 	@Transactional
 	public int deleteAll(long guildId, long userId) {
+		events.publishEvent(new ProfileChanged(guildId, userId));
 		return jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ?").params(guildId, userId).update();
 	}
 
@@ -140,6 +160,7 @@ public class ProfileService {
 
 	/** Replace one (kind, action) rule; an empty list removes it. */
 	private void replace(long guildId, long userId, String kind, String action, Map<String, ?> condition, Double weight) {
+		events.publishEvent(new ProfileChanged(guildId, userId));
 		jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = ? and action = ?")
 				.params(guildId, userId, kind, action).update();
 		boolean empty = condition.values().stream().anyMatch(v -> v instanceof java.util.Collection<?> c && c.isEmpty());

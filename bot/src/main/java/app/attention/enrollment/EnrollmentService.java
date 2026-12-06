@@ -13,6 +13,7 @@ import app.attention.discordadapter.UserError;
 import app.attention.guild.GuildService;
 import app.attention.guild.OptedInCounter;
 import app.attention.profile.ProfileService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +29,14 @@ public class EnrollmentService implements OptedInCounter {
 	private final GuildService guilds;
 	private final ProfileService profiles;
 	private final AuditLog audit;
+	private final ApplicationEventPublisher events;
 
-	EnrollmentService(JdbcClient jdbc, GuildService guilds, ProfileService profiles, AuditLog audit) {
+	EnrollmentService(JdbcClient jdbc, GuildService guilds, ProfileService profiles, AuditLog audit, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.guilds = guilds;
 		this.profiles = profiles;
 		this.audit = audit;
+		this.events = events;
 	}
 
 	public Optional<Enrollment> find(long guildId, long userId) {
@@ -76,6 +79,7 @@ public class EnrollmentService implements OptedInCounter {
 		profiles.setTopics(guildId, userId, topics, profiles.profile(guildId, userId).mutedTopics());
 		profiles.setEventTypes(guildId, userId, eventTypes);
 		audit.record(guildId, userId, "MEMBER_OPTED_IN", Map.of("consent_version", CONSENT_VERSION));
+		events.publishEvent(new EnrollmentChanged(guildId, userId, Enrollment.Status.OPTED_IN));
 		return find(guildId, userId).orElseThrow();
 	}
 
@@ -98,6 +102,7 @@ public class EnrollmentService implements OptedInCounter {
 				.params(guildId, userId).update();
 		if (n > 0) {
 			audit.record(guildId, userId, "MEMBER_LEFT", Map.of());
+			events.publishEvent(new EnrollmentChanged(guildId, userId, Enrollment.Status.LEFT));
 		}
 	}
 
@@ -107,6 +112,7 @@ public class EnrollmentService implements OptedInCounter {
 		int rules = profiles.deleteAll(guildId, userId);
 		int enrollment = jdbc.sql("delete from member_enrollment where guild_id = ? and user_id = ?").params(guildId, userId).update();
 		audit.record(guildId, userId, "MEMBER_FORGOTTEN", Map.of("rules_deleted", rules, "enrollment_deleted", enrollment));
+		events.publishEvent(new EnrollmentChanged(guildId, userId, null));
 		return rules + enrollment;
 	}
 
@@ -140,6 +146,7 @@ public class EnrollmentService implements OptedInCounter {
 		jdbc.sql("update member_enrollment set status = ?, updated_at = now() where guild_id = ? and user_id = ?")
 				.params(status, guildId, userId).update();
 		audit.record(guildId, userId, action, Map.of());
+		events.publishEvent(new EnrollmentChanged(guildId, userId, Enrollment.Status.valueOf(status)));
 	}
 
 	private static Enrollment map(ResultSet rs, int row) throws SQLException {

@@ -10,7 +10,8 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M1 — Skeleton** | **code done, 13 tests passing**: Java 21, Spring Boot 4.2, JDA 6.7, Spring Modulith; JDA connection with the planned intents, fail-fast on missing/invalid token or disallowed intents, `/admin status`, health/readiness endpoints. **Exit criterion (bot online in your test server) needs your Discord token** — see below |
 | **M2 — Config & enrollment** | **done, 69 tests passing** (integration tests on real PostgreSQL via Testcontainers): Flyway schema, `/admin setup` (on/off, channels, DMs, retention, stale-edit protection), `/attention setup` with consent, `/attention topics|keywords|channels|events|notifications|profile|pause|resume|forget`, audit log, member-left handling |
 | **M3 — Ingestion** | **done, 96 tests passing**: message journal (one row per revision), AES-256-GCM text encryption with expiry and a purge job, ingestion checks V-ING-01…10, edits (stale/no-op skipped), deletes (text wiped at once), thread/forum handling, catch-up after restarts (≤ 100 messages / 1 h per channel), full M0 corpus replay test |
-| M4–M9 | not started |
+| **M4 — Candidates & access** | **done, 121 tests passing**: compiled per-server rule index (whole-word phrase matching on topics/keywords), candidates from topics, keywords, always-keywords, mentions, role mentions, @everyone and important channels; muted topics / ignored channels / author removed; access check fails closed incl. private-thread membership; only opted-in members cached by JDA and loaded on startup; corpus baseline: recall 0.856 vs labels, 0.93 candidates per message, zero unauthorized candidates. Live check: [docs/live-permission-checklist.md](docs/live-permission-checklist.md) |
+| M5–M9 | not started |
 
 ## Layout
 
@@ -23,13 +24,15 @@ bot/
  │   ├─ enrollment/       opt-in, pause, forget, delivery settings, /attention
  │   ├─ profile/          explicit Attention Profile (topics, keywords, channels, event types)
  │   ├─ events/           message journal: ingestion checks, encryption, edits/deletes, purge, catch-up
+ │   ├─ authorization/    can this member see the message now? (JDA state, private threads, fail closed)
+ │   ├─ candidates/       compiled rule index and candidate selection
  │   └─ audit/            audit log (ids and counts only)
  ├─ src/main/resources/db/migration/   Flyway SQL
  ├─ compose.yaml          local PostgreSQL 17
  ├─ src/test/java/…       modularity, startup/health, config validation, commands
  ├─ contracts/   language-neutral source of truth (see contracts/README.md)
  ├─ tools/       generate_corpus.py, check_contracts.py (Python 3, standard library only)
- └─ docs/        policy-checklist.md
+ └─ docs/        policy-checklist.md, live-permission-checklist.md
 ```
 
 ## Commands
