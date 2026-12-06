@@ -8,7 +8,8 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 |---|---|
 | **M0 — Contracts & data** | **done**: policy, schemas, lexicons, test guild, 33 golden decision cases, 40 golden understanding cases, 1,000-row synthetic corpus, checker, policy checklist (Discord questions still open) |
 | **M1 — Skeleton** | **code done, 13 tests passing**: Java 21, Spring Boot 4.2, JDA 6.7, Spring Modulith; JDA connection with the planned intents, fail-fast on missing/invalid token or disallowed intents, `/admin status`, health/readiness endpoints. **Exit criterion (bot online in your test server) needs your Discord token** — see below |
-| M2–M9 | not started |
+| **M2 — Config & enrollment** | **done, 69 tests passing** (integration tests on real PostgreSQL via Testcontainers): Flyway schema, `/admin setup` (on/off, channels, DMs, retention, stale-edit protection), `/attention setup` with consent, `/attention topics|keywords|channels|events|notifications|profile|pause|resume|forget`, audit log, member-left handling |
+| M3–M9 | not started |
 
 ## Layout
 
@@ -16,8 +17,13 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 bot/
  ├─ pom.xml, mvnw     Maven build (wrapper: no global Maven needed)
  ├─ src/main/java/app/attention/
- │   ├─ discordadapter/   JDA connection, intents, command routing, health, fail-fast
- │   └─ guild/            /admin commands
+ │   ├─ discordadapter/   JDA connection, intents, command + component routing, health, fail-fast
+ │   ├─ guild/            install/remove tracking, server policy, /admin
+ │   ├─ enrollment/       opt-in, pause, forget, delivery settings, /attention
+ │   ├─ profile/          explicit Attention Profile (topics, keywords, channels, event types)
+ │   └─ audit/            audit log (ids and counts only)
+ ├─ src/main/resources/db/migration/   Flyway SQL
+ ├─ compose.yaml          local PostgreSQL 17
  ├─ src/test/java/…       modularity, startup/health, config validation, commands
  ├─ contracts/   language-neutral source of truth (see contracts/README.md)
  ├─ tools/       generate_corpus.py, check_contracts.py (Python 3, standard library only)
@@ -43,7 +49,8 @@ Needs JDK 21. On this machine it's installed but not the default, so point `JAVA
 ```bash
 cd bot
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-./mvnw verify                                   # compile + all tests
+./mvnw verify                                   # compile + all tests (needs Docker running for the database tests)
+docker compose up -d                            # local PostgreSQL on :5432 (db/user/password: attention — local only)
 java -jar target/attention-bot-0.1.0-SNAPSHOT.jar --attention.discord.enabled=false   # run without Discord
 curl localhost:8080/actuator/health/readiness
 ```
@@ -60,13 +67,19 @@ curl localhost:8080/actuator/health/readiness
    ```bash
    export DISCORD_BOT_TOKEN='<your token>'
    export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-   cd bot && ./mvnw spring-boot:run
+   cd bot && docker compose up -d && ./mvnw spring-boot:run
    ```
 7. In your server, type `/admin status`. You should get a private reply with ping, server count and uptime. `curl localhost:8080/actuator/health/readiness` should say `UP`.
+8. Try the M2 flow:
+   - `/admin setup` → **Turn intelligence on**, pick the channels the bot may read.
+   - `/attention setup` (as any member) → read the notice, pick topics, kinds of messages and a delivery mode → **Save and opt in**.
+   - `/attention keywords`, `/attention channels`, `/attention notifications` to fine-tune; `/attention profile` to see everything; `/admin status` now shows the opted-in count.
+   - `/attention forget` deletes everything about you in that server.
+
+   No notifications are sent yet — reading messages starts in M3 and deciding/sending in M5.
 
 If the token is wrong the bot stops with "The provided token is invalid!". If the intents aren't enabled it stops with a hint naming the switches in step 3.
 
 ## Before going beyond the test server
 
-- Decide the naming open question: `/attention …` vs `/setup`, `/rules`… ([review-findings](../docs/plan/review-findings.md)).
 - Work through [docs/policy-checklist.md](docs/policy-checklist.md) section B.

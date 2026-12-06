@@ -155,7 +155,7 @@ JDA config: `MemberCachePolicy` = **only opted-in members** (custom policy backe
 | Command | Who | What |
 |---|---|---|
 | `/admin setup` | Manage Server | enable bot, choose included channels, exclude private by default, allow DMs, allow model inference, retention days |
-| `/admin channels` | Manage Server | include/exclude channels and categories |
+| `/admin channels` | Manage Server | *merged into `/admin setup` in M2* (the channel picker is part of the setup message) |
 | `/admin status` | Manage Server | health, opted-in count (number only), last event time, model on/off |
 | `/attention setup` | any member | 3-step ephemeral onboarding: topics → event types → delivery mode |
 | `/attention topics` / `keywords` / `channels` / `people` / `events` | member | edit explicit preferences (select menus, modals) |
@@ -492,7 +492,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | V-ENR-01 | Guild enabled before opt-in | explain, ask admin |
 | V-ENR-02 | User is a human member of the guild | reject |
 | V-ENR-03 | Current consent version accepted (re-prompt if the version increases) | user excluded until accepted |
-| V-RULE-01 | Max 50 rules/user/guild; max 100 keywords; keyword length 2–64 | reject |
+| V-RULE-01 | Item limits per member per server: ≤ 25 watched + ≤ 25 muted topics, ≤ 100 watched + ≤ 100 always keywords (2–64 characters each), ≤ 25 important + ≤ 25 ignored channels. Stored as one rule row per (kind, action) holding a list, so a whole profile is ≤ 7 rows (changed in M2 from "max 50 rules", which conflicted with 100 keywords) | reject |
 | V-RULE-02 | Regex: allowed only in server defaults (admin), compiled with a timeout-safe engine (RE2J); per-user regex disabled | reject |
 | V-RULE-03 | PERSON rules may reference only guild members. They're stored as an explicit follow set by the user, never inferred or shown to the followed person, and dropped if the guild policy disables person rules (default on, but listed for Discord policy review, since "relationship" data is a sensitive area under DIS-09) | reject unknown |
 | V-RULE-04 | CHANNEL rules only for channels the user can currently see | reject |
@@ -781,7 +781,7 @@ Effort estimates are for one developer, only to help ordering.
 |---|---|---|---|---|
 | M0 ✅ | Contracts & data ([bot/contracts](../../bot/contracts/README.md)) | JSON schemas (§8), lexicons, 1,000-message synthetic corpus with 5 personas + labels, golden vectors, policy checklist (DIS-09..12) | corpus + vectors committed; policy questions written down | 1 wk |
 | M1 ✅ code | Skeleton (Docker/Compose moved to M2, when Postgres arrives) | Discord app, Maven project, JDA config with intents, health endpoints, `/admin status`, Compose stack | bot online in a private test guild | 3 d |
-| M2 | Config & enrollment | Flyway V1, guild policy, channel policy, `/admin setup`, `/attention setup` + edit commands, audit | settings persist and are validated (V-CFG, V-ENR, V-RULE) | 1 wk |
+| M2 ✅ | Config & enrollment | Flyway V1, guild policy, channel policy, `/admin setup`, `/attention setup` + edit commands, audit | settings persist and are validated (V-CFG, V-ENR, V-RULE) | 1 wk |
 | M3 | Ingestion | listeners for create/update/delete, journal, revisions, content encryption + TTL, lanes, reconciliation stub | V-ING tests green; excluded channels never stored | 1 wk |
 | M4 | Candidates & auth | rule compiler + indexes, candidate engine, permission cache + invalidation listeners | permission-matrix tests green | 1 wk |
 | M5 | Decide & deliver | features, rule signals, clustering, scoring table, outbox + LISTEN/NOTIFY, dispatcher, DM template with buttons | persona demo: right person gets the DM ≤ 2 s; others don't | 1.5 wk |

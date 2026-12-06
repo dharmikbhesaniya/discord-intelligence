@@ -1,0 +1,413 @@
+package app.attention.enrollment;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import app.attention.discordadapter.ComponentHandler;
+import app.attention.discordadapter.CustomId;
+import app.attention.discordadapter.SlashCommandHandler;
+import app.attention.discordadapter.UserError;
+import app.attention.profile.DefaultTopics;
+import app.attention.profile.EventTypes;
+import app.attention.profile.Keywords;
+import app.attention.profile.Profile;
+import app.attention.profile.ProfileService;
+import app.attention.profile.ProfileService.ChannelChoice;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
+import net.dv8tion.jda.api.components.selections.SelectOption;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
+import net.dv8tion.jda.api.interactions.InteractionContextType;
+import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
+import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
+import net.dv8tion.jda.api.modals.Modal;
+import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
+import org.springframework.stereotype.Component;
+
+/**
+ * /attention — each member's opt-in and personal settings (F3, F8 settings side, F11, F12).
+ * Everything is ephemeral: no member's settings are ever visible to others (V-INT-04).
+ */
+@Component
+class AttentionCommands implements SlashCommandHandler, ComponentHandler {
+
+	static final String PREFIX = "attn";
+	static final String CONSENT = """
+			**Attention Bot — personal notifications**
+			I'll tell you about messages that match what *you* choose here, in channels this server's admins allow and you can see.
+
+			• I only use the settings you pick. I don't guess your interests or track who you talk to.
+			• Message text is kept briefly (encrypted) to decide what matters, then deleted.
+			• Change anything with `/attention`, pause with `/attention pause`, delete everything with `/attention forget`.
+
+			Pick your topics, the kinds of messages you care about and how to be notified, then press **Save and opt in**.""";
+
+	private final EnrollmentService enrollments;
+	private final ProfileService profiles;
+	private final DefaultTopics topics;
+	private final SetupDrafts drafts;
+
+	AttentionCommands(EnrollmentService enrollments, ProfileService profiles, DefaultTopics topics, SetupDrafts drafts) {
+		this.enrollments = enrollments;
+		this.profiles = profiles;
+		this.topics = topics;
+		this.drafts = drafts;
+	}
+
+	@Override
+	public SlashCommandData definition() {
+		return Commands.slash("attention", "Your personal notification settings")
+				.addSubcommands(
+						new SubcommandData("setup", "Opt in and choose what matters to you"),
+						new SubcommandData("profile", "Show your current settings"),
+						new SubcommandData("topics", "Topics to watch or mute"),
+						new SubcommandData("keywords", "Keywords to watch, and keywords that always notify you"),
+						new SubcommandData("channels", "Channels that matter most, and channels to ignore"),
+						new SubcommandData("events", "Kinds of messages you care about"),
+						new SubcommandData("notifications", "How and when to notify you"),
+						new SubcommandData("pause", "Stop notifications for now"),
+						new SubcommandData("resume", "Start notifications again"),
+						new SubcommandData("forget", "Delete all your data in this server"))
+				.setContexts(InteractionContextType.GUILD);
+	}
+
+	@Override
+	public String prefix() {
+		return PREFIX;
+	}
+
+	// ------------------------------------------------------------------ slash command
+
+	@Override
+	public void handle(SlashCommandInteractionEvent event) {
+		long g = event.getGuild().getIdLong();
+		long u = event.getUser().getIdLong();
+		switch (String.valueOf(event.getSubcommandName())) {
+			case "setup" -> {
+				drafts.take(new SetupDrafts.Key(g, u));
+				event.reply(new MessageCreateBuilder().setContent(CONSENT).setComponents(setupRows()).build()).setEphemeral(true).queue();
+			}
+			case "profile" -> {
+				Enrollment e = enrollments.requireEnrolled(g, u);
+				reply(event, describe(e, profiles.profile(g, u)));
+			}
+			case "topics" -> {
+				enrollments.requireEnrolled(g, u);
+				Profile p = profiles.profile(g, u);
+				event.reply(new MessageCreateBuilder().setContent("**Topics.** Watched topics raise a message's importance for you; muted topics never notify you.")
+						.setComponents(ActionRow.of(topicMenu("topics-watch", "Topics to watch", p.topics(), 0)),
+								ActionRow.of(topicMenu("topics-mute", "Topics to mute", p.mutedTopics(), 0)))
+						.build()).setEphemeral(true).queue();
+			}
+			case "keywords" -> {
+				enrollments.requireEnrolled(g, u);
+				Profile p = profiles.profile(g, u);
+				event.replyModal(Modal.create(CustomId.of(PREFIX, "keywords"), "Keywords")
+						.addComponents(
+								Label.of("Watch (comma or one per line)", TextInput.create("watch", TextInputStyle.PARAGRAPH)
+										.setValue(blankToNull(String.join(", ", p.keywords()))).setRequired(false).setMaxLength(2000).build()),
+								Label.of("Always notify me for", TextInput.create("always", TextInputStyle.PARAGRAPH)
+										.setValue(blankToNull(String.join(", ", p.alwaysKeywords()))).setRequired(false).setMaxLength(2000).build()))
+						.build()).queue();
+			}
+			case "channels" -> {
+				enrollments.requireEnrolled(g, u);
+				Profile p = profiles.profile(g, u);
+				event.reply(new MessageCreateBuilder().setContent("**Channels.** Important channels count more for you; ignored channels never notify you. You can only pick channels you can see.")
+						.setComponents(ActionRow.of(channelMenu("channels-high", "Important channels", p, Profile.ChannelLevel.HIGH)),
+								ActionRow.of(channelMenu("channels-ignore", "Channels to ignore", p, Profile.ChannelLevel.IGNORE)))
+						.build()).setEphemeral(true).queue();
+			}
+			case "events" -> {
+				enrollments.requireEnrolled(g, u);
+				event.reply(new MessageCreateBuilder().setContent("**Kinds of messages** you care about:")
+						.setComponents(ActionRow.of(eventMenu("events", profiles.profile(g, u).eventTypes()))).build())
+						.setEphemeral(true).queue();
+			}
+			case "notifications" -> {
+				Enrollment e = enrollments.requireEnrolled(g, u);
+				event.reply(new MessageCreateBuilder().setContent(notificationsText(e))
+						.setComponents(ActionRow.of(modeMenu("notify-mode", e.deliveryMode())),
+								ActionRow.of(Button.secondary(CustomId.of(PREFIX, "notify-times"), "Digest time, quiet hours, limits…")))
+						.build()).setEphemeral(true).queue();
+			}
+			case "pause" -> {
+				enrollments.pause(g, u);
+				reply(event, "Paused. I won't process anything for you until `/attention resume`.");
+			}
+			case "resume" -> {
+				enrollments.resume(g, u);
+				reply(event, "Welcome back — notifications are on again.");
+			}
+			case "forget" -> event.reply(new MessageCreateBuilder()
+					.setContent("This deletes **all** your settings and data for this server. This can't be undone.")
+					.setComponents(ActionRow.of(Button.danger(CustomId.of(PREFIX, "forget-confirm"), "Delete everything"),
+							Button.secondary(CustomId.of(PREFIX, "forget-cancel"), "Cancel")))
+					.build()).setEphemeral(true).queue();
+			default -> throw new UserError("Unknown subcommand.");
+		}
+	}
+
+	// ------------------------------------------------------------------ components
+
+	@Override
+	public void onStringSelect(StringSelectInteractionEvent event, CustomId id) {
+		long g = event.getGuild().getIdLong();
+		long u = event.getUser().getIdLong();
+		Set<String> values = new LinkedHashSet<>(event.getValues());
+		SetupDrafts.Key key = new SetupDrafts.Key(g, u);
+		switch (id.action()) {
+			case "setup-topics" -> { drafts.update(key, values, null, null); event.deferEdit().queue(); }
+			case "setup-events" -> { drafts.update(key, null, values, null); event.deferEdit().queue(); }
+			case "setup-mode" -> { drafts.update(key, null, null, mode(values)); event.deferEdit().queue(); }
+			case "topics-watch" -> {
+				enrollments.requireEnrolled(g, u);
+				String warning = profiles.setTopics(g, u, values, profiles.profile(g, u).mutedTopics());
+				reply(event, saved("Watched topics", values) + (warning == null ? "" : "\n" + warning));
+			}
+			case "topics-mute" -> {
+				enrollments.requireEnrolled(g, u);
+				String warning = profiles.setTopics(g, u, profiles.profile(g, u).topics(), values);
+				reply(event, saved("Muted topics", values) + (warning == null ? "" : "\n" + warning));
+			}
+			case "events" -> {
+				enrollments.requireEnrolled(g, u);
+				profiles.setEventTypes(g, u, values);
+				reply(event, saved("Kinds of messages", values.stream().map(EventTypes.LABELS::get).toList()));
+			}
+			case "notify-mode" -> {
+				enrollments.setDeliveryMode(g, u, mode(values));
+				reply(event, "Saved: " + mode(values).label);
+			}
+			default -> throw new UserError("This menu is no longer valid. Run the command again.");
+		}
+	}
+
+	@Override
+	public void onEntitySelect(EntitySelectInteractionEvent event, CustomId id) {
+		long g = event.getGuild().getIdLong();
+		long u = event.getUser().getIdLong();
+		enrollments.requireEnrolled(g, u);
+		Member member = event.getMember();
+		List<ChannelChoice> picked = event.getMentions().getChannels().stream()
+				.map(ch -> new ChannelChoice(ch.getIdLong(), ch.getAsMention(), member != null && member.hasAccess(ch)))
+				.toList();
+		Profile p = profiles.profile(g, u);
+		switch (id.action()) {
+			case "channels-high" -> profiles.setChannels(g, u, picked, existing(p, Profile.ChannelLevel.IGNORE));
+			case "channels-ignore" -> profiles.setChannels(g, u, existing(p, Profile.ChannelLevel.HIGH), picked);
+			default -> throw new UserError("This menu is no longer valid. Run the command again.");
+		}
+		reply(event, saved(id.action().equals("channels-high") ? "Important channels" : "Ignored channels",
+				picked.stream().map(ChannelChoice::mention).toList()));
+	}
+
+	@Override
+	public void onButton(ButtonInteractionEvent event, CustomId id) {
+		long g = event.getGuild().getIdLong();
+		long u = event.getUser().getIdLong();
+		switch (id.action()) {
+			case "setup-save" -> {
+				SetupDrafts.Draft d = drafts.take(new SetupDrafts.Key(g, u));
+				if (d == null || d.topics().isEmpty()) {
+					throw new UserError("Pick at least one topic first (menus expire after 10 minutes — run `/attention setup` again if needed).");
+				}
+				Enrollment e = enrollments.optIn(g, u, event.getUser().isBot(), d.topics(), d.eventTypes(), d.mode());
+				event.editMessage("You're set! " + describe(e, profiles.profile(g, u))
+						+ "\n\nFine-tune with `/attention keywords`, `/attention channels` and `/attention notifications`.")
+						.setComponents().queue();
+			}
+			case "setup-cancel" -> {
+				drafts.take(new SetupDrafts.Key(g, u));
+				event.editMessage("Cancelled — nothing was saved.").setComponents().queue();
+			}
+			case "notify-times" -> {
+				Enrollment e = enrollments.requireEnrolled(g, u);
+				event.replyModal(scheduleModal(e)).queue();
+			}
+			case "forget-confirm" -> {
+				int n = enrollments.forget(g, u);
+				event.editMessage(n == 0 ? "There was nothing stored about you here." : "Done — everything about you in this server is deleted.")
+						.setComponents().queue();
+			}
+			case "forget-cancel" -> event.editMessage("Cancelled — nothing was deleted.").setComponents().queue();
+			default -> throw new UserError("This button is no longer valid. Run the command again.");
+		}
+	}
+
+	@Override
+	public void onModal(ModalInteractionEvent event, CustomId id) {
+		long g = event.getGuild().getIdLong();
+		long u = event.getUser().getIdLong();
+		switch (id.action()) {
+			case "keywords" -> {
+				enrollments.requireEnrolled(g, u);
+				List<String> watch = Keywords.parse(value(event, "watch"));
+				List<String> always = Keywords.parse(value(event, "always"));
+				profiles.setKeywords(g, u, watch, always);
+				reply(event, saved("Watched keywords", watch) + "\n" + saved("Always notify", always));
+			}
+			case "notify-times" -> {
+				Schedule s = Schedule.parse(value(event, "digest"), value(event, "quiet"), value(event, "timezone"), value(event, "cap"));
+				enrollments.setSchedule(g, u, s);
+				reply(event, "Saved: digest at %s, quiet hours %s (%s), at most %d notifications per hour."
+						.formatted(s.digestTime(), s.quietStart() == null ? "off" : s.quietStart() + "–" + s.quietEnd(), s.timezone(), s.hourlyCap()));
+			}
+			default -> throw new UserError("This form is no longer valid. Run the command again.");
+		}
+	}
+
+	// ------------------------------------------------------------------ views
+
+	private List<ActionRow> setupRows() {
+		return List.of(
+				ActionRow.of(topicMenu("setup-topics", "Topics you care about (pick 1–10)", Set.of(), 1)),
+				ActionRow.of(eventMenu("setup-events", Set.of())),
+				ActionRow.of(modeMenu("setup-mode", Enrollment.DeliveryMode.IMMEDIATE)),
+				ActionRow.of(Button.success(CustomId.of(PREFIX, "setup-save"), "Save and opt in"),
+						Button.secondary(CustomId.of(PREFIX, "setup-cancel"), "Cancel")));
+	}
+
+	private StringSelectMenu topicMenu(String action, String placeholder, Set<String> selected, int min) {
+		int max = action.startsWith("setup") ? 10 : ProfileService.MAX_TOPICS;
+		return StringSelectMenu.create(CustomId.of(PREFIX, action))
+				.setPlaceholder(placeholder)
+				.addOptions(topics.ids().stream().limit(25).map(t -> SelectOption.of(t, t)).toList())
+				.setDefaultValues(selected)
+				.setRequiredRange(min, Math.min(max, Math.min(25, topics.ids().size())))
+				.build();
+	}
+
+	private static StringSelectMenu eventMenu(String action, Set<String> selected) {
+		return StringSelectMenu.create(CustomId.of(PREFIX, action))
+				.setPlaceholder("Kinds of messages you care about")
+				.addOptions(EventTypes.LABELS.entrySet().stream().map(e -> SelectOption.of(e.getValue(), e.getKey())).toList())
+				.setDefaultValues(selected)
+				.setRequiredRange(0, EventTypes.LABELS.size())
+				.build();
+	}
+
+	private static StringSelectMenu modeMenu(String action, Enrollment.DeliveryMode current) {
+		return StringSelectMenu.create(CustomId.of(PREFIX, action))
+				.setPlaceholder("How to notify you")
+				.addOptions(java.util.Arrays.stream(Enrollment.DeliveryMode.values())
+						.map(m -> SelectOption.of(shortLabel(m), m.name()).withDescription(m.label.substring(m.label.indexOf('—') + 2)))
+						.toList())
+				.setDefaultValues(current.name())
+				.setRequiredRange(1, 1)
+				.build();
+	}
+
+	private static EntitySelectMenu channelMenu(String action, String placeholder, Profile p, Profile.ChannelLevel level) {
+		return EntitySelectMenu.create(CustomId.of(PREFIX, action), EntitySelectMenu.SelectTarget.CHANNEL)
+				.setChannelTypes(ChannelType.TEXT, ChannelType.NEWS, ChannelType.FORUM, ChannelType.MEDIA)
+				.setPlaceholder(placeholder)
+				.setRequiredRange(0, ProfileService.MAX_CHANNELS_PER_LEVEL)
+				.setDefaultValues(p.channels().entrySet().stream().filter(e -> e.getValue() == level).limit(25)
+						.map(e -> EntitySelectMenu.DefaultValue.channel(e.getKey())).toList())
+				.build();
+	}
+
+	private static Modal scheduleModal(Enrollment e) {
+		String quiet = e.quietStart() == null ? null : e.quietStart() + "-" + e.quietEnd();
+		return Modal.create(CustomId.of(PREFIX, "notify-times"), "Notification schedule")
+				.addComponents(
+						Label.of("Daily digest time (24h, e.g. 17:00)", TextInput.create("digest", TextInputStyle.SHORT)
+								.setValue(e.digestTime().toString()).setRequiredRange(4, 5).build()),
+						Label.of("Quiet hours (e.g. 23:00-08:00, empty = none)", TextInput.create("quiet", TextInputStyle.SHORT)
+								.setValue(quiet).setRequired(false).setMaxLength(11).build()),
+						Label.of("Time zone (e.g. Europe/Berlin, Asia/Kolkata)", TextInput.create("timezone", TextInputStyle.SHORT)
+								.setValue(e.timezone()).setRequiredRange(1, 64).build()),
+						Label.of("Max notifications per hour (1–30)", TextInput.create("cap", TextInputStyle.SHORT)
+								.setValue(String.valueOf(e.hourlyCap())).setRequiredRange(1, 2).build()))
+				.build();
+	}
+
+	static String describe(Enrollment e, Profile p) {
+		return """
+				**Your settings in this server** (%s)
+				Topics: %s
+				Muted topics: %s
+				Keywords: %s
+				Always notify for: %s
+				Important channels: %s
+				Ignored channels: %s
+				Kinds of messages: %s
+				Delivery: %s
+				Digest at %s %s, quiet hours %s, max %d per hour"""
+				.formatted(e.status() == Enrollment.Status.PAUSED ? "paused" : "active",
+						list(p.topics()), list(p.mutedTopics()), list(p.keywords()), list(p.alwaysKeywords()),
+						list(channels(p, Profile.ChannelLevel.HIGH)), list(channels(p, Profile.ChannelLevel.IGNORE)),
+						list(p.eventTypes().stream().map(EventTypes.LABELS::get).toList()), shortLabel(e.deliveryMode()),
+						e.digestTime(), e.timezone(), e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap());
+	}
+
+	static String notificationsText(Enrollment e) {
+		return "**Notifications.** Currently: **%s**. Digest at %s (%s), quiet hours %s, at most %d per hour."
+				.formatted(shortLabel(e.deliveryMode()), e.digestTime(), e.timezone(),
+						e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap());
+	}
+
+	// ------------------------------------------------------------------ helpers
+
+	private static List<ChannelChoice> existing(Profile p, Profile.ChannelLevel level) {
+		return p.channels().entrySet().stream().filter(e -> e.getValue() == level)
+				.map(e -> new ChannelChoice(e.getKey(), "<#" + e.getKey() + ">", true)).toList();
+	}
+
+	private static List<String> channels(Profile p, Profile.ChannelLevel level) {
+		return p.channels().entrySet().stream().filter(e -> e.getValue() == level).map(e -> "<#" + e.getKey() + ">").toList();
+	}
+
+	static Enrollment.DeliveryMode mode(Set<String> values) {
+		try {
+			return Enrollment.DeliveryMode.valueOf(values.iterator().next());
+		}
+		catch (RuntimeException e) {
+			throw new UserError("Pick one delivery mode.");
+		}
+	}
+
+	static String shortLabel(Enrollment.DeliveryMode m) {
+		return m.label.substring(0, m.label.indexOf('—')).strip();
+	}
+
+	static String saved(String what, java.util.Collection<String> items) {
+		return "Saved — " + what + ": " + list(items);
+	}
+
+	static String list(java.util.Collection<String> items) {
+		return items.isEmpty() ? "none" : String.join(", ", items);
+	}
+
+	private static String value(ModalInteractionEvent event, String id) {
+		var v = event.getValue(id);
+		return v == null ? "" : v.getAsString();
+	}
+
+	private static String blankToNull(String s) {
+		return s == null || s.isBlank() ? null : s;
+	}
+
+	private static void reply(IReplyCallback event, String text) {
+		event.reply(text).setEphemeral(true).queue();
+	}
+}

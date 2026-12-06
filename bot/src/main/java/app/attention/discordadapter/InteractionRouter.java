@@ -8,27 +8,35 @@ import java.util.stream.Collectors;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.events.guild.GuildJoinEvent;
 import net.dv8tion.jda.api.events.guild.GuildReadyEvent;
+import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
  * Registers slash commands per guild (guild commands update instantly, unlike global ones)
- * and routes slash interactions to the owning module.
+ * and routes slash commands, buttons, select menus and modals to the owning module.
+ * {@link UserError}s become a private message; anything else is logged and answered generically.
  */
 @Component
 class InteractionRouter extends ListenerAdapter {
 
 	private static final Logger log = LoggerFactory.getLogger(InteractionRouter.class);
 
-	private final List<SlashCommandHandler> handlers;
-	private final Map<String, SlashCommandHandler> byName;
+	private final List<SlashCommandHandler> commands;
+	private final Map<String, SlashCommandHandler> commandsByName;
+	private final Map<String, ComponentHandler> componentsByPrefix;
 
-	InteractionRouter(List<SlashCommandHandler> handlers) {
-		this.handlers = handlers;
-		this.byName = handlers.stream().collect(Collectors.toMap(SlashCommandHandler::name, Function.identity()));
+	InteractionRouter(List<SlashCommandHandler> commands, List<ComponentHandler> components) {
+		this.commands = commands;
+		this.commandsByName = commands.stream().collect(Collectors.toMap(SlashCommandHandler::name, Function.identity()));
+		this.componentsByPrefix = components.stream().collect(Collectors.toMap(ComponentHandler::prefix, Function.identity()));
 	}
 
 	@Override
@@ -43,26 +51,77 @@ class InteractionRouter extends ListenerAdapter {
 
 	private void register(Guild guild) {
 		guild.updateCommands()
-				.addCommands(handlers.stream().map(SlashCommandHandler::definition).toList())
+				.addCommands(commands.stream().map(SlashCommandHandler::definition).toList())
 				.queue(ok -> log.info("Registered {} command(s) in guild {}", ok.size(), guild.getId()),
 						err -> log.warn("Command registration failed in guild {}: {}", guild.getId(), err.getMessage()));
 	}
 
 	@Override
 	public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
-		SlashCommandHandler handler = byName.get(event.getName());
+		SlashCommandHandler handler = commandsByName.get(event.getName());
 		if (handler == null) {
 			event.reply("Unknown command.").setEphemeral(true).queue();
 			return;
 		}
+		run(event, "/" + event.getFullCommandName(), () -> handler.handle(event));
+	}
+
+	@Override
+	public void onButtonInteraction(ButtonInteractionEvent event) {
+		dispatch(event, event.getComponentId(), (h, id) -> h.onButton(event, id));
+	}
+
+	@Override
+	public void onStringSelectInteraction(StringSelectInteractionEvent event) {
+		dispatch(event, event.getComponentId(), (h, id) -> h.onStringSelect(event, id));
+	}
+
+	@Override
+	public void onEntitySelectInteraction(EntitySelectInteractionEvent event) {
+		dispatch(event, event.getComponentId(), (h, id) -> h.onEntitySelect(event, id));
+	}
+
+	@Override
+	public void onModalInteraction(ModalInteractionEvent event) {
+		dispatch(event, event.getModalId(), (h, id) -> h.onModal(event, id));
+	}
+
+	private void dispatch(IReplyCallback event, String rawId, java.util.function.BiConsumer<ComponentHandler, CustomId> call) {
+		CustomId id;
 		try {
-			handler.handle(event);
+			id = CustomId.parse(rawId);
+		}
+		catch (IllegalArgumentException e) {
+			event.reply("This menu is no longer valid. Please run the command again.").setEphemeral(true).queue();
+			return;
+		}
+		ComponentHandler handler = componentsByPrefix.get(id.prefix());
+		if (handler == null) {
+			event.reply("This menu is no longer valid. Please run the command again.").setEphemeral(true).queue();
+			return;
+		}
+		run(event, id.toString(), () -> call.accept(handler, id));
+	}
+
+	private void run(IReplyCallback event, String what, Runnable action) {
+		try {
+			action.run();
+		}
+		catch (UserError e) {
+			replyPrivately(event, e.getMessage());
 		}
 		catch (RuntimeException e) {
-			log.error("Command /{} failed in guild {}", event.getName(), event.getGuild() == null ? "-" : event.getGuild().getId(), e);
-			if (!event.isAcknowledged()) {
-				event.reply("Something went wrong. Please try again.").setEphemeral(true).queue();
-			}
+			log.error("Interaction {} failed in guild {}", what, event.getGuild() == null ? "-" : event.getGuild().getId(), e);
+			replyPrivately(event, "Something went wrong. Please try again.");
+		}
+	}
+
+	private static void replyPrivately(IReplyCallback event, String message) {
+		if (event.isAcknowledged()) {
+			event.getHook().sendMessage(message).setEphemeral(true).queue();
+		}
+		else {
+			event.reply(message).setEphemeral(true).queue();
 		}
 	}
 }

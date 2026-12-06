@@ -43,7 +43,7 @@ sequenceDiagram
  Bot->>DB: Save opt-in and profile
  Bot->>Member: Confirm settings
 ```
-A guild install does not opt in every member. Support /setup, /rules, /preferences, /digest, /pause and /forget or equivalent interactions (the [bot blueprint](../plan/bot-technical-blueprint.md#43-commands-and-components) maps these to an `/attention` command group; pick one naming before coding); a web dashboard is optional and deferred to V2. DM delivery is not guaranteed; handle blocked DMs and offer a permission-safe alternative.
+A guild install does not opt in every member. Support /setup, /rules, /preferences, /digest, /pause and /forget or equivalent interactions (the [bot blueprint](../plan/bot-technical-blueprint.md#43-commands-and-components) maps these to an `/attention` command group — decided 2026-12-06: `/attention` is used); a web dashboard is optional and deferred to V2. DM delivery is not guaranteed; handle blocked DMs and offer a permission-safe alternative.
 
 ## B03 — Message-to-notification sequence
 

@@ -2,52 +2,228 @@ package app.attention.guild;
 
 import java.lang.management.ManagementFactory;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
+import app.attention.discordadapter.ComponentHandler;
+import app.attention.discordadapter.CustomId;
 import app.attention.discordadapter.SlashCommandHandler;
+import app.attention.discordadapter.UserError;
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.EntitySelectInteractionEvent;
 import net.dv8tion.jda.api.interactions.InteractionContextType;
+import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
+import net.dv8tion.jda.api.modals.Modal;
+import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
+import net.dv8tion.jda.api.utils.messages.MessageEditBuilder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
-/** /admin commands for server managers. M1: status only. */
+/** /admin status and /admin setup (F2). All replies are ephemeral; every action re-checks Manage Server. */
 @Component
-class AdminCommands implements SlashCommandHandler {
+class AdminCommands implements SlashCommandHandler, ComponentHandler {
 
 	static final String NO_PERMISSION = "You need the **Manage Server** permission to use this command.";
+	static final String PREFIX = "adm";
+	/** V-CFG-02: channel types that can be message sources. */
+	static final Set<ChannelType> SOURCE_TYPES = EnumSet.of(ChannelType.TEXT, ChannelType.NEWS, ChannelType.FORUM, ChannelType.MEDIA);
+
+	private final GuildService guilds;
+	private final ObjectProvider<OptedInCounter> optedIn;
+
+	AdminCommands(GuildService guilds, ObjectProvider<OptedInCounter> optedIn) {
+		this.guilds = guilds;
+		this.optedIn = optedIn;
+	}
 
 	@Override
 	public SlashCommandData definition() {
 		return Commands.slash("admin", "Attention Bot server settings")
-				.addSubcommands(new SubcommandData("status", "Show the bot's health for this server"))
+				.addSubcommands(new SubcommandData("status", "Show the bot's health for this server"),
+						new SubcommandData("setup", "Turn the bot on or off and choose which channels it may read"))
 				.setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
 				.setContexts(InteractionContextType.GUILD);
 	}
 
 	@Override
+	public String prefix() {
+		return PREFIX;
+	}
+
+	@Override
 	public void handle(SlashCommandInteractionEvent event) {
-		// V-CFG-01: check live, not only via the command's default permissions (admins can change those).
-		if (!canManage(event.getMember())) {
-			event.reply(NO_PERMISSION).setEphemeral(true).queue();
-			return;
+		requireManager(event);
+		long guildId = event.getGuild().getIdLong();
+		switch (String.valueOf(event.getSubcommandName())) {
+			case "status" -> event.reply(status(event, guilds.policy(guildId))).setEphemeral(true).queue();
+			case "setup" -> event.reply(new MessageCreateBuilder().setContent(setupText(guilds.policy(guildId)))
+					.setComponents(setupRows(guilds.policy(guildId))).build()).setEphemeral(true).queue();
+			default -> throw new UserError("Unknown subcommand.");
 		}
-		if (!"status".equals(event.getSubcommandName())) {
-			event.reply("Unknown subcommand.").setEphemeral(true).queue();
-			return;
+	}
+
+	@Override
+	public void onButton(ButtonInteractionEvent event, CustomId id) {
+		requireManager(event);
+		long guildId = event.getGuild().getIdLong();
+		long actor = event.getUser().getIdLong();
+		int version = Integer.parseInt(id.arg(0));
+		GuildPolicy current = guilds.policy(guildId);
+		GuildPolicy updated = switch (id.action()) {
+			case "enabled" -> guilds.setIntelligenceEnabled(guildId, actor, version, !current.intelligenceEnabled());
+			case "dm" -> guilds.setAllowDm(guildId, actor, version, !current.allowDm());
+			case "retention" -> {
+				event.replyModal(retentionModal(current)).queue();
+				yield null;
+			}
+			default -> throw new UserError("This menu is no longer valid. Run `/admin setup` again.");
+		};
+		if (updated != null) {
+			refresh(event, updated);
 		}
-		StatusReport report = new StatusReport(version(), event.getJDA().getGatewayPing(),
-				event.getJDA().getGuildCache().size(), Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()),
-				event.getGuild() == null ? "-" : event.getGuild().getName());
-		// V-INT-01 / V-INT-04: answered immediately (no I/O), visible only to the caller.
-		event.reply(report.format()).setEphemeral(true).queue();
+	}
+
+	@Override
+	public void onEntitySelect(EntitySelectInteractionEvent event, CustomId id) {
+		requireManager(event);
+		if (!"channels".equals(id.action())) {
+			throw new UserError("This menu is no longer valid. Run `/admin setup` again.");
+		}
+		Guild guild = event.getGuild();
+		List<GuildChannel> chosen = event.getMentions().getChannels();
+		Set<Long> ids = new LinkedHashSet<>();
+		List<String> problems = new ArrayList<>();
+		for (GuildChannel ch : chosen) {
+			if (!SOURCE_TYPES.contains(ch.getType()) || ch.getGuild().getIdLong() != guild.getIdLong()) {
+				problems.add(ch.getAsMention() + " is not a text, announcement or forum channel");
+			}
+			else if (!guild.getSelfMember().hasAccess(ch)) {
+				problems.add("I can't see " + ch.getAsMention() + " — give the bot **View Channel** there first");
+			}
+			else {
+				ids.add(ch.getIdLong());
+			}
+		}
+		if (!problems.isEmpty()) {
+			throw new UserError("Nothing was saved:\n- " + String.join("\n- ", problems));
+		}
+		refresh(event, guilds.setIncludedChannels(guild.getIdLong(), event.getUser().getIdLong(), Integer.parseInt(id.arg(0)), ids));
+	}
+
+	@Override
+	public void onModal(ModalInteractionEvent event, CustomId id) {
+		requireManager(event);
+		if (!"retentionmodal".equals(id.action())) {
+			throw new UserError("This form is no longer valid. Run `/admin setup` again.");
+		}
+		int days = parseInt(event.getValue("retention_days").getAsString(), "Retention days");
+		int hours = parseInt(event.getValue("content_ttl_hours").getAsString(), "Message text hours");
+		GuildPolicy updated = guilds.setRetention(event.getGuild().getIdLong(), event.getUser().getIdLong(),
+				Integer.parseInt(id.arg(0)), days, hours);
+		if (event.getMessage() != null) {
+			event.editMessage(new MessageEditBuilder().setContent(setupText(updated)).setComponents(setupRows(updated)).build()).queue();
+		}
+		else {
+			event.reply("Saved.").setEphemeral(true).queue();
+		}
+	}
+
+	private void refresh(ButtonInteractionEvent event, GuildPolicy p) {
+		event.editMessage(new MessageEditBuilder().setContent(setupText(p)).setComponents(setupRows(p)).build()).queue();
+	}
+
+	private void refresh(EntitySelectInteractionEvent event, GuildPolicy p) {
+		event.editMessage(new MessageEditBuilder().setContent(setupText(p)).setComponents(setupRows(p)).build()).queue();
+	}
+
+	static String setupText(GuildPolicy p) {
+		return """
+				**Attention Bot — server setup**
+				Intelligence: **%s**
+				Channels the bot may read: **%d** selected%s
+				Direct-message notifications: **%s**
+				Keep message text for **%d h**, other records for **%d days**
+
+				Members still have to opt in themselves with `/attention setup`. Private channels are only read if you select them here."""
+				.formatted(p.intelligenceEnabled() ? "on" : "off", p.includedChannels().size(),
+						p.includedChannels().isEmpty() ? " (pick at least one below)" : "", p.allowDm() ? "allowed" : "off",
+						p.contentTtlHours(), p.retentionDays());
+	}
+
+	static List<ActionRow> setupRows(GuildPolicy p) {
+		String v = String.valueOf(p.version());
+		Button toggle = p.intelligenceEnabled()
+				? Button.danger(CustomId.of(PREFIX, "enabled", v), "Turn intelligence off")
+				: Button.success(CustomId.of(PREFIX, "enabled", v), "Turn intelligence on");
+		EntitySelectMenu channels = EntitySelectMenu.create(CustomId.of(PREFIX, "channels", v), EntitySelectMenu.SelectTarget.CHANNEL)
+				.setChannelTypes(SOURCE_TYPES)
+				.setPlaceholder("Channels the bot may read")
+				.setRequiredRange(0, 25)
+				.setDefaultValues(p.includedChannels().stream().limit(25).map(EntitySelectMenu.DefaultValue::channel).toList())
+				.build();
+		return List.of(
+				ActionRow.of(toggle,
+						Button.secondary(CustomId.of(PREFIX, "dm", v), p.allowDm() ? "Turn DMs off" : "Turn DMs on"),
+						Button.secondary(CustomId.of(PREFIX, "retention", v), "Retention…")),
+				ActionRow.of(channels));
+	}
+
+	static Modal retentionModal(GuildPolicy p) {
+		return Modal.create(CustomId.of(PREFIX, "retentionmodal", p.version()), "Data retention")
+				.addComponents(
+						Label.of("Keep message text (hours, 0–72)", TextInput.create("content_ttl_hours", TextInputStyle.SHORT)
+								.setValue(String.valueOf(p.contentTtlHours())).setRequiredRange(1, 2).build()),
+						Label.of("Keep other records (days, 0–365)", TextInput.create("retention_days", TextInputStyle.SHORT)
+								.setValue(String.valueOf(p.retentionDays())).setRequiredRange(1, 3).build()))
+				.build();
+	}
+
+	private String status(SlashCommandInteractionEvent event, GuildPolicy p) {
+		OptedInCounter counter = optedIn.getIfAvailable();
+		return new StatusReport(version(), event.getJDA().getGatewayPing(), event.getJDA().getGuildCache().size(),
+				Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()), event.getGuild().getName(),
+				p.intelligenceEnabled(), p.includedChannels().size(), counter == null ? 0 : counter.countOptedIn(p.guildId()))
+				.format();
+	}
+
+	/** V-CFG-01: checked live on every interaction, not only via the command's default permissions. */
+	private static void requireManager(IReplyCallback event) {
+		if (event.getGuild() == null || !canManage(event.getMember())) {
+			throw new UserError(NO_PERMISSION);
+		}
 	}
 
 	static boolean canManage(Member member) {
 		return member != null && member.hasPermission(Permission.MANAGE_SERVER);
+	}
+
+	static int parseInt(String raw, String field) {
+		try {
+			return Integer.parseInt(raw.trim());
+		}
+		catch (NumberFormatException e) {
+			throw new UserError(field + " must be a whole number.");
+		}
 	}
 
 	private static String version() {

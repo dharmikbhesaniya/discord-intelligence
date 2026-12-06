@@ -1,0 +1,18 @@
+package app.attention;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/** Helpers for integration tests. All ids are fake. */
+public final class TestData {
+
+	private TestData() {
+	}
+
+	public static void clean(JdbcClient jdbc) {
+		jdbc.sql("truncate audit_log, attention_rule, member_enrollment, guild_channel_policy, guild_policy, guild cascade").update();
+	}
+
+	public static long count(JdbcClient jdbc, String sql, Object... params) {
+		return jdbc.sql(sql).params(params).query(Long.class).single();
+	}
+}

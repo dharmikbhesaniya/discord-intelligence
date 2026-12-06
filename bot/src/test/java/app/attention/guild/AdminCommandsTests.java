@@ -5,38 +5,62 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.Set;
 
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.ActionComponent;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.interactions.InteractionContextType;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import org.junit.jupiter.api.Test;
 
 class AdminCommandsTests {
 
+	static final GuildPolicy POLICY = new GuildPolicy(1, true, false, 24, 30, 7, Set.of(10L, 11L));
+
 	@Test
-	void onlyMembersWithManageServerCanUseAdmin() {
+	void onlyMembersWithManageServerCanUseAdmin_V_CFG_01() {
 		Member admin = mock(Member.class);
 		when(admin.hasPermission(Permission.MANAGE_SERVER)).thenReturn(true);
-		Member member = mock(Member.class);
-
 		assertThat(AdminCommands.canManage(admin)).isTrue();
-		assertThat(AdminCommands.canManage(member)).isFalse();
+		assertThat(AdminCommands.canManage(mock(Member.class))).isFalse();
 		assertThat(AdminCommands.canManage(null)).isFalse();
 	}
 
 	@Test
 	void commandIsGuildOnlyAndHiddenFromNonAdminsByDefault() {
-		var def = new AdminCommands().definition();
+		var def = new AdminCommands(null, null).definition();
 		assertThat(def.getName()).isEqualTo("admin");
 		assertThat(def.getContexts()).containsExactly(InteractionContextType.GUILD);
 		assertThat(def.getDefaultPermissions().getPermissionsRaw()).isEqualTo(Permission.MANAGE_SERVER.getRawValue());
-		assertThat(def.getSubcommands()).extracting("name").containsExactly("status");
+		assertThat(def.getSubcommands()).extracting(SubcommandData::getName).containsExactly("status", "setup");
+	}
+
+	@Test
+	void setupComponentsCarryThePolicyVersion_V_CFG_04() {
+		var ids = AdminCommands.setupRows(POLICY).stream().flatMap(r -> r.getComponents().stream())
+				.map(c -> ((ActionComponent) c).getCustomId()).toList();
+		assertThat(ids).containsExactly("adm:enabled:7", "adm:dm:7", "adm:retention:7", "adm:channels:7");
+		assertThat(AdminCommands.retentionModal(POLICY).getId()).isEqualTo("adm:retentionmodal:7");
+	}
+
+	@Test
+	void onlyTextLikeChannelsCanBeSources_V_CFG_02() {
+		assertThat(AdminCommands.SOURCE_TYPES).contains(ChannelType.TEXT, ChannelType.NEWS, ChannelType.FORUM, ChannelType.MEDIA)
+				.doesNotContain(ChannelType.VOICE, ChannelType.STAGE, ChannelType.CATEGORY);
+	}
+
+	@Test
+	void setupTextSummarisesThePolicy() {
+		assertThat(AdminCommands.setupText(POLICY)).contains("Intelligence: **on**", "**2** selected", "Direct-message notifications: **off**");
 	}
 
 	@Test
 	void statusReportShowsTheKeyFacts() {
-		String text = new StatusReport("dev", 42, 1, Duration.ofSeconds(3725), "Acme Engineering (test)").format();
-		assertThat(text).contains("Acme Engineering (test)", "42 ms", "Connected servers: 1", "1h 2m 5s");
+		String text = new StatusReport("dev", 42, 1, Duration.ofSeconds(3725), "Acme Engineering (test)", true, 3, 5).format();
+		assertThat(text).contains("Acme Engineering (test)", "Intelligence: on", "Channels the bot may read: 3",
+				"Members opted in: 5", "42 ms", "1h 2m 5s");
 	}
 
 	@Test

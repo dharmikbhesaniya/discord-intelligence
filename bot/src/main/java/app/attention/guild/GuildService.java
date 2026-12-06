@@ -1,0 +1,141 @@
+package app.attention.guild;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import app.attention.audit.AuditLog;
+import app.attention.discordadapter.UserError;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Server install state and server policy (V-CFG-01..06). */
+@Service
+public class GuildService {
+
+	static final String STALE = "These settings were changed by someone else in the meantime. Run `/admin setup` again.";
+
+	private final JdbcClient jdbc;
+	private final AuditLog audit;
+
+	GuildService(JdbcClient jdbc, AuditLog audit) {
+		this.jdbc = jdbc;
+		this.audit = audit;
+	}
+
+	/** Bot joined (or was already in) a server. Idempotent; a returning server is reactivated with its old policy. */
+	@Transactional
+	public void installed(long guildId, String name) {
+		int changed = jdbc.sql("""
+				insert into guild (guild_id, name, status) values (?, ?, 'ACTIVE')
+				on conflict (guild_id) do update set name = excluded.name, status = 'ACTIVE', removed_at = null
+				where guild.status <> 'ACTIVE' or guild.name <> excluded.name""")
+				.params(guildId, name).update();
+		int created = jdbc.sql("insert into guild_policy (guild_id) values (?) on conflict do nothing").param(guildId).update();
+		if (created > 0) {
+			audit.record(guildId, 0, "GUILD_INSTALLED", Map.of());
+		}
+		else if (changed > 0) {
+			audit.record(guildId, 0, "GUILD_ACTIVE", Map.of());
+		}
+	}
+
+	/** Bot removed from the server: stop everything. Data purge after retention arrives in M6 (F13). */
+	@Transactional
+	public void removed(long guildId) {
+		int n = jdbc.sql("update guild set status = 'REMOVED', removed_at = now() where guild_id = ? and status = 'ACTIVE'")
+				.param(guildId).update();
+		if (n > 0) {
+			jdbc.sql("update guild_policy set intelligence_enabled = false where guild_id = ?").param(guildId).update();
+			audit.record(guildId, 0, "GUILD_REMOVED", Map.of());
+		}
+	}
+
+	public GuildPolicy policy(long guildId) {
+		return jdbc.sql("""
+				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version
+				from guild_policy p join guild g using (guild_id) where p.guild_id = ? and g.status = 'ACTIVE'""")
+				.param(guildId)
+				.query((rs, i) -> new GuildPolicy(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4), rs.getInt(5),
+						rs.getInt(6), includedChannels(guildId)))
+				.optional()
+				.orElseThrow(() -> new UserError("This server isn't set up yet. Please try again in a moment."));
+	}
+
+	/** V-ENR-01: members can only opt in where an admin enabled the bot. */
+	public boolean isEnabled(long guildId) {
+		return jdbc.sql("""
+				select p.intelligence_enabled from guild_policy p join guild g using (guild_id)
+				where p.guild_id = ? and g.status = 'ACTIVE'""")
+				.param(guildId).query(Boolean.class).optional().orElse(false);
+	}
+
+	@Transactional
+	public GuildPolicy setIntelligenceEnabled(long guildId, long actorId, int expectedVersion, boolean enabled) {
+		bump(guildId, actorId, expectedVersion, "intelligence_enabled = " + enabled);
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("intelligence_enabled", enabled));
+		return policy(guildId);
+	}
+
+	@Transactional
+	public GuildPolicy setAllowDm(long guildId, long actorId, int expectedVersion, boolean allowDm) {
+		bump(guildId, actorId, expectedVersion, "allow_dm = " + allowDm);
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("allow_dm", allowDm));
+		return policy(guildId);
+	}
+
+	/** V-CFG-03: ranges are checked here (and again by database constraints). */
+	@Transactional
+	public GuildPolicy setRetention(long guildId, long actorId, int expectedVersion, int retentionDays, int contentTtlHours) {
+		if (retentionDays < 0 || retentionDays > 365) {
+			throw new UserError("Retention must be between 0 and 365 days.");
+		}
+		if (contentTtlHours < 0 || contentTtlHours > 72) {
+			throw new UserError("Message text can be kept for 0 to 72 hours.");
+		}
+		bump(guildId, actorId, expectedVersion, "retention_days = " + retentionDays + ", content_ttl_hours = " + contentTtlHours);
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("retention_days", retentionDays, "content_ttl_hours", contentTtlHours));
+		return policy(guildId);
+	}
+
+	/**
+	 * Replace the included channel list. Callers validate type, guild membership and bot access (V-CFG-02)
+	 * because that needs live Discord state.
+	 */
+	@Transactional
+	public GuildPolicy setIncludedChannels(long guildId, long actorId, int expectedVersion, Set<Long> channelIds) {
+		if (channelIds.size() > 25) {
+			throw new UserError("You can include at most 25 channels.");
+		}
+		bump(guildId, actorId, expectedVersion, null);
+		jdbc.sql("delete from guild_channel_policy where guild_id = ? and mode = 'INCLUDE'").param(guildId).update();
+		for (long channelId : channelIds) {
+			jdbc.sql("insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'INCLUDE')")
+					.params(guildId, channelId).update();
+		}
+		audit.record(guildId, actorId, "CHANNELS_UPDATED", Map.of("included", channelIds.size()));
+		return policy(guildId);
+	}
+
+	/** A channel was deleted in Discord: forget it (no user action, no version bump). */
+	@Transactional
+	public void channelDeleted(long guildId, long channelId) {
+		jdbc.sql("delete from guild_channel_policy where guild_id = ? and channel_id = ?").params(guildId, channelId).update();
+	}
+
+	/** V-CFG-04: optimistic lock; the change applies only if nobody saved in between. */
+	private void bump(long guildId, long actorId, int expectedVersion, String assignments) {
+		String set = (assignments == null ? "" : assignments + ", ") + "version = version + 1, updated_by = ?, updated_at = now()";
+		int n = jdbc.sql("update guild_policy set " + set + " where guild_id = ? and version = ?")
+				.params(actorId, guildId, expectedVersion).update();
+		if (n == 0) {
+			throw new UserError(STALE);
+		}
+	}
+
+	private Set<Long> includedChannels(long guildId) {
+		return new HashSet<>(jdbc.sql("select channel_id from guild_channel_policy where guild_id = ? and mode = 'INCLUDE'")
+				.param(guildId).query(Long.class).list());
+	}
+}

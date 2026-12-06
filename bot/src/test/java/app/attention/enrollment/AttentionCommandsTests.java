@@ -1,0 +1,50 @@
+package app.attention.enrollment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import app.attention.profile.Profile;
+import net.dv8tion.jda.api.interactions.InteractionContextType;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
+import org.junit.jupiter.api.Test;
+
+class AttentionCommandsTests {
+
+	final AttentionCommands commands = new AttentionCommands(null, null, null, null);
+
+	@Test
+	void definesAllSubcommandsAsGuildOnly() {
+		var def = commands.definition();
+		assertThat(def.getName()).isEqualTo("attention");
+		assertThat(def.getContexts()).containsExactly(InteractionContextType.GUILD);
+		assertThat(def.getSubcommands()).extracting(SubcommandData::getName).containsExactly(
+				"setup", "profile", "topics", "keywords", "channels", "events", "notifications", "pause", "resume", "forget");
+	}
+
+	@Test
+	void consentTextExplainsDataUseAndHowToLeave_V_ENR_03() {
+		assertThat(AttentionCommands.CONSENT).contains("don't guess your interests", "/attention forget", "/attention pause");
+	}
+
+	@Test
+	void profileSummaryShowsEverySetting() {
+		Enrollment e = new Enrollment(1, 2, Enrollment.Status.PAUSED, 1, Enrollment.DeliveryMode.DIGEST_ONLY, LocalTime.of(17, 0),
+				"UTC", LocalTime.of(23, 0), LocalTime.of(8, 0), 6, true, true);
+		Profile p = new Profile(Set.of("redis"), Set.of("kubernetes"), List.of("checkout"), List.of("sev1"),
+				Map.of(10L, Profile.ChannelLevel.HIGH, 11L, Profile.ChannelLevel.IGNORE), Set.of("INCIDENT"));
+		String text = AttentionCommands.describe(e, p);
+		assertThat(text).contains("paused", "redis", "kubernetes", "checkout", "sev1", "<#10>", "<#11>",
+				"Incidents & outages", "Digest only", "23:00–08:00", "max 6");
+	}
+
+	@Test
+	void deliveryModeLabelsAreShort() {
+		for (Enrollment.DeliveryMode m : Enrollment.DeliveryMode.values()) {
+			assertThat(AttentionCommands.shortLabel(m)).isNotBlank().doesNotContain("—");
+		}
+	}
+}

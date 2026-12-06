@@ -1,0 +1,14 @@
+# Local development database. Credentials are for local use only.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: attention
+      POSTGRES_USER: attention
+      POSTGRES_PASSWORD: attention
+    ports:
+      - "5432:5432"
+    volumes:
+      - attention-pg:/var/lib/postgresql/data
+volumes:
+  attention-pg:

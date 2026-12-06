@@ -44,6 +44,9 @@ A full review of every document in the repository against the plan in this folde
 | P19 | README §4.3 | The `/attention notifications` delivery modes (Immediate / Important only / Digest only / Quiet) were never used by the decision table. Found while writing the M0 fixture. | Added step 14 and Part 3 (quiet mode); reason codes `DELIVERY_MODE_DEFERRED`, `QUIET_MODE_INBOX`. |
 | P20 | README §4.2 | With `0.25·U + 0.20·A`, a critical production incident in the user's own area scored ≈ 0.77–0.80 and could never be pushed. Found by hand-computing the M0 golden cases. | `score = 0.35·R + 0.45·max(U, A) + 0.20·X`; selecting an event type in the profile counts as X = 0.6. |
 | P21 | README §4.2 | Threshold comparisons on binary floats could differ between Java and Python at boundaries (e.g. 0.8625). | Decimal arithmetic, HALF_UP to 3 decimals before comparing; golden cases D022/D023 test the 0.85 boundary. |
+| P22 | Bot V-RULE-01 | "Max 50 rules per member" conflicted with "max 100 keywords" when each keyword is a rule. Found while building M2. | One rule row per (kind, action) holding a list; limits are per list (see V-RULE-01). |
+| P23 | Bot §3 | `audit_log` was owned by the `delivery` module, but M2 needs auditing long before delivery exists. | Separate small `audit` module (12th module); everything else unchanged. |
+| P24 | Bot §4.1 | Caching only opted-in members needs enrollment data inside the Discord adapter (a module cycle). Not needed until permission checks in M4, because interaction payloads carry the member. | Deferred to M4; member cache stays `NONE` until then. |
 
 ## 3. Still open (needs a decision or outside information)
 

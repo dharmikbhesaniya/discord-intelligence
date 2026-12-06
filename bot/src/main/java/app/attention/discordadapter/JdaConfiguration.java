@@ -1,10 +1,12 @@
 package app.attention.discordadapter;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.hooks.EventListener;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.ChunkingFilter;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
@@ -18,7 +20,8 @@ import org.springframework.context.annotation.Configuration;
  * Builds the single JDA connection. Intents and caches follow bot blueprint §4.1:
  * guilds/channels/roles are always cached (implicit GUILDS intent); members are not cached yet
  * (M2 adds a policy that caches only opted-in members); member permission overrides are cached
- * so per-user channel access can be computed correctly.
+ * so per-user channel access can be computed correctly. Every Spring bean that is a JDA
+ * {@link EventListener} (e.g. a module's {@code ListenerAdapter}) is registered automatically.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBooleanProperty(name = "attention.discord.enabled", matchIfMissing = true)
@@ -28,12 +31,13 @@ class JdaConfiguration {
 			GatewayIntent.GUILD_MEMBERS);
 
 	@Bean(destroyMethod = "shutdown")
-	JDA jda(DiscordProperties properties, InteractionRouter router, ConfigurableApplicationContext context) {
+	JDA jda(DiscordProperties properties, List<EventListener> listeners, ConfigurableApplicationContext context) {
 		return JDABuilder.createLight(properties.token(), INTENTS)
 				.enableCache(CacheFlag.MEMBER_OVERRIDES)
 				.setMemberCachePolicy(MemberCachePolicy.NONE)
 				.setChunkingFilter(ChunkingFilter.NONE)
-				.addEventListeners(router, new FatalCloseWatcher(context))
+				.addEventListeners(listeners.toArray())
+				.addEventListeners(new FatalCloseWatcher(context))
 				.build();
 	}
 

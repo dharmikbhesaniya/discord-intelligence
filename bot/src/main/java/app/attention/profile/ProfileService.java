@@ -1,0 +1,176 @@
+package app.attention.profile;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import app.attention.audit.AuditLog;
+import app.attention.discordadapter.UserError;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Stores the Attention Profile as explicit rules (blueprint §7 attention_rule). One rule row per
+ * (kind, action) holding a list, so a member's whole profile is a handful of rows. Callers check
+ * enrollment first; this service validates content (V-RULE-01, 04, 05).
+ */
+@Service
+public class ProfileService {
+
+	public static final int MAX_TOPICS = 25;
+	public static final int MAX_CHANNELS_PER_LEVEL = 25;
+	public static final double TOPIC_WEIGHT = 0.8;
+	public static final double KEYWORD_WEIGHT = 0.8;
+	public static final double EVENT_TYPE_WEIGHT = 0.6;
+
+	/** A channel the member picked, with whether they can currently see it (computed from live Discord state). */
+	public record ChannelChoice(long id, String mention, boolean visibleToMember) {
+	}
+
+	private final JdbcClient jdbc;
+	private final AuditLog audit;
+	private final DefaultTopics defaults;
+	private final JsonMapper json = JsonMapper.builder().build();
+
+	ProfileService(JdbcClient jdbc, AuditLog audit, DefaultTopics defaults) {
+		this.jdbc = jdbc;
+		this.audit = audit;
+		this.defaults = defaults;
+	}
+
+	public Profile profile(long guildId, long userId) {
+		Map<String, JsonNode> rules = new HashMap<>();
+		jdbc.sql("select kind, action, condition::text from attention_rule where guild_id = ? and user_id = ? and enabled")
+				.params(guildId, userId)
+				.query((rs, i) -> rules.put(rs.getString(1) + "/" + rs.getString(2), json.readTree(rs.getString(3))))
+				.list();
+		Map<Long, Profile.ChannelLevel> channels = new HashMap<>();
+		strings(rules.get("CHANNEL/BOOST"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.HIGH));
+		strings(rules.get("CHANNEL/NEVER"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.IGNORE));
+		return new Profile(new LinkedHashSet<>(strings(rules.get("TOPIC/BOOST"), "topics")),
+				new LinkedHashSet<>(strings(rules.get("TOPIC/NEVER"), "topics")),
+				strings(rules.get("KEYWORD/BOOST"), "keywords"), strings(rules.get("KEYWORD/ALWAYS"), "keywords"),
+				channels, new LinkedHashSet<>(strings(rules.get("EVENT_TYPE/BOOST"), "event_types")));
+	}
+
+	/**
+	 * Watched and muted topics. A topic in both lists is muted (V-RULE-05: NEVER wins).
+	 * @return a warning for the member, or null
+	 */
+	@Transactional
+	public String setTopics(long guildId, long userId, Set<String> watch, Set<String> mute) {
+		checkTopics(watch);
+		checkTopics(mute);
+		Set<String> effectiveWatch = new LinkedHashSet<>(watch);
+		effectiveWatch.removeAll(mute);
+		replace(guildId, userId, "TOPIC", "BOOST", Map.of("topics", effectiveWatch), TOPIC_WEIGHT);
+		replace(guildId, userId, "TOPIC", "NEVER", Map.of("topics", mute), null);
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("topics", effectiveWatch.size(), "muted_topics", mute.size()));
+		Set<String> both = new LinkedHashSet<>(watch);
+		both.retainAll(mute);
+		return both.isEmpty() ? null : "Muted wins, so these won't notify you: " + String.join(", ", both);
+	}
+
+	/** Watched keywords (BOOST) and always-notify keywords (ALWAYS). A keyword in both lists counts as always. */
+	@Transactional
+	public void setKeywords(long guildId, long userId, List<String> watch, List<String> always) {
+		List<String> effectiveWatch = new ArrayList<>(watch);
+		effectiveWatch.removeAll(always);
+		replace(guildId, userId, "KEYWORD", "BOOST", Map.of("keywords", effectiveWatch), KEYWORD_WEIGHT);
+		replace(guildId, userId, "KEYWORD", "ALWAYS", Map.of("keywords", always), null);
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("keywords", effectiveWatch.size(), "always_keywords", always.size()));
+	}
+
+	/** Important (HIGH) and ignored channels. V-RULE-04: only channels the member can see right now. */
+	@Transactional
+	public void setChannels(long guildId, long userId, List<ChannelChoice> high, List<ChannelChoice> ignore) {
+		if (high.size() > MAX_CHANNELS_PER_LEVEL || ignore.size() > MAX_CHANNELS_PER_LEVEL) {
+			throw new UserError("Pick at most " + MAX_CHANNELS_PER_LEVEL + " channels per list.");
+		}
+		List<String> hidden = new ArrayList<>();
+		for (ChannelChoice c : concat(high, ignore)) {
+			if (!c.visibleToMember()) {
+				hidden.add(c.mention());
+			}
+		}
+		if (!hidden.isEmpty()) {
+			throw new UserError("You can only choose channels you can see. Not saved: " + String.join(", ", hidden));
+		}
+		Set<String> ignoreIds = ids(ignore);
+		Set<String> highIds = ids(high);
+		highIds.removeAll(ignoreIds);
+		replace(guildId, userId, "CHANNEL", "BOOST", Map.of("channel_ids", highIds, "level", "HIGH"), null);
+		replace(guildId, userId, "CHANNEL", "NEVER", Map.of("channel_ids", ignoreIds, "level", "IGNORE"), null);
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("important_channels", highIds.size(), "ignored_channels", ignoreIds.size()));
+	}
+
+	@Transactional
+	public void setEventTypes(long guildId, long userId, Set<String> eventTypes) {
+		for (String t : eventTypes) {
+			if (!EventTypes.LABELS.containsKey(t)) {
+				throw new UserError("Unknown event type: " + t);
+			}
+		}
+		replace(guildId, userId, "EVENT_TYPE", "BOOST", Map.of("event_types", eventTypes), EVENT_TYPE_WEIGHT);
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("event_types", eventTypes.size()));
+	}
+
+	/** V-PRIV-03: removes every rule of this member in this server. Returns the number of rows deleted. */
+	@Transactional
+	public int deleteAll(long guildId, long userId) {
+		return jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ?").params(guildId, userId).update();
+	}
+
+	private void checkTopics(Set<String> topics) {
+		if (topics.size() > MAX_TOPICS) {
+			throw new UserError("Pick at most " + MAX_TOPICS + " topics.");
+		}
+		for (String t : topics) {
+			if (!defaults.contains(t)) {
+				throw new UserError("Unknown topic: " + t);
+			}
+		}
+	}
+
+	/** Replace one (kind, action) rule; an empty list removes it. */
+	private void replace(long guildId, long userId, String kind, String action, Map<String, ?> condition, Double weight) {
+		jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = ? and action = ?")
+				.params(guildId, userId, kind, action).update();
+		boolean empty = condition.values().stream().anyMatch(v -> v instanceof java.util.Collection<?> c && c.isEmpty());
+		if (empty) {
+			return;
+		}
+		jdbc.sql("""
+				insert into attention_rule (guild_id, user_id, kind, condition, action, weight)
+				values (?, ?, ?, ?::jsonb, ?, ?)""")
+				.params(guildId, userId, kind, json.writeValueAsString(condition), action, weight)
+				.update();
+	}
+
+	private static List<String> strings(JsonNode node, String field) {
+		if (node == null || node.get(field) == null) {
+			return List.of();
+		}
+		List<String> out = new ArrayList<>();
+		node.get(field).forEach(n -> out.add(n.asString()));
+		return out;
+	}
+
+	private static Set<String> ids(List<ChannelChoice> choices) {
+		Set<String> out = new LinkedHashSet<>();
+		choices.forEach(c -> out.add(String.valueOf(c.id())));
+		return out;
+	}
+
+	private static <T> List<T> concat(List<T> a, List<T> b) {
+		List<T> out = new ArrayList<>(a);
+		out.addAll(b);
+		return out;
+	}
+}
