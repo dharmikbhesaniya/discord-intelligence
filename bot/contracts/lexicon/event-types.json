@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "description": "Cue phrases per event type for the rule-only classifier (lowercase, whole-word or phrase match). A message can hit several types; the classifier picks by weight and keeps the higher-severity type when INCIDENT or SECURITY_ALERT is among the hits (V-AI-06 rule).",
+  "types": {
+    "SECURITY_ALERT": { "weight": 1.0, "cues": ["cve-", "vulnerability", "leaked", "credentials exposed", "token leaked", "phishing", "security incident", "rotate your", "compromised", "breach"] },
+    "INCIDENT": { "weight": 0.95, "cues": ["is down", "are down", "outage", "sev1", "sev2", "incident", "500 errors", "5xx", "degraded", "not responding", "failing in prod", "production is", "pager", "paged", "rollback now", "on fire"] },
+    "DIRECT_REQUEST": { "weight": 0.8, "cues": ["can you", "could you", "please review", "please take a look", "need you to", "assigned to you", "can someone", "would you mind"] },
+    "TASK": { "weight": 0.75, "cues": ["assigned to", "todo", "ticket", "action item", "i'll take", "take this", "owner:", "follow up on"] },
+    "DEADLINE": { "weight": 0.75, "cues": ["deadline", "due by", "due on", "closes at", "closes in", "last day", "by eod", "by end of day", "cutoff", "submissions close"] },
+    "DECISION": { "weight": 0.7, "cues": ["we decided", "decision:", "final call", "we're going with", "we are going with", "approved", "agreed to", "we will use"] },
+    "MEETING": { "weight": 0.65, "cues": ["meeting", "standup", "sync at", "call at", "retro", "moved to", "rescheduled", "agenda", "meet at", "huddle"] },
+    "RELEASE": { "weight": 0.65, "cues": ["released", "shipping today", "is live", "rolled out", "deployed to prod", "release notes", "changelog", "new version"] },
+    "ANNOUNCEMENT": { "weight": 0.6, "cues": ["announcement", "heads up everyone", "please note", "starting today", "effective", "new rule", "policy change", "welcome to"] },
+    "EVENT": { "weight": 0.6, "cues": ["hackathon", "workshop", "webinar", "ama", "office hours", "meetup", "register", "registration", "sign up", "rsvp"] },
+    "QUESTION": { "weight": 0.4, "cues": ["?", "how do i", "does anyone know", "any idea", "what is", "why does", "is there a way"] },
+    "DISCUSSION": { "weight": 0.3, "cues": ["i think", "imo", "what about", "thoughts", "agree", "disagree", "maybe we"] },
+    "SOCIAL": { "weight": 0.2, "cues": ["lol", "haha", "gm", "good morning", "congrats", "thanks", "thank you", "meme", "weekend", "coffee", "lunch", "gg"] }
+  },
+  "default_type": "OTHER"
+}

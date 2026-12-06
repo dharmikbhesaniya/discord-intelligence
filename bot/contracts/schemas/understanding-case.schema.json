@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "understanding-case.schema.json",
+  "title": "Golden understanding case - message text and the expected event signals",
+  "type": "object",
+  "required": ["id", "channel", "text", "expected"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^U[0-9]{3}$" },
+    "channel": { "type": "string", "description": "Channel key from fixtures/guild.json" },
+    "text": { "type": "string", "maxLength": 4000 },
+    "mentions_personas": { "type": "array", "items": { "type": "string" } },
+    "expected": {
+      "type": "object",
+      "required": ["event_type", "topics", "urgency", "actionability"],
+      "additionalProperties": false,
+      "properties": {
+        "event_type": { "$ref": "common.schema.json#/$defs/eventType" },
+        "acceptable_event_types": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/eventType" }, "description": "Other types that are not wrong for an ambiguous message." },
+        "topics": { "type": "array", "items": { "type": "string" }, "description": "Topics that must be detected (subset match)." },
+        "urgency": { "$ref": "common.schema.json#/$defs/band" },
+        "actionability": { "$ref": "common.schema.json#/$defs/band" },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

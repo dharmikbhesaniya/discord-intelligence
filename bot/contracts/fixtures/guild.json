@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "description": "Fictional test guild used by the golden cases, the synthetic corpus and the demo. All ids, names and members are invented. Access is role-based: a member can view a channel if they hold any role in visible_to_roles ('@everyone' = all members).",
+  "guild": { "id": "900000000000000001", "name": "Acme Engineering (test)", "timezone": "UTC" },
+  "roles": {
+    "engineer": "900000000000000101",
+    "design": "900000000000000102",
+    "moderator": "900000000000000103",
+    "pm": "900000000000000104",
+    "oncall": "900000000000000105"
+  },
+  "channels": {
+    "general":       { "id": "900000000000000201", "visible_to_roles": ["@everyone"], "included": true },
+    "announcements": { "id": "900000000000000202", "visible_to_roles": ["@everyone"], "included": true },
+    "backend":       { "id": "900000000000000203", "visible_to_roles": ["engineer", "pm"], "included": true },
+    "devops":        { "id": "900000000000000204", "visible_to_roles": ["engineer"], "included": true },
+    "incidents":     { "id": "900000000000000205", "visible_to_roles": ["engineer", "pm", "moderator"], "included": true },
+    "design":        { "id": "900000000000000206", "visible_to_roles": ["@everyone"], "included": true },
+    "random":        { "id": "900000000000000207", "visible_to_roles": ["@everyone"], "included": true },
+    "leads-private": { "id": "900000000000000208", "visible_to_roles": ["moderator", "pm"], "included": true, "private": true },
+    "hr-private":    { "id": "900000000000000209", "visible_to_roles": ["pm"], "included": false, "private": true }
+  },
+  "members": {
+    "p-backend": {
+      "id": "900000000000000301", "persona": "Backend developer", "roles": ["engineer", "oncall"], "enrollment": "OPTED_IN",
+      "profile": {
+        "topics": { "backend": 0.95, "api": 0.9, "redis": 0.9, "postgres": 0.85, "kubernetes": 0.5 },
+        "keywords": [],
+        "channels": { "backend": "HIGH", "incidents": "HIGH", "random": "IGNORE" },
+        "follows": [],
+        "event_types": ["INCIDENT", "DIRECT_REQUEST", "TASK", "RELEASE", "SECURITY_ALERT"],
+        "rules": [],
+        "delivery": { "mode": "IMMEDIATE", "digest_time": "17:00", "quiet_hours": ["23:00", "08:00"], "hourly_cap": 6, "skip_native_pings": true }
+      }
+    },
+    "p-devops": {
+      "id": "900000000000000302", "persona": "DevOps / SRE", "roles": ["engineer", "oncall"], "enrollment": "OPTED_IN",
+      "profile": {
+        "topics": { "kubernetes": 0.95, "aws": 0.9, "deploy": 0.9, "ci": 0.8, "monitoring": 0.95, "redis": 0.7, "security": 0.8 },
+        "keywords": ["sev1"],
+        "channels": { "devops": "HIGH", "incidents": "HIGH", "design": "IGNORE" },
+        "follows": [],
+        "event_types": ["INCIDENT", "SECURITY_ALERT", "RELEASE", "DIRECT_REQUEST"],
+        "rules": [ { "kind": "KEYWORD", "value": "sev1", "action": "ALWAYS" } ],
+        "delivery": { "mode": "IMMEDIATE", "digest_time": "09:00", "quiet_hours": null, "hourly_cap": 10, "skip_native_pings": true }
+      }
+    },
+    "p-designer": {
+      "id": "900000000000000303", "persona": "Product designer", "roles": ["design"], "enrollment": "OPTED_IN",
+      "profile": {
+        "topics": { "design": 0.95, "ui": 0.9, "accessibility": 0.85, "frontend": 0.6 },
+        "keywords": ["design review"],
+        "channels": { "design": "HIGH", "random": "LOW" },
+        "follows": ["p-pm"],
+        "event_types": ["MEETING", "DECISION", "DEADLINE", "DIRECT_REQUEST"],
+        "rules": [ { "kind": "TOPIC", "value": "kubernetes", "action": "NEVER" } ],
+        "delivery": { "mode": "IMPORTANT_ONLY", "digest_time": "18:00", "quiet_hours": ["20:00", "09:00"], "hourly_cap": 4, "skip_native_pings": true }
+      }
+    },
+    "p-moderator": {
+      "id": "900000000000000304", "persona": "Community moderator", "roles": ["moderator"], "enrollment": "OPTED_IN",
+      "profile": {
+        "topics": { "community": 0.95, "moderation": 0.95, "events": 0.85, "hackathon": 0.9, "security": 0.6 },
+        "keywords": ["raid", "scam"],
+        "channels": { "announcements": "HIGH", "general": "MEDIUM", "leads-private": "HIGH" },
+        "follows": [],
+        "event_types": ["ANNOUNCEMENT", "EVENT", "SECURITY_ALERT", "DEADLINE"],
+        "rules": [ { "kind": "KEYWORD", "value": "raid", "action": "ALWAYS" } ],
+        "delivery": { "mode": "IMMEDIATE", "digest_time": "12:00", "quiet_hours": ["00:00", "07:00"], "hourly_cap": 8, "skip_native_pings": true }
+      }
+    },
+    "p-pm": {
+      "id": "900000000000000305", "persona": "Product manager", "roles": ["pm"], "enrollment": "OPTED_IN",
+      "profile": {
+        "topics": { "release": 0.95, "roadmap": 0.9, "customer": 0.9, "meeting": 0.7, "deploy": 0.6 },
+        "keywords": ["blocker"],
+        "channels": { "announcements": "HIGH", "leads-private": "HIGH", "backend": "LOW", "random": "IGNORE" },
+        "follows": [],
+        "event_types": ["DECISION", "DEADLINE", "MEETING", "RELEASE", "TASK", "INCIDENT"],
+        "rules": [],
+        "delivery": { "mode": "DIGEST_ONLY", "digest_time": "16:00", "quiet_hours": ["19:00", "08:00"], "hourly_cap": 3, "skip_native_pings": true }
+      }
+    },
+    "m-guest": {
+      "id": "900000000000000401", "persona": "Member who never opted in", "roles": [], "enrollment": "NOT_ENROLLED"
+    },
+    "m-engineer-paused": {
+      "id": "900000000000000402", "persona": "Engineer who paused the bot", "roles": ["engineer"], "enrollment": "PAUSED"
+    }
+  }
+}

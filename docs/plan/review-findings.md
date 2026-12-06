@@ -41,6 +41,9 @@ A full review of every document in the repository against the plan in this folde
 | P16 | Bot (missing) | No guidance on demo data; earlier docs require synthetic data only. | "Demo data rule" added to §16. |
 | P17 | Bot (missing) | No cost section. | Added **§17** cost inputs (no invented prices). |
 | P18 | Bot §3 / §4.3 | Names didn't match the earlier ADR and command list. | Mapping tables added (see E3, E4). |
+| P19 | README §4.3 | The `/attention notifications` delivery modes (Immediate / Important only / Digest only / Quiet) were never used by the decision table. Found while writing the M0 fixture. | Added step 14 and Part 3 (quiet mode); reason codes `DELIVERY_MODE_DEFERRED`, `QUIET_MODE_INBOX`. |
+| P20 | README §4.2 | With `0.25·U + 0.20·A`, a critical production incident in the user's own area scored ≈ 0.77–0.80 and could never be pushed. Found by hand-computing the M0 golden cases. | `score = 0.35·R + 0.45·max(U, A) + 0.20·X`; selecting an event type in the profile counts as X = 0.6. |
+| P21 | README §4.2 | Threshold comparisons on binary floats could differ between Java and Python at boundaries (e.g. 0.8625). | Decimal arithmetic, HALF_UP to 3 decimals before comparing; golden cases D022/D023 test the 0.85 boundary. |
 
 ## 3. Still open (needs a decision or outside information)
 

@@ -1,0 +1,719 @@
+{
+  "version": 1,
+  "policy_version": 1,
+  "description": "Golden decision cases for the decision table (docs/plan/README.md section 4). Inputs are already-computed signals; expected values were computed by hand. Every implementation (Java bot, Rust challenger) must reproduce these exactly.",
+  "cases": [
+    {
+      "id": "D001",
+      "description": "Critical production incident in the user's own area pushes immediately",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D002",
+      "description": "Critical incident during quiet hours still pushes (critical is exempt)",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "in_quiet_hours": true
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D003",
+      "description": "Degraded (non-critical) incident goes to the digest",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.7,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_DIGEST"
+        ],
+        "score": 0.768
+      }
+    },
+    {
+      "id": "D004",
+      "description": "Member who never opted in is dropped before scoring",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "enrollment": "NOT_ENROLLED"
+        }
+      },
+      "expected": {
+        "outcome": "DROP",
+        "reasons": [
+          "DROP_NOT_ELIGIBLE"
+        ]
+      }
+    },
+    {
+      "id": "D005",
+      "description": "Paused member is dropped",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "enrollment": "PAUSED"
+        }
+      },
+      "expected": {
+        "outcome": "DROP",
+        "reasons": [
+          "DROP_NOT_ELIGIBLE"
+        ]
+      }
+    },
+    {
+      "id": "D006",
+      "description": "Member who cannot view the channel is dropped even with a perfect score",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 1.0,
+        "X": 1.0,
+        "user": {
+          "can_view": false
+        }
+      },
+      "expected": {
+        "outcome": "DROP",
+        "reasons": [
+          "DROP_NOT_ELIGIBLE"
+        ]
+      }
+    },
+    {
+      "id": "D007",
+      "description": "NEVER rule suppresses a high-scoring event",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "rule_never": true
+        }
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "RULE_NEVER"
+        ]
+      }
+    },
+    {
+      "id": "D008",
+      "description": "NEVER beats ALWAYS when both match",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "rule_never": true,
+          "rule_always": true
+        }
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "RULE_NEVER"
+        ]
+      }
+    },
+    {
+      "id": "D009",
+      "description": "ALWAYS rule forces IMMEDIATE despite low score and low confidence",
+      "input": {
+        "event_type": "DISCUSSION",
+        "U": 0.5,
+        "A": 0.2,
+        "C": 0.5,
+        "R": 0.3,
+        "X": 1.0,
+        "user": {
+          "rule_always": true
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "RULE_ALWAYS"
+        ],
+        "score": 0.53
+      }
+    },
+    {
+      "id": "D010",
+      "description": "ALWAYS rule is still deferred by quiet hours when not critical",
+      "input": {
+        "event_type": "DISCUSSION",
+        "U": 0.5,
+        "A": 0.2,
+        "C": 0.5,
+        "R": 0.3,
+        "X": 1.0,
+        "user": {
+          "rule_always": true,
+          "in_quiet_hours": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "RULE_ALWAYS",
+          "QUIET_HOURS_DEFERRED"
+        ],
+        "score": 0.53
+      }
+    },
+    {
+      "id": "D011",
+      "description": "User already pinged by Discord (direct mention) is not notified twice",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {
+          "natively_pinged": true
+        }
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "NATIVE_PING_DUPLICATE"
+        ]
+      }
+    },
+    {
+      "id": "D012",
+      "description": "Pinged user who turned off skip_native_pings is notified",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {
+          "natively_pinged": true,
+          "skip_native_pings": false
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D013",
+      "description": "Low model/rule confidence cannot push",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.6,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_IMMEDIATE",
+          "LOW_CONFIDENCE_DEFERRED"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D014",
+      "description": "Backfilled event is never pushed",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "origin": "BACKFILL",
+        "age_minutes": 40,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_IMMEDIATE",
+          "BACKFILL_DEFERRED"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D015",
+      "description": "Live event older than 15 minutes is treated like backfill",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "age_minutes": 20,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "BACKFILL_DEFERRED"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D016",
+      "description": "Cooldown on the same cluster merges into digest",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {
+          "cooldown_active": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "COOLDOWN_MERGED"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D017",
+      "description": "Escalation breaks through the cooldown",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "escalation": true,
+        "user": {
+          "cooldown_active": true
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D018",
+      "description": "Hourly cap defers a non-critical push",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {
+          "hourly_cap_reached": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "HOURLY_CAP_DEFERRED"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D019",
+      "description": "Hourly cap does not block a critical push",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "hourly_cap_reached": true
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D020",
+      "description": "Social chatter is capped below digest even with perfect inputs",
+      "input": {
+        "event_type": "SOCIAL",
+        "U": 0.9,
+        "A": 0.9,
+        "C": 0.9,
+        "R": 1.0,
+        "X": 1.0,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "LOW_SIGNIFICANCE_CAP",
+          "SCORE_INBOX"
+        ],
+        "score": 0.64
+      }
+    },
+    {
+      "id": "D021",
+      "description": "An explicit ALWAYS rule lifts the social cap",
+      "input": {
+        "event_type": "SOCIAL",
+        "U": 0.9,
+        "A": 0.9,
+        "C": 0.9,
+        "R": 1.0,
+        "X": 1.0,
+        "user": {
+          "rule_always": true
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "RULE_ALWAYS"
+        ],
+        "score": 0.955
+      }
+    },
+    {
+      "id": "D022",
+      "description": "Score exactly at the immediate threshold (0.85) pushes",
+      "input": {
+        "event_type": "RELEASE",
+        "U": 1.0,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 1.0,
+        "X": 0.25,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.85
+      }
+    },
+    {
+      "id": "D023",
+      "description": "Score just below the threshold (0.849) goes to digest",
+      "input": {
+        "event_type": "RELEASE",
+        "U": 1.0,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 1.0,
+        "X": 0.245,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_DIGEST"
+        ],
+        "score": 0.849
+      }
+    },
+    {
+      "id": "D024",
+      "description": "Moderately relevant question lands in the inbox",
+      "input": {
+        "event_type": "QUESTION",
+        "U": 0.3,
+        "A": 0.4,
+        "C": 0.8,
+        "R": 0.8,
+        "X": 0.0,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "SCORE_INBOX"
+        ],
+        "score": 0.46
+      }
+    },
+    {
+      "id": "D025",
+      "description": "Irrelevant discussion is suppressed",
+      "input": {
+        "event_type": "DISCUSSION",
+        "U": 0.1,
+        "A": 0.1,
+        "C": 0.8,
+        "R": 0.3,
+        "X": 0.0,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "SCORE_SUPPRESS"
+        ],
+        "score": 0.15
+      }
+    },
+    {
+      "id": "D026",
+      "description": "IMPORTANT_ONLY defers a non-critical push",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {
+          "delivery_mode": "IMPORTANT_ONLY"
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "DELIVERY_MODE_DEFERRED"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D027",
+      "description": "IMPORTANT_ONLY keeps an ALWAYS push",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 1.0,
+        "user": {
+          "delivery_mode": "IMPORTANT_ONLY",
+          "rule_always": true
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "RULE_ALWAYS"
+        ],
+        "score": 0.943
+      }
+    },
+    {
+      "id": "D028",
+      "description": "DIGEST_ONLY defers even an ALWAYS push when not critical",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 1.0,
+        "user": {
+          "delivery_mode": "DIGEST_ONLY",
+          "rule_always": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "DELIVERY_MODE_DEFERRED"
+        ],
+        "score": 0.943
+      }
+    },
+    {
+      "id": "D029",
+      "description": "DIGEST_ONLY keeps a critical push",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "delivery_mode": "DIGEST_ONLY"
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D030",
+      "description": "QUIET mode turns even a critical push into an inbox item",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "delivery_mode": "QUIET"
+        }
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "QUIET_MODE_INBOX"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D031",
+      "description": "QUIET mode turns a digest item into an inbox item",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.7,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "delivery_mode": "QUIET"
+        }
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "SCORE_DIGEST",
+          "QUIET_MODE_INBOX"
+        ],
+        "score": 0.768
+      }
+    },
+    {
+      "id": "D032",
+      "description": "Non-critical push is deferred by quiet hours",
+      "input": {
+        "event_type": "DIRECT_REQUEST",
+        "U": 0.4,
+        "A": 0.95,
+        "C": 0.9,
+        "R": 0.9,
+        "X": 0.6,
+        "user": {
+          "in_quiet_hours": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "QUIET_HOURS_DEFERRED"
+        ],
+        "score": 0.863
+      }
+    },
+    {
+      "id": "D033",
+      "description": "Critical type does not promote a weakly relevant user (critical only exempts)",
+      "input": {
+        "event_type": "SECURITY_ALERT",
+        "U": 0.95,
+        "A": 0.7,
+        "C": 0.9,
+        "R": 0.6,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_DIGEST"
+        ],
+        "score": 0.758
+      }
+    }
+  ]
+}

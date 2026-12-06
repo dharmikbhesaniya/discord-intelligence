@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "description": "Default topic dictionary. Keys are topic ids; values are lowercase match terms (whole-word, case-insensitive). Users may add their own topics; these are defaults offered in /attention setup.",
+  "topics": {
+    "backend": ["backend", "api", "endpoint", "service", "microservice", "server-side"],
+    "api": ["api", "endpoint", "rest", "graphql", "grpc", "rate limit", "500 error", "5xx"],
+    "redis": ["redis", "cache", "cache hit", "cache miss"],
+    "postgres": ["postgres", "postgresql", "database", "db", "migration", "replica", "query plan"],
+    "kubernetes": ["kubernetes", "k8s", "pod", "pods", "helm", "kubectl", "node pool"],
+    "aws": ["aws", "s3", "ec2", "ecs", "lambda", "cloudfront", "rds"],
+    "deploy": ["deploy", "deployment", "rollout", "rollback", "release train", "canary"],
+    "ci": ["ci", "pipeline", "build", "github actions", "flaky test", "tests failing"],
+    "monitoring": ["alert", "alerts", "dashboard", "grafana", "prometheus", "latency", "error rate", "on-call", "oncall", "pager"],
+    "security": ["security", "cve", "vulnerability", "leak", "leaked", "token", "credential", "credentials", "phishing", "breach", "2fa"],
+    "frontend": ["frontend", "react", "css", "web app", "ui bug"],
+    "design": ["design", "figma", "mockup", "wireframe", "prototype", "design review"],
+    "ui": ["ui", "ux", "layout", "button", "onboarding flow", "dark mode"],
+    "accessibility": ["accessibility", "a11y", "screen reader", "contrast", "wcag"],
+    "release": ["release", "launch", "ship", "shipping", "changelog", "version", "v2"],
+    "roadmap": ["roadmap", "quarter", "okr", "priorities", "planning"],
+    "customer": ["customer", "customers", "client", "user report", "support ticket", "churn"],
+    "community": ["community", "members", "server rules", "welcome", "newcomers"],
+    "moderation": ["moderation", "mod", "spam", "ban", "banned", "raid", "report", "scam"],
+    "hackathon": ["hackathon", "hack night", "game jam", "build weekend"],
+    "events": ["event", "workshop", "webinar", "ama", "office hours", "meetup", "conference", "talk"],
+    "hiring": ["hiring", "interview", "candidate", "job post", "offer"],
+    "meeting": ["meeting", "standup", "sync", "1:1", "retro", "call", "huddle"]
+  }
+}

@@ -111,15 +111,17 @@ All values are **initial parameters to be tuned on the labeled evaluation set**,
 | `actionability` A | event | direct request / assignment / question patterns; optional model | model |
 | `significance` S | event | event-type prior (incident 0.9, social 0.1…) | E-Score (§native) |
 | `relevance` R | user | overlap of event topics/channel/type with the user's **declared** interests; optional model for ambiguous cases | learned R-Score |
-| `explicit` X | user | strongest matching user rule (ALWAYS=1, BOOST=0.6–0.9, none=0) | same |
+| `explicit` X | user | strongest matching explicit preference: ALWAYS rule 1.0, BOOST rule 0.6–0.9, follows author 0.7, event type selected in profile 0.6, none 0 | same |
 | `confidence` C | event | rule certainty or model confidence | model calibration |
 
 ### 4.2 Attention score (bot) — one formula
 
 ```
-score = clamp01(0.35·R + 0.25·U + 0.20·A + 0.20·X)
+score = round3(clamp01(0.35·R + 0.45·max(U, A) + 0.20·X))      # decimal arithmetic, HALF_UP to 3 decimals, before any comparison
 if S ≤ 0.2 (SOCIAL / OTHER) and no ALWAYS rule:  score = min(score, 0.64)   # low-significance chatter is never pushed
 ```
+
+`max(U, A)` = "needs attention now": an incident is urgent but rarely a request, and a request is actionable but rarely urgent. With separate weights (an earlier draft used 0.25·U + 0.20·A), a critical incident in the user's own area could not reach IMMEDIATE; the golden cases caught this.
 
 **Critical event** (used below) = `event_type ∈ {INCIDENT, SECURITY_ALERT}` **and** `U ≥ 0.9`.
 
@@ -147,6 +149,11 @@ if S ≤ 0.2 (SOCIAL / OTHER) and no ALWAYS rule:  score = min(score, 0.64)   # 
 | 11 | Inside the user's quiet hours and not critical | `DIGEST` |
 | 12 | Cooldown active for the same cluster or topic (15 min) and not an escalation | merge into the existing notification thread / `DIGEST` |
 | 13 | User's hourly cap reached (default 6/h) and not critical | `DIGEST` |
+| 14 | User's delivery mode: `IMPORTANT_ONLY` keeps IMMEDIATE only if critical or `rule_forced`; `DIGEST_ONLY` keeps it only if critical; otherwise `DIGEST` | `DIGEST` |
+
+**Part 3 — Quiet mode.** If the user's delivery mode is `QUIET`, any `IMMEDIATE` or `DIGEST` outcome becomes `INBOX`: nothing is pushed and no digest is sent; items are only visible in `/inbox`. The default mode is `IMMEDIATE`, which changes nothing.
+
+Machine-readable copy of this spec: [bot/contracts/policy/policy-v1.json](../../bot/contracts/policy/policy-v1.json). Golden test cases: [bot/contracts/golden/decision-cases.json](../../bot/contracts/golden/decision-cases.json).
 
 Every decision stores: `score`, each component, `reason_codes[]`, `policy_version`, `rule_versions`, `model_version` — this feeds the "Why you're seeing this" text.
 

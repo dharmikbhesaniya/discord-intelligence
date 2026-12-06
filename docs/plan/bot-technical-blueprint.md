@@ -328,7 +328,7 @@ For each candidate: `enrollment == OPTED_IN` and `member != null` and `member.ha
 
 ### 6.7 Personal scoring
 - `R` = `max(topicMatch, channelLevel)`, where `topicMatch` = max over matched explicit interests of (topic weight × match strength) and `channelLevel` = HIGH 0.8 / MEDIUM 0.5 / LOW 0.2 / unset 0. The result stays in [0,1]. The model is used for relevance only if it's enabled and the case is ambiguous.
-- `X` from rules (ALWAYS 1.0; BOOST 0.6–0.9; follows author 0.7).
+- `X` from explicit preferences (ALWAYS 1.0; BOOST 0.6–0.9; follows author 0.7; event type selected in profile 0.6).
 - Compute `score` and apply the decision table ([README §4](README.md#4-canonical-scoring-spec-policy_version--1)). Produce `reason_codes` such as `TOPIC_MATCH:redis`, `CHANNEL_HIGH:#incidents`, `URGENCY_HIGH`, `FOLLOWS_AUTHOR`, `QUIET_HOURS_DEFERRED`, `COOLDOWN_MERGED`.
 
 ### 6.8 Decision → outbox (one transaction)
@@ -753,7 +753,7 @@ attention:
     content-max-chars: 4000
   policy:
     version: 1
-    weights: { relevance: 0.35, urgency: 0.25, actionability: 0.20, explicit: 0.20 }
+    weights: { relevance: 0.35, urgency-or-actionability: 0.45, explicit: 0.20 }   # see contracts/policy/policy-v1.json
     thresholds: { immediate: 0.85, digest: 0.65, inbox: 0.45 }
     min-confidence-immediate: 0.70
     cooldown: 15m
@@ -779,7 +779,7 @@ Effort estimates are for one developer, only to help ordering.
 
 | # | Milestone | Tasks | Exit criteria | Est. |
 |---|---|---|---|---|
-| M0 | Contracts & data | JSON schemas (§8), lexicons, 1,000-message synthetic corpus with 5 personas + labels, golden vectors, policy checklist (DIS-09..12) | corpus + vectors committed; policy questions written down | 1 wk |
+| M0 ✅ | Contracts & data ([bot/contracts](../../bot/contracts/README.md)) | JSON schemas (§8), lexicons, 1,000-message synthetic corpus with 5 personas + labels, golden vectors, policy checklist (DIS-09..12) | corpus + vectors committed; policy questions written down | 1 wk |
 | M1 | Skeleton | Discord app, Maven project, JDA config with intents, health endpoints, `/admin status`, Compose stack | bot online in a private test guild | 3 d |
 | M2 | Config & enrollment | Flyway V1, guild policy, channel policy, `/admin setup`, `/attention setup` + edit commands, audit | settings persist and are validated (V-CFG, V-ENR, V-RULE) | 1 wk |
 | M3 | Ingestion | listeners for create/update/delete, journal, revisions, content encryption + TTL, lanes, reconciliation stub | V-ING tests green; excluded channels never stored | 1 wk |

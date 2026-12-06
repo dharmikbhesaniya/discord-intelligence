@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Shared definitions",
+  "$defs": {
+    "snowflake": { "type": "string", "pattern": "^[0-9]{1,20}$", "description": "Discord id as a string (ids exceed JS safe integers)." },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+    "eventType": {
+      "enum": ["DIRECT_REQUEST", "QUESTION", "INCIDENT", "SECURITY_ALERT", "ANNOUNCEMENT", "DECISION", "DEADLINE",
+               "MEETING", "EVENT", "RELEASE", "TASK", "DISCUSSION", "SOCIAL", "OTHER"]
+    },
+    "outcome": { "enum": ["DROP", "SUPPRESS", "INBOX", "DIGEST", "IMMEDIATE"] },
+    "reasonCode": {
+      "enum": ["DROP_NOT_ELIGIBLE", "RULE_NEVER", "NATIVE_PING_DUPLICATE", "RULE_ALWAYS",
+               "SCORE_IMMEDIATE", "SCORE_DIGEST", "SCORE_INBOX", "SCORE_SUPPRESS", "LOW_SIGNIFICANCE_CAP",
+               "LOW_CONFIDENCE_DEFERRED", "BACKFILL_DEFERRED", "QUIET_HOURS_DEFERRED", "COOLDOWN_MERGED",
+               "HOURLY_CAP_DEFERRED", "DELIVERY_MODE_DEFERRED", "QUIET_MODE_INBOX"]
+    },
+    "deliveryMode": { "enum": ["IMMEDIATE", "IMPORTANT_ONLY", "DIGEST_ONLY", "QUIET"] },
+    "band": { "enum": ["LOW", "MEDIUM", "HIGH"], "description": "LOW < 0.4 <= MEDIUM < 0.8 <= HIGH" }
+  }
+}

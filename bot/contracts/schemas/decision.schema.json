@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision.schema.json",
+  "title": "Decision v1 - one per (event, revision, user)",
+  "type": "object",
+  "required": ["schema", "decision_id", "event_id", "revision", "user_id", "outcome", "score", "components", "reason_codes", "policy_version", "model_version"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "decision/1" },
+    "decision_id": { "$ref": "common.schema.json#/$defs/uuid" },
+    "event_id": { "$ref": "common.schema.json#/$defs/uuid" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "user_id": { "$ref": "common.schema.json#/$defs/snowflake" },
+    "outcome": { "$ref": "common.schema.json#/$defs/outcome" },
+    "score": { "$ref": "common.schema.json#/$defs/unit" },
+    "components": {
+      "type": "object",
+      "required": ["R", "U", "A", "X", "C"],
+      "additionalProperties": false,
+      "properties": {
+        "R": { "$ref": "common.schema.json#/$defs/unit" },
+        "U": { "$ref": "common.schema.json#/$defs/unit" },
+        "A": { "$ref": "common.schema.json#/$defs/unit" },
+        "X": { "$ref": "common.schema.json#/$defs/unit" },
+        "C": { "$ref": "common.schema.json#/$defs/unit" }
+      }
+    },
+    "reason_codes": { "type": "array", "items": { "type": "string" }, "description": "Decision-table codes from common.reasonCode, plus explanation codes such as TOPIC_MATCH:redis." },
+    "policy_version": { "type": "integer", "minimum": 1 },
+    "model_version": { "type": "string" }
+  }
+}

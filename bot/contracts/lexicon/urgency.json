@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "description": "Urgency and actionability cue terms for the rule-only classifier. Weights are added and clamped to [0,1]; final values are mapped to bands LOW < 0.4 <= MEDIUM < 0.8 <= HIGH.",
+  "urgency": {
+    "base": 0.1,
+    "terms": {
+      "urgent": 0.5, "asap": 0.5, "immediately": 0.5, "right now": 0.45, "now": 0.2, "sev1": 0.7, "sev2": 0.5,
+      "outage": 0.6, "is down": 0.6, "are down": 0.6, "on fire": 0.6, "500 errors": 0.5, "5xx": 0.45, "degraded": 0.4,
+      "rollback": 0.4, "compromised": 0.7, "leaked": 0.7, "cve-": 0.5, "breach": 0.7,
+      "today": 0.2, "tonight": 0.2, "in 10 minutes": 0.5, "in 20 minutes": 0.45, "in an hour": 0.35, "closes in": 0.4,
+      "by eod": 0.3, "by end of day": 0.3, "deadline": 0.25, "tomorrow": 0.15, "blocker": 0.4, "blocked": 0.3
+    },
+    "dampeners": { "fyi": -0.15, "no rush": -0.4, "whenever": -0.3, "low priority": -0.4, "next week": -0.1, "lol": -0.2, "jk": -0.4 }
+  },
+  "actionability": {
+    "base": 0.05,
+    "terms": {
+      "can you": 0.6, "could you": 0.6, "please review": 0.65, "please take a look": 0.6, "need you to": 0.7,
+      "assigned to": 0.6, "action item": 0.6, "rsvp": 0.4, "register": 0.35, "sign up": 0.35, "rotate your": 0.7,
+      "please update": 0.5, "submit": 0.35, "vote": 0.35, "approve": 0.4, "investigate": 0.45, "fix": 0.3
+    },
+    "direct_mention_bonus": 0.3
+  }
+}

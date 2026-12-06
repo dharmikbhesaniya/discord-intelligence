@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision-case.schema.json",
+  "title": "Golden decision case - inputs to the decision table and the expected result",
+  "type": "object",
+  "required": ["id", "description", "input", "expected"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^D[0-9]{3}$" },
+    "description": { "type": "string" },
+    "input": {
+      "type": "object",
+      "required": ["event_type", "U", "A", "C", "R", "X", "user"],
+      "additionalProperties": false,
+      "properties": {
+        "event_type": { "$ref": "common.schema.json#/$defs/eventType" },
+        "U": { "$ref": "common.schema.json#/$defs/unit" },
+        "A": { "$ref": "common.schema.json#/$defs/unit" },
+        "C": { "$ref": "common.schema.json#/$defs/unit" },
+        "R": { "$ref": "common.schema.json#/$defs/unit" },
+        "X": { "$ref": "common.schema.json#/$defs/unit" },
+        "age_minutes": { "type": "number", "minimum": 0, "default": 0 },
+        "origin": { "enum": ["LIVE", "BACKFILL"], "default": "LIVE" },
+        "escalation": { "type": "boolean", "default": false },
+        "user": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enrollment": { "enum": ["OPTED_IN", "PAUSED", "LEFT", "NOT_ENROLLED"], "default": "OPTED_IN" },
+            "can_view": { "type": "boolean", "default": true },
+            "rule_never": { "type": "boolean", "default": false },
+            "rule_always": { "type": "boolean", "default": false },
+            "natively_pinged": { "type": "boolean", "default": false },
+            "skip_native_pings": { "type": "boolean", "default": true },
+            "in_quiet_hours": { "type": "boolean", "default": false },
+            "cooldown_active": { "type": "boolean", "default": false },
+            "hourly_cap_reached": { "type": "boolean", "default": false },
+            "delivery_mode": { "$ref": "common.schema.json#/$defs/deliveryMode", "default": "IMMEDIATE" }
+          }
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "required": ["outcome", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": { "$ref": "common.schema.json#/$defs/outcome" },
+        "score": { "$ref": "common.schema.json#/$defs/unit", "description": "Expected score rounded to 3 decimals; omitted when the decision ends before scoring." },
+        "reasons": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/reasonCode" }, "description": "Must appear in the decision's reason_codes (subset match)." }
+      }
+    }
+  }
+}

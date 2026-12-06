@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "event-signals.schema.json",
+  "title": "EventSignals v1 - computed once per event revision",
+  "type": "object",
+  "required": ["schema", "event_id", "revision", "event_type", "topics", "urgency", "actionability", "significance", "confidence", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "event-signals/1" },
+    "event_id": { "$ref": "common.schema.json#/$defs/uuid" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "event_type": { "$ref": "common.schema.json#/$defs/eventType" },
+    "topics": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "urgency": { "$ref": "common.schema.json#/$defs/unit" },
+    "actionability": { "$ref": "common.schema.json#/$defs/unit" },
+    "significance": { "$ref": "common.schema.json#/$defs/unit" },
+    "confidence": { "$ref": "common.schema.json#/$defs/unit" },
+    "source": { "type": "string", "pattern": "^(rules|model:.+)$" },
+    "time_expressions": { "type": "array", "items": { "type": "string", "format": "date-time" } }
+  }
+}

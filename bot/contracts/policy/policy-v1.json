@@ -1,0 +1,66 @@
+{
+  "policy_version": 1,
+  "description": "Canonical starting scoring and decision policy. Mirrors docs/plan/README.md section 4. Values are initial parameters, not validated results.",
+  "weights": {
+    "relevance": 0.35,
+    "urgency_or_actionability": 0.45,
+    "explicit": 0.2
+  },
+  "thresholds": {
+    "immediate": 0.85,
+    "digest": 0.65,
+    "inbox": 0.45
+  },
+  "low_significance": {
+    "max_significance": 0.2,
+    "score_cap": 0.64
+  },
+  "min_confidence_immediate": 0.7,
+  "backfill_max_age_minutes": 15,
+  "critical": {
+    "event_types": [
+      "INCIDENT",
+      "SECURITY_ALERT"
+    ],
+    "min_urgency": 0.9
+  },
+  "cooldown_minutes": 15,
+  "default_hourly_cap": 6,
+  "channel_level_relevance": {
+    "HIGH": 0.8,
+    "MEDIUM": 0.5,
+    "LOW": 0.2,
+    "IGNORE": 0.0
+  },
+  "explicit_strength": {
+    "ALWAYS": 1.0,
+    "FOLLOWS_AUTHOR": 0.7,
+    "BOOST_MIN": 0.6,
+    "BOOST_MAX": 0.9,
+    "EVENT_TYPE_SELECTED": 0.6
+  },
+  "significance_prior": {
+    "SECURITY_ALERT": 0.95,
+    "INCIDENT": 0.9,
+    "DIRECT_REQUEST": 0.7,
+    "DEADLINE": 0.7,
+    "DECISION": 0.7,
+    "TASK": 0.7,
+    "MEETING": 0.6,
+    "RELEASE": 0.6,
+    "ANNOUNCEMENT": 0.6,
+    "EVENT": 0.5,
+    "QUESTION": 0.4,
+    "DISCUSSION": 0.3,
+    "OTHER": 0.2,
+    "SOCIAL": 0.1
+  },
+  "delivery_modes": {
+    "IMMEDIATE": "no change",
+    "IMPORTANT_ONLY": "IMMEDIATE kept only if critical or rule_forced, else DIGEST",
+    "DIGEST_ONLY": "IMMEDIATE kept only if critical, else DIGEST",
+    "QUIET": "IMMEDIATE and DIGEST become INBOX"
+  },
+  "formula": "score = round(clamp01(0.35*R + 0.45*max(U,A) + 0.20*X), 3); if significance_prior[type] <= 0.2 and no ALWAYS rule: score = min(score, 0.64)",
+  "score_rounding": "Compute in decimal arithmetic (Java BigDecimal / Python Decimal), round to 3 decimals with HALF_UP, then compare with thresholds. Never compare raw binary floats."
+}
