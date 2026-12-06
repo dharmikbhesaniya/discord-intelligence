@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class AdminCommandsTests {
 
-	static final GuildPolicy POLICY = new GuildPolicy(1, true, false, 24, 30, 7, Set.of(10L, 11L));
+	static final GuildPolicy POLICY = new GuildPolicy(1, true, false, 24, 30, 7, Set.of(10L, 11L), false);
 
 	@Test
 	void onlyMembersWithManageServerCanUseAdmin_V_CFG_01() {
@@ -30,7 +30,7 @@ class AdminCommandsTests {
 
 	@Test
 	void commandIsGuildOnlyAndHiddenFromNonAdminsByDefault() {
-		var def = new AdminCommands(null, null).definition();
+		var def = new AdminCommands(null, null, "rules").definition();
 		assertThat(def.getName()).isEqualTo("admin");
 		assertThat(def.getContexts()).containsExactly(InteractionContextType.GUILD);
 		assertThat(def.getDefaultPermissions().getPermissionsRaw()).isEqualTo(Permission.MANAGE_SERVER.getRawValue());

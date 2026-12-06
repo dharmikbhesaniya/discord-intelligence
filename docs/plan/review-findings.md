@@ -65,10 +65,14 @@ A full review of every document in the repository against the plan in this folde
 | P40 | Bot F7 | Proactive cancellation on every permission-change event was planned. Access is already re-checked at send time (auth #2) and when showing inbox/digest/why (auth #3), so pending items can't leak; already-sent DMs can't be recalled anyway. | No separate permission-change listener; documented. |
 | P41 | Bot §12 | A separate `COMPONENT_HMAC_KEY` secret was planned for button signatures. | Derived from `CONTENT_KEY` with HMAC and a fixed label: one secret to manage, separate key material. |
 | P42 | Bot §11 | Digests are sent directly, not through the outbox; a crash between sending and recording can repeat one digest. | Same at-least-once trade-off as P35; the daily date guard prevents repeats otherwise. |
+| P43 | README D5, review §9 | TypeSafe Jev was an unverified claim from chat8. **Verified 2026-12-06:** real hosted "decision model" (launched 2026-09-15); native `POST https://api.typesafe.ai/v1/systemone`, Bearer key, request `{model, state, questions}` with choice/score/noul questions, typed answers with confidence — confirmed on docs.typesafe.ai. Speed/cost/"no hallucination" figures are vendor claims. | Client built against the confirmed contract; still unverified: error body format, timeouts, retention terms (policy checklist). |
+| P44 | Bot §6.3 | The model call would have run inside the decision transaction, holding a database connection for up to 800 ms per message. | Understanding (rules + optional model) runs before the transaction; lanes use rules only. |
+| P45 | Bot §8.4 | The plan asked the model for topics too. Topics come from members' own explicit lists, so a model inventing topics adds little and widens what's sent. | The model answers three questions in one call (type, urgency, actionability); topics stay rule-based. |
+| P46 | Experiment E08 | The rules-vs-model comparison needs a real API key and spends money (very little: synthetic texts only). | `JevComparisonTests` runs only with `TYPESAFE_API_KEY`; not run yet — results go in the benchmark report (M8). |
 
 ## 3. Still open (needs a decision or outside information)
 
 1. Which command names and module names to keep (E3, E4).
-2. Whether TypeSafe Jev exists and is usable; until confirmed, the plan stays rule-only.
+2. ~~Whether TypeSafe Jev exists~~ **Exists (P43).** Still open: whether you have an API key and accept its data terms; until then the bot is rules-only.
 3. Whether Discord's policy allows "follow a person" rules in a bot (P13). Ask Discord during M0.
 4. What to do with the raw exports in the public repo (E10).

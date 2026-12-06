@@ -13,7 +13,8 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M4 — Candidates & access** | **done, 121 tests passing**: compiled per-server rule index (whole-word phrase matching on topics/keywords), candidates from topics, keywords, always-keywords, mentions, role mentions, @everyone and important channels; muted topics / ignored channels / author removed; access check fails closed incl. private-thread membership; only opted-in members cached by JDA and loaded on startup; corpus baseline: recall 0.856 vs labels, 0.93 candidates per message, zero unauthorized candidates. Live check: [docs/live-permission-checklist.md](docs/live-permission-checklist.md) |
 | **M5 — Decide & deliver** | **done, 182 tests passing**: rule-based understanding (E01 baseline), event clusters, event-type candidates, the decision table from the contract (Java reproduces all 39 golden cases), priority lanes + sweeper, transactional outbox, dispatcher with send-time checks, rate limits, retries and dead-letter, DMs with a preview, a link and "why you're seeing this". Persona demo: the outage reaches backend + DevOps in < 2 s, nobody else. Corpus: 92.4% of need-to-know reached, 10/10 pushes correct |
 | **M6 — Lifecycle** | **done, 201 tests passing**: daily digest at each member's local time, `/attention inbox` (paged), `/attention why <message link>`, signed **Useful / Not useful / Why?** buttons on every DM, "Not useful" → reason → *suggested* settings change applied only on **Apply**, edits re-evaluated (unsent DM replaced, "Updated:" only on escalation), deletes cancel pending DMs at once, `/attention forget` also removes decisions/deliveries/feedback, removed servers purged after retention, old messages expire. Acceptance gates 1–4, 6, 7 covered by tests |
-| M7–M9 | not started |
+| **M7 — Optional AI model** | **done, 219 tests passing (1 skipped: real-Jev comparison, needs a key)**: provider-neutral model interface, TypeSafe Jev client (contract confirmed on docs.typesafe.ai), used only when the server admin enables it **and** rules are unsure; redacted input (no ids, secrets, emails; ≤ 1,000 chars), schema/range checks, 800 ms timeout, circuit breaker, per-server budget, called outside the DB transaction; model outage → rules, nothing lost (gate 5) |
+| M8–M9 | not started |
 
 ## Layout
 
@@ -98,6 +99,10 @@ curl localhost:8080/actuator/health/readiness
      account post `Production Redis is down, checkout API returning 500 errors` in an included channel you can see.
      You get a DM within a couple of seconds: what happened, where, a short preview, **Open message**, and
      *Why you're seeing this*. Members who can't see the channel, or don't match, get nothing.
+   - **Optional AI model (M7):** start the bot with `ATTENTION_MODEL_PROVIDER=jev` and `TYPESAFE_API_KEY=...`; then
+     `/admin setup` shows **AI model…**, which explains what is sent and needs confirmation. Without both, the bot
+     uses its rules only. Compare rules vs. Jev on the synthetic golden cases:
+     `TYPESAFE_API_KEY=... ./mvnw test -Dtest=JevComparisonTests`.
    - **Lifecycle (M6):** press **Not useful** on a DM → pick a reason → you're offered a change (e.g. "Mute the topic
      redis"); nothing changes unless you press **Apply**. `/attention inbox` lists the last 7 days; `/attention why`
      with a message link explains any decision. Calm-but-relevant messages arrive in one daily digest at your time.

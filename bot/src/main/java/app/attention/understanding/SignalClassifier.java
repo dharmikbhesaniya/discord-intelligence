@@ -73,6 +73,13 @@ public class SignalClassifier {
 				round(confidence), "rules");
 	}
 
+	/** Significance prior of an event type from the policy file. */
+	static double significance(String eventType) {
+		return SHARED.significance.getOrDefault(eventType, 0.2);
+	}
+
+	private static final Lexicons SHARED = new Lexicons();
+
 	private static double sum(Set<String> hits, Map<String, Double> weights) {
 		double s = 0;
 		for (String h : new HashSet<>(hits)) {

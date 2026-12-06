@@ -45,7 +45,7 @@ class Pipeline {
 			run(() -> engine.process(m));
 			return;
 		}
-		EventSignals s = engine.signals(m);
+		EventSignals s = engine.laneSignals(m);
 		boolean isUrgent = s.urgency() >= 0.5 || EventSignals.SEVERE.contains(s.eventType()) || !m.mentionedUsers().isEmpty();
 		try {
 			(isUrgent ? urgent : normal).execute(() -> run(() -> engine.process(m)));

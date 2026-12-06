@@ -10,7 +10,7 @@ Status: **open — must be completed before the bot runs on any server that isn'
 | Why do we need message content? | Core function: deciding whether a message matters to a member who asked to be told | F4; limited mode F16 if not granted |
 | Do we profile users or relationships? | No. Only settings the member chose explicitly. No inferred interests, no behavioural learning, no social graph | Policy gate, D2 in plan README |
 | Do we train AI/ML on message content? | No. Tuning uses aggregate feedback counts and a synthetic corpus only | F8, §6.10 |
-| Do we send content to a third party? | Not by default (rule-only). Optional model adapter is off until the admin opts in and the provider's terms are checked | V-CFG-05, V-AI-01/02 |
+| Do we send content to a third party? | Not by default (rule-only). Optional TypeSafe Jev is used only if the bot operator configures it **and** a server admin confirms a data-transfer notice; only redacted text (no ids, mentions, emails, secrets; ≤ 1,000 chars) of messages the rules can't classify confidently is sent | V-CFG-05, V-AI-01/02, M7 |
 | How long do we keep content? | Encrypted, deleted after 24 h by default (max 72 h); metadata by retention_days | V-PRIV-02, retention job |
 | Can users delete their data? | Yes: `/attention forget`; everything is also purged when the bot is removed | F12, F13, V-PRIV-03 |
 | Do we DM people who didn't ask? | No. DMs only to members who opted in | V-ENR-*, F3 |
@@ -22,7 +22,7 @@ Status: **open — must be completed before the bot runs on any server that isn'
 - [ ] Request/enable the `MESSAGE_CONTENT` and `GUILD_MEMBERS` privileged intents in the Developer Portal with an accurate use-case description (section A). Under 100 servers this is a portal toggle; at 100+ servers it needs review (DIS-11).
 - [ ] Publish a privacy policy and terms of service URL in the app settings, matching section A.
 - [ ] Confirm that "follow a person" rules (explicit, user-chosen) are acceptable and not "relationship profiling" (open question in [review-findings](../../docs/plan/review-findings.md)). Until answered, ship with person rules disabled by default.
-- [ ] If the optional model adapter is used: get the provider's data-processing terms (no training on our inputs, retention, region) and update the privacy policy.
+- [ ] If the optional model is used — TypeSafe Jev, checked 2026-12-06 on docs.typesafe.ai: states "Jev is not trained on customer requests or responses"; **zero data retention only for enterprise customers**; retention, region and subprocessor terms are on their Legal page (not yet reviewed). Before enabling on any real server: read https://docs.typesafe.ai/legal.md, decide whether ZDR is required, name TypeSafe in the privacy policy, and ask Discord question 4 below.
 - [ ] Verify the Discord limits the plan depends on against the pinned discord-api-docs revision (DIS-07): 3 s interaction ack, 15-min token, 100-character custom id, 25 select options, 5 action rows, 50 req/s global rate limit.
 - [ ] Use a product name without "Discord" in it (brand guidelines).
 

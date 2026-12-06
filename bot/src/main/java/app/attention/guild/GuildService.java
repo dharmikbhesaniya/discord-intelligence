@@ -63,11 +63,11 @@ public class GuildService {
 	/** The policy of an active (installed) server, or empty if unknown or removed. */
 	public Optional<GuildPolicy> activePolicy(long guildId) {
 		return jdbc.sql("""
-				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version
+				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version, p.allow_model
 				from guild_policy p join guild g using (guild_id) where p.guild_id = ? and g.status = 'ACTIVE'""")
 				.param(guildId)
 				.query((rs, i) -> new GuildPolicy(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4), rs.getInt(5),
-						rs.getInt(6), includedChannels(guildId)))
+						rs.getInt(6), includedChannels(guildId), rs.getBoolean(7)))
 				.optional();
 	}
 
@@ -120,6 +120,17 @@ public class GuildService {
 	public GuildPolicy setAllowDm(long guildId, long actorId, int expectedVersion, boolean allowDm) {
 		bump(guildId, actorId, expectedVersion, "allow_dm = " + allowDm);
 		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("allow_dm", allowDm));
+		return policy(guildId);
+	}
+
+	/**
+	 * V-CFG-05: let an external model see (redacted) message text from this server. Callers must have shown the
+	 * admin the data-transfer notice and received explicit confirmation.
+	 */
+	@Transactional
+	public GuildPolicy setAllowModel(long guildId, long actorId, int expectedVersion, boolean allow) {
+		bump(guildId, actorId, expectedVersion, "allow_model = " + allow);
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("allow_model", allow));
 		return policy(guildId);
 	}
 

@@ -48,12 +48,23 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	/** V-CFG-02: channel types that can be message sources. */
 	static final Set<ChannelType> SOURCE_TYPES = EnumSet.of(ChannelType.TEXT, ChannelType.NEWS, ChannelType.FORUM, ChannelType.MEDIA);
 
+	static final String MODEL_NOTICE = """
+			**Turn on the AI model for this server?**
+			When the built-in rules aren't sure what a message is about, its text can be sent to **TypeSafe Jev**, an external 			AI service, to classify it (type, urgency, whether it asks for action).
+			• Sent: the message text only, with mentions, emails and anything that looks like a secret removed, at most 1,000 characters.
+			• Never sent: who wrote it, who might be notified, member names or ids.
+			• TypeSafe states it does not train on customer requests. Zero data retention is only offered on enterprise plans; 			check their terms before enabling this for private channels.
+			• The model never decides who can see what, and the bot works normally without it.""";
+
 	private final GuildService guilds;
 	private final ObjectProvider<OptedInCounter> optedIn;
+	private final boolean modelAvailable;
 
-	AdminCommands(GuildService guilds, ObjectProvider<OptedInCounter> optedIn) {
+	AdminCommands(GuildService guilds, ObjectProvider<OptedInCounter> optedIn,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.provider:rules}") String modelProvider) {
 		this.guilds = guilds;
 		this.optedIn = optedIn;
+		this.modelAvailable = "jev".equals(modelProvider);
 	}
 
 	@Override
@@ -76,8 +87,8 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		long guildId = event.getGuild().getIdLong();
 		switch (String.valueOf(event.getSubcommandName())) {
 			case "status" -> event.reply(status(event, guilds.policy(guildId))).setEphemeral(true).queue();
-			case "setup" -> event.reply(new MessageCreateBuilder().setContent(setupText(guilds.policy(guildId)))
-					.setComponents(setupRows(guilds.policy(guildId))).build()).setEphemeral(true).queue();
+			case "setup" -> event.reply(new MessageCreateBuilder().setContent(setupText(guilds.policy(guildId), modelAvailable))
+					.setComponents(setupRows(guilds.policy(guildId), modelAvailable)).build()).setEphemeral(true).queue();
 			default -> throw new UserError("Unknown subcommand.");
 		}
 	}
@@ -96,9 +107,27 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 				event.replyModal(retentionModal(current)).queue();
 				yield null;
 			}
+			case "model" -> {
+				if (!modelAvailable) {
+					throw new UserError("No AI model is configured for this bot.");
+				}
+				if (current.allowModel()) {
+					yield guilds.setAllowModel(guildId, actor, version, false);
+				}
+				// V-CFG-05: explain what leaves the bot, and require an explicit confirmation.
+				event.reply(new MessageCreateBuilder().setContent(MODEL_NOTICE)
+						.setComponents(ActionRow.of(Button.danger(CustomId.of(PREFIX, "modelok", version), "I understand — turn it on"))).build())
+						.setEphemeral(true).queue();
+				yield null;
+			}
+			case "modelok" -> {
+				guilds.setAllowModel(guildId, actor, version, true);
+				event.editMessage("AI model is **on** for this server. Run `/admin setup` again to see the updated settings.").setComponents().queue();
+				yield null;
+			}
 			default -> throw new UserError("This menu is no longer valid. Run `/admin setup` again.");
 		};
-		if (updated != null) {
+		if (updated != null && !event.isAcknowledged()) {
 			refresh(event, updated);
 		}
 	}
@@ -149,14 +178,22 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	}
 
 	private void refresh(ButtonInteractionEvent event, GuildPolicy p) {
-		event.editMessage(new MessageEditBuilder().setContent(setupText(p)).setComponents(setupRows(p)).build()).queue();
+		event.editMessage(new MessageEditBuilder().setContent(setupText(p, modelAvailable)).setComponents(setupRows(p, modelAvailable)).build()).queue();
 	}
 
 	private void refresh(EntitySelectInteractionEvent event, GuildPolicy p) {
-		event.editMessage(new MessageEditBuilder().setContent(setupText(p)).setComponents(setupRows(p)).build()).queue();
+		event.editMessage(new MessageEditBuilder().setContent(setupText(p, modelAvailable)).setComponents(setupRows(p, modelAvailable)).build()).queue();
 	}
 
 	static String setupText(GuildPolicy p) {
+		return setupText(p, false);
+	}
+
+	static String setupText(GuildPolicy p, boolean modelAvailable) {
+		return base(p) + (modelAvailable ? "\nAI model for unclear messages: **" + (p.allowModel() ? "on" : "off") + "**" : "");
+	}
+
+	private static String base(GuildPolicy p) {
 		return """
 				**Attention Bot — server setup**
 				Intelligence: **%s**
@@ -171,6 +208,10 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	}
 
 	static List<ActionRow> setupRows(GuildPolicy p) {
+		return setupRows(p, false);
+	}
+
+	static List<ActionRow> setupRows(GuildPolicy p, boolean modelAvailable) {
 		String v = String.valueOf(p.version());
 		Button toggle = p.intelligenceEnabled()
 				? Button.danger(CustomId.of(PREFIX, "enabled", v), "Turn intelligence off")
@@ -181,11 +222,13 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 				.setRequiredRange(0, 25)
 				.setDefaultValues(p.includedChannels().stream().limit(25).map(EntitySelectMenu.DefaultValue::channel).toList())
 				.build();
-		return List.of(
-				ActionRow.of(toggle,
-						Button.secondary(CustomId.of(PREFIX, "dm", v), p.allowDm() ? "Turn DMs off" : "Turn DMs on"),
-						Button.secondary(CustomId.of(PREFIX, "retention", v), "Retention…")),
-				ActionRow.of(channels));
+		List<Button> buttons = new java.util.ArrayList<>(List.of(toggle,
+				Button.secondary(CustomId.of(PREFIX, "dm", v), p.allowDm() ? "Turn DMs off" : "Turn DMs on"),
+				Button.secondary(CustomId.of(PREFIX, "retention", v), "Retention…")));
+		if (modelAvailable) {
+			buttons.add(Button.secondary(CustomId.of(PREFIX, "model", v), p.allowModel() ? "Turn AI model off" : "AI model…"));
+		}
+		return List.of(ActionRow.of(buttons), ActionRow.of(channels));
 	}
 
 	static Modal retentionModal(GuildPolicy p) {

@@ -20,7 +20,7 @@ import app.attention.enrollment.EnrollmentService;
 import app.attention.events.JournalReader;
 import app.attention.events.JournaledMessage;
 import app.attention.understanding.EventSignals;
-import app.attention.understanding.SignalClassifier;
+import app.attention.understanding.Understanding;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AttentionEngine {
 
-	private final SignalClassifier classifier;
+	private final Understanding understanding;
 	private final ClusterService clusters;
 	private final CandidateEngine candidates;
 	private final DecisionTable table;
@@ -46,10 +46,10 @@ public class AttentionEngine {
 	private final MeterRegistry meters;
 	private final JsonMapper json = JsonMapper.builder().build();
 
-	AttentionEngine(SignalClassifier classifier, ClusterService clusters, CandidateEngine candidates, DecisionTable table,
+	AttentionEngine(Understanding understanding, ClusterService clusters, CandidateEngine candidates, DecisionTable table,
 			EnrollmentService enrollments, DeliveryService delivery, JournalReader journal, JdbcClient jdbc, TransactionTemplate tx,
 			MeterRegistry meters) {
-		this.classifier = classifier;
+		this.understanding = understanding;
 		this.clusters = clusters;
 		this.candidates = candidates;
 		this.table = table;
@@ -61,20 +61,24 @@ public class AttentionEngine {
 		this.meters = meters;
 	}
 
-	EventSignals signals(JournaledMessage m) {
-		return classifier.classify(m.text() == null ? "" : m.text(), !m.mentionedUsers().isEmpty());
+	/** Cheap rule-only signals, used to pick a lane. Never calls a model. */
+	EventSignals laneSignals(JournaledMessage m) {
+		return understanding.rulesOnly(m.text() == null ? "" : m.text(), !m.mentionedUsers().isEmpty());
 	}
 
 	/** @return number of decisions written (0 if already processed, not a new message, or no candidates) */
 	public int process(JournaledMessage m) {
 		Instant started = Instant.now();
+		// Understanding may call an external model (≤ timeout), so it runs before the transaction, never inside it.
+		EventSignals signals = "DELETE".equals(m.op()) ? null
+				: understanding.understand(m.guildId(), m.text() == null ? "" : m.text(), !m.mentionedUsers().isEmpty());
 		Integer n = tx.execute(status -> {
 			if ("DELETE".equals(m.op())) {
 				journal.markProcessed(m.eventId(), null, null);              // pending DMs are cancelled by MessageDeleted
 				return 0;
 			}
 			boolean edit = "EDIT".equals(m.op());
-			EventSignals s = signals(m);
+			EventSignals s = signals;
 			ClusterService.Assignment cluster = clusters.assign(m, s);
 			if (!journal.markProcessed(m.eventId(), json.writeValueAsString(s), cluster.clusterId())) {
 				status.setRollbackOnly();                                    // another worker got there first

@@ -20,6 +20,15 @@ attention:
     allowed-webhook-ids: []        # webhooks treated like members (e.g. monitoring alerts, demo feed)
   pipeline:
     async: true
+  model:
+    provider: ${ATTENTION_MODEL_PROVIDER:rules}   # rules (default) | jev — admins must also turn it on per server
+    timeout: 800ms
+    min-rule-confidence: 0.7
+    calls-per-minute-per-guild: 60
+    jev:
+      base-url: https://api.typesafe.ai
+      model: jev-latest
+      api-key: ${TYPESAFE_API_KEY:}
   delivery:
     dispatcher-enabled: true
     global-per-second: 30
