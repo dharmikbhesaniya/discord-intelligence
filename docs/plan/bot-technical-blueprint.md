@@ -468,7 +468,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | V-ING-01 | Author is not a bot/webhook (configurable allow for specific webhooks, e.g. CI alerts) | drop |
 | V-ING-02 | Message type is default/reply/thread-starter (not join, pin or boost system messages) | drop |
 | V-ING-03 | Guild status ACTIVE and `intelligence_enabled` | drop |
-| V-ING-04 | Channel/thread effectively INCLUDED (thread inherits parent; private channels excluded unless explicitly included) | drop |
+| V-ING-04 | Channel/thread effectively INCLUDED (thread inherits parent). *Selected* mode: only channels the admin picked (private ones only if picked). *All channels* mode (P60): every channel except the skip list; private channels (@everyone can't see them) only when the admin turns off "skip private channels"; unknown privacy counts as private | drop |
 | V-ING-05 | Bot can view the channel (the event can arrive just after a permission loss) | drop |
 | V-ING-06 | Guild has ≥ 1 opted-in member (else don't store content) | journal metadata only |
 | V-ING-07 | `(message_id, revision)` not already journaled | skip (idempotent) |

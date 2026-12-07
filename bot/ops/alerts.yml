@@ -3,7 +3,8 @@ groups:
   - name: attention-bot
     rules:
       - alert: AttentionBotDown
-        expr: up{job="attention-bot"} == 0
+        # Two scrape addresses (container / host) point at the same bot; it is down only if neither answers.
+        expr: max(up{job="attention-bot"}) == 0
         for: 2m
         labels: { severity: page }
         annotations: { summary: "The bot is not answering metrics scrapes" }

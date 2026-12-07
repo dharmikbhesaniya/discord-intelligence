@@ -27,7 +27,7 @@ A 5-minute live demo of the bot on a test server. Every expected outcome below i
 
    Plus one account that never opts in (gets nothing, ever) and one that paused the bot.
 
-3. Start the bot (`docker compose --profile app up -d` or `./mvnw spring-boot:run`, see [README](../README.md#run-modes-and-operations)), run `/admin setup` and include every channel except #hr-private.
+3. Start the bot (`docker compose --profile app up -d` or `./mvnw spring-boot:run`, see [README](../README.md#run-modes-and-operations)), run `/admin setup` and either include every channel except #hr-private, or click **Read all channels** (private channels such as #hr-private are skipped by default).
 4. Open the five DM windows side by side.
 
 ## 2. Scenes

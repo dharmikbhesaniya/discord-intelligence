@@ -1,0 +1,26 @@
+# promtool unit test for alerts.yml. Run: docker run --rm -v "$PWD/ops:/ops:ro" --entrypoint promtool prom/prometheus:v3.5.0 test rules /ops/alerts-test.yml
+rule_files: [/ops/alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="attention-bot",instance="bot:8080"}'
+        values: '0x5'
+      - series: 'up{job="attention-bot",instance="host.docker.internal:8080"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AttentionBotDown
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="attention-bot",instance="bot:8080"}'
+        values: '0x5'
+      - series: 'up{job="attention-bot",instance="host.docker.internal:8080"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AttentionBotDown
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations: { summary: "The bot is not answering metrics scrapes" }

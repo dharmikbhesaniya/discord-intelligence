@@ -24,7 +24,7 @@ Status legend: ✅ done and tested · ✅* done, verified manually or by a run (
 | Flow | Status | Evidence |
 |---|---|---|
 | F1 Install | ✅ | `GuildServiceTests.installCreatesSafeDefaultsAndIsIdempotent` |
-| F2 Admin setup | ✅ | `GuildServiceTests`, `AdminCommandsTests` |
+| F2 Admin setup | ✅ | `GuildServiceTests`, `AdminCommandsTests`; *Read all channels* with skip list and private-channel switch (P60): `ChannelScopeTests`, `AdminCommandsTests.allChannelsModeOffersPrivateToggleAndASkipList`; verified live on Discord |
 | F3 Member opt-in | ✅ | `EnrollmentServiceTests.optInRecordsConsentAndInitialProfile_V_ENR_03` |
 | F4 Message → notification | ✅ | `PersonaDemoTests.outageReachesEveryoneWhoMustKnowFastAndNobodyElse_M5_exit` |
 | F5 Edit | ✅ | `LifecycleTests.editBeforeSendingReplacesTheDm_F5`, `editAfterSendingWithoutEscalationOnlyUpdatesTheInbox`, `editThatEscalatesSendsOneUpdate` |
@@ -44,7 +44,7 @@ Status legend: ✅ done and tested · ✅* done, verified manually or by a run (
 
 | Group | Done | Notes |
 |---|---|---|
-| V-ING-01…11 | 11/11 ✅ | `IngestGateTests`, `IngestServiceTests`, `ContentNormalizerTests`; V-ING-11 via the decision table age rule (golden D015) |
+| V-ING-01…11 | 11/11 ✅ | `IngestGateTests`, `IngestServiceTests`, `ContentNormalizerTests`; V-ING-04 in both channel modes (`ChannelScopeTests`); V-ING-11 via the decision table age rule (golden D015) |
 | V-CFG-01…06 | 6/6 ✅ | `AdminCommandsTests`, `GuildServiceTests` |
 | V-ENR-01…03 | 3/3 ✅ | `EnrollmentServiceTests` |
 | V-RULE-01, 04, 05, 07 | 4/4 ✅ | `KeywordsTests`, `ProfileServiceTests`, `CandidatesIntegrationTests.profileChangesApplyToTheVeryNextMessage_V_RULE_07` |

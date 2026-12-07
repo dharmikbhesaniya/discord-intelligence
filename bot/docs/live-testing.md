@@ -1,6 +1,6 @@
 # Testing the bot on a real Discord server
 
-Research notes and a step-by-step plan, 2026-12-06. The automated suite (240 tests) replaces Discord at the edges; this document covers what only a real server can show: Discord's own permission calculation, real DMs and buttons, real latency, and how the bot feels to people.
+Research notes and a step-by-step plan, 2026-12-06. The automated suite (247 tests) replaces Discord at the edges; this document covers what only a real server can show: Discord's own permission calculation, real DMs and buttons, real latency, and how the bot feels to people.
 
 ## 1. Summary
 
@@ -37,7 +37,7 @@ Create each one as described in [README](../README.md#connect-it-to-your-private
 
 1. Create the server and the roles `engineer`, `oncall`, `design`, `moderator`, `pm`.
 2. Create the channels from the table in [demo-script.md §1](demo-script.md#1-setup-before-recording), with *View Channel* overwrites per role. Make #leads-private and #hr-private private.
-3. In each private channel, also give the **bot's role** *View Channel*, or it can't read there. V-ING-05 drops messages the bot can't see.
+3. In `/admin setup`, either pick channels or click **Read all channels** (everything the bot can see, minus a skip list; private channels only after **Also read private channels**). For private channels, also give the **bot's role** *View Channel*, or it can't read there (V-ING-05).
 4. Optional: *Server Settings → Server Template → Generate* and keep the link, so you can reset to a clean server in one step.
 5. Turn on *User Settings → Advanced → Developer Mode* so you can copy user, channel and webhook ids.
 
