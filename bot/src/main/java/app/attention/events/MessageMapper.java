@@ -38,6 +38,17 @@ final class MessageMapper {
 				msg.getAttachments().size(), msg.getEmbeds().size(), msg.getStickers().size(), origin);
 	}
 
+	/** Private = @everyone can't see the channel; a thread counts as its parent channel. */
+	static boolean isPrivate(Message msg) {
+		GuildChannel channel = msg.getChannel().getType().isThread() ? msg.getChannel().asThreadChannel().getParentChannel()
+				: (GuildChannel) msg.getChannel();
+		return isPrivate(channel);
+	}
+
+	static boolean isPrivate(GuildChannel channel) {
+		return !channel.getGuild().getPublicRole().hasAccess(channel);
+	}
+
 	/** V-ING-05: can the bot itself see where this message was posted? */
 	static boolean botCanView(Message msg) {
 		return msg.getGuild().getSelfMember().hasAccess((GuildChannel) msg.getChannel());

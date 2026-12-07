@@ -1,6 +1,6 @@
 # Testing the bot on a real Discord server
 
-Research notes and a step-by-step plan, 2026-12-06. The automated suite (235 tests) replaces Discord at the edges; this document covers what only a real server can show: Discord's own permission calculation, real DMs and buttons, real latency, and how the bot feels to people.
+Research notes and a step-by-step plan, 2026-12-06. The automated suite (240 tests) replaces Discord at the edges; this document covers what only a real server can show: Discord's own permission calculation, real DMs and buttons, real latency, and how the bot feels to people.
 
 ## 1. Summary
 

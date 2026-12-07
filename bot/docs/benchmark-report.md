@@ -21,24 +21,29 @@ Messages are the `CREATE` rows of the 1,000-message corpus, posted in a loop wit
 
 | Target | Measured | Verdict |
 |---|---|---|
-| p95 decision ≤ 100 ms (message stored → decisions written) | **p50 2 ms · p95 5 ms · p99 62 ms** · max 123 ms (10,481 messages) | ✅ |
-| First DM to a member ≤ 2 s | **p50 313 ms · max 327 ms** | ✅ |
+| p95 decision ≤ 100 ms (message stored → decisions written) | **p50 2 ms · p95 5 ms · p99 58 ms** · max 122 ms (10,481 messages) | ✅ |
+| First DM to a member ≤ 2 s | **p50 314 ms · max 328 ms** | ✅ |
 | 100 messages/s sustained | 100.0/s achieved, backlog never above 1 message | ✅ |
-| 3× burst bounded | 300.1/s achieved, backlog never above 1, drained 206 ms after the burst | ✅ |
+| 3× burst bounded | 300.1/s achieved, backlog never above 1, drained 205 ms after the burst | ✅ |
 | Nothing lost | 0 unprocessed at the end; every IMMEDIATE decision has an outbox row | ✅ |
 | 1 h soak, memory stable | heap and RSS flat for 60 minutes, 0 lost (§3) | ✅ |
 | Fan-out to many members | 190 of 190 DMs sent; last one after **6.5 s** (p50 3.3 s) — set by the 30/s global limit, not by processing | ✅ by design |
 
 Decisions in the 70 s run: 5,416 digest, 2,672 inbox, 1,993 suppress, 400 immediate (≈ 4 % of member decisions pushed).
 
-### Later DMs to the same member
+### Several urgent messages for the same member (incident storm, P59)
 
-Over all 239 DMs sent, latency is p50 3.3 s, p95 12.5 s, max 67 s. This is **not processing time**: the replay fires about 3 push-worthy messages per second at the same 4 personas, and the bot deliberately sends each member at most one DM per 5 s (anti-spam control T9). The rest wait their turn:
+The replay sends about 3 push-worthy messages per second to the same 4 personas, far more than a real member gets. The bot still sends each member **at most one DM per 5 s** (anti-spam control T9). Since P59, a member's other queued urgent items go out **in the same DM** ("Also urgent (3 more)", up to 5 extra items per DM, each with its own link) instead of waiting their turn one by one.
 
-- 82 queued DMs were **cancelled because the incident was marked resolved before they left** (`RESOLVED_BEFORE_SEND`, V-DEC-10).
-- 79 were still queued when the run stopped (they would go out at one per member per 5 s).
+| Same 70 s run | Before P59 | With P59 |
+|---|---|---|
+| Items delivered | 239 | **393** |
+| DMs sent | 239 | **236** |
+| Item latency p50 / p95 / max | 3.3 s / 12.5 s / **67 s** | 3.5 s / 7.5 s / **12.2 s** |
+| Cancelled because the incident was resolved before sending (V-DEC-10) | 82 | 4 |
+| Still queued when the run stopped | 79 | 3 |
 
-A real member will not get dozens of genuinely urgent messages per minute, but if it happens (an incident storm), the queue grows. **Recommended follow-up (P59):** when a member has more than one urgent DM waiting, send one combined DM ("3 more urgent updates") instead of a queue. This is a product change, not done here.
+Of the 236 DMs, 190 are the fan-out (one per member). The 4 storm personas got 46 DMs carrying 203 items. The remaining latency comes from the 5 s gap and the 30/s global limit. Raw results: [load-60s-combined-dms](benchmarks/2026-12-06-load-60s-combined-dms.json).
 
 ## 3. One-hour soak
 
@@ -78,7 +83,8 @@ The held-out golden set was not used for tuning; rules were tuned on the separat
 |---|---|---|---|---|---|
 | 13:23 UTC | before the concurrent dispatcher fix and accuracy work | 5 ms | 297 ms | 198/200 (cap), 60 s wait | [load-60s-burst-fanout](benchmarks/2026-12-06-load-60s-burst-fanout.json) |
 | 13:29–14:30 UTC | concurrent dispatcher, before accuracy work | 4 ms | 294 ms | 150/150 in 5.3 s | [soak-1h](benchmarks/2026-12-06-soak-1h.json) |
-| 14:32 UTC | **final** | 5 ms | 327 ms | 190/190 in 6.5 s | [load-60s-final](benchmarks/2026-12-06-load-60s-final.json) |
+| 14:32 UTC | final accuracy work, before P59 | 5 ms | 327 ms | 190/190 in 6.5 s | [load-60s-final](benchmarks/2026-12-06-load-60s-final.json) |
+| 14:45 UTC | **final, with combined DMs (P59)** | 5 ms | 328 ms | 190/190 in 6.5 s | [load-60s-combined-dms](benchmarks/2026-12-06-load-60s-combined-dms.json) |
 
 ## 6. Limits of these numbers
 

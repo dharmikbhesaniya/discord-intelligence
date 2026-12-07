@@ -128,6 +128,7 @@ class LoadTests {
 		result.put("outcomes", jdbc.sql("select outcome, count(*) from decision group by 1 order by 1")
 				.query((rs, i) -> Map.entry(rs.getString(1), rs.getLong(2))).list().stream()
 				.collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, java.util.TreeMap::new)));
+		result.put("dmsSent", dms.sent.size());                                   // DMs, each carrying one or more items (P59)
 		result.put("outbox", jdbc.sql("select status || coalesce('/' || last_error, ''), count(*) from delivery_outbox group by 1 order by 1")
 				.query((rs, i) -> Map.entry(rs.getString(1), rs.getLong(2))).list().stream()
 				.collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, java.util.TreeMap::new)));

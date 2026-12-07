@@ -48,12 +48,22 @@ public class IngestService {
 		this.meters = meters;
 	}
 
+	/** Channel privacy unknown: treated as private, so all-channels mode only reads it if private channels are allowed. */
 	public IngestGate.Verdict onCreate(IncomingMessage m, boolean botCanViewSource) {
-		return handle(m, botCanViewSource, false);
+		return handle(m, botCanViewSource, true, false);
 	}
 
 	public IngestGate.Verdict onEdit(IncomingMessage m, boolean botCanViewSource) {
-		return handle(m, botCanViewSource, true);
+		return handle(m, botCanViewSource, true, true);
+	}
+
+	/** @param privateChannel @everyone can't see the channel (threads: their parent) */
+	public IngestGate.Verdict onCreate(IncomingMessage m, boolean botCanViewSource, boolean privateChannel) {
+		return handle(m, botCanViewSource, privateChannel, false);
+	}
+
+	public IngestGate.Verdict onEdit(IncomingMessage m, boolean botCanViewSource, boolean privateChannel) {
+		return handle(m, botCanViewSource, privateChannel, true);
 	}
 
 	/** Whether this message is already journaled with text (so "Track this" has nothing to add). */
@@ -71,13 +81,14 @@ public class IngestService {
 		});
 	}
 
-	private IngestGate.Verdict handle(IncomingMessage m, boolean botCanViewSource, boolean edit) {
+	private IngestGate.Verdict handle(IncomingMessage m, boolean botCanViewSource, boolean privateChannel, boolean edit) {
 		Optional<GuildPolicy> policy = guilds.activePolicy(m.guildId());
 		boolean enabled = policy.map(GuildPolicy::intelligenceEnabled).orElse(false);
-		Set<Long> included = policy.map(GuildPolicy::includedChannels).orElse(Set.of());
-		long members = enabled && included.contains(m.channelId()) ? optedIn.countOptedIn(m.guildId()) : 0;
+		long channelId = m.channelId();
+		boolean reads = policy.map(p -> p.reads(channelId, privateChannel)).orElse(false);
+		long members = enabled && reads ? optedIn.countOptedIn(m.guildId()) : 0;
 		IngestGate.Verdict verdict = IngestGate.check(m,
-				new IngestGate.Context(enabled, included, botCanViewSource, members, allowedWebhooks));
+				new IngestGate.Context(enabled, ch -> reads, botCanViewSource, members, allowedWebhooks));
 		meters.counter("attention.ingest.events", "verdict", verdict.name(), "op", edit ? "EDIT" : "CREATE").increment();
 		if (!verdict.stored()) {
 			return verdict;

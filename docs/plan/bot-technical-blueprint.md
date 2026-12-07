@@ -338,7 +338,7 @@ Insert `decision` (unique `event_id, revision, user_id`) and, if IMMEDIATE, `del
 ### 6.9 Dispatcher
 - Workers claim rows with `FOR UPDATE SKIP LOCKED` ordered by `priority, created_at`.
 - Auth #2 → build the message: title, one-line summary (template or truncated text ≤ 200 characters), channel, "Why you're seeing this" (top 2 reasons), jump link, buttons.
-- Send via `user.openPrivateChannel().flatMap(ch -> ch.sendMessage(...))`. JDA handles per-route rate limits; we add a global token bucket at 30 req/s (below Discord's 50/s) and per-user ≤ 1 DM/5 s.
+- Send via `user.openPrivateChannel().flatMap(ch -> ch.sendMessage(...))`. JDA handles per-route rate limits; we add a global token bucket at 30 req/s (below Discord's 50/s) and per-user ≤ 1 DM/5 s. When a member's slot opens, their other queued DMs in the same server (≤ 5) go out in the same DM as "Also urgent" lines, each re-checked at send time (P59).
 - Result handling: 200 → `SENT` (store DM message id); 429 → retry after the given delay; 50007 (DMs closed) → `FAILED_DM_CLOSED`, set `enrollment.dm_available=false`, item to inbox, tell the user on their next interaction; 5xx/timeout → exponential backoff with jitter (1 s, 4 s, 15 s, 60 s, max 5) → `DEAD` + alert.
 
 ### 6.10 Feedback & tuning

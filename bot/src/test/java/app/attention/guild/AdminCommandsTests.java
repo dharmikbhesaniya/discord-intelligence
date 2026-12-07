@@ -38,10 +38,20 @@ class AdminCommandsTests {
 	}
 
 	@Test
+	void allChannelsModeOffersPrivateToggleAndASkipList() {
+		GuildPolicy all = new GuildPolicy(1, true, true, 24, 30, 7, Set.of(), false, true, true, Set.of(12L, 13L));
+		var ids = AdminCommands.setupRows(all).stream().flatMap(r -> r.getComponents().stream())
+				.map(c -> ((ActionComponent) c).getCustomId()).toList();
+		assertThat(ids).contains("adm:scope:7", "adm:private:7", "adm:skip:7").doesNotContain("adm:channels:7");
+		assertThat(AdminCommands.setupText(all)).contains("**all** channels the bot can see, 2 skipped, private channels skipped",
+				"each member only hears about channels they can see");
+	}
+
+	@Test
 	void setupComponentsCarryThePolicyVersion_V_CFG_04() {
 		var ids = AdminCommands.setupRows(POLICY).stream().flatMap(r -> r.getComponents().stream())
 				.map(c -> ((ActionComponent) c).getCustomId()).toList();
-		assertThat(ids).containsExactly("adm:enabled:7", "adm:dm:7", "adm:retention:7", "adm:channels:7");
+		assertThat(ids).containsExactly("adm:enabled:7", "adm:dm:7", "adm:retention:7", "adm:scope:7", "adm:channels:7");
 		assertThat(AdminCommands.retentionModal(POLICY).getId()).isEqualTo("adm:retentionmodal:7");
 	}
 
@@ -58,15 +68,15 @@ class AdminCommandsTests {
 
 	@Test
 	void statusReportShowsTheKeyFacts() {
-		String text = new StatusReport("dev", 42, 1, Duration.ofSeconds(3725), "Acme Engineering (test)", true, 3, 5).format();
+		String text = new StatusReport("dev", 42, 1, Duration.ofSeconds(3725), "Acme Engineering (test)", true, "3 selected", 5).format();
 		assertThat(text).contains("Acme Engineering (test)", "Intelligence: on", "Channels the bot may read: 3",
 				"Members opted in: 5", "42 ms", "1h 2m 5s");
 	}
 
 	@Test
 	void statusSaysWhenTheBotRunsInLimitedMode_F16() {
-		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, 1, 1, true).format()).contains("Reading mode: limited", "Track this");
-		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, 1, 1, false).format()).contains("Reading mode: full");
+		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, "1 selected", 1, true).format()).contains("Reading mode: limited", "Track this");
+		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, "1 selected", 1, false).format()).contains("Reading mode: full");
 	}
 
 	@Test

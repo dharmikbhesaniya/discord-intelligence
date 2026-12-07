@@ -63,11 +63,13 @@ public class GuildService {
 	/** The policy of an active (installed) server, or empty if unknown or removed. */
 	public Optional<GuildPolicy> activePolicy(long guildId) {
 		return jdbc.sql("""
-				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version, p.allow_model
+				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version, p.allow_model,
+				    p.channel_scope = 'ALL', p.exclude_private
 				from guild_policy p join guild g using (guild_id) where p.guild_id = ? and g.status = 'ACTIVE'""")
 				.param(guildId)
 				.query((rs, i) -> new GuildPolicy(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4), rs.getInt(5),
-						rs.getInt(6), includedChannels(guildId), rs.getBoolean(7)))
+						rs.getInt(6), channels(guildId, "INCLUDE"), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9),
+						channels(guildId, "EXCLUDE")))
 				.optional();
 	}
 
@@ -160,10 +162,46 @@ public class GuildService {
 		bump(guildId, actorId, expectedVersion, Map.of());
 		jdbc.sql("delete from guild_channel_policy where guild_id = ? and mode = 'INCLUDE'").param(guildId).update();
 		for (long channelId : channelIds) {
-			jdbc.sql("insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'INCLUDE')")
+			jdbc.sql("""
+					insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'INCLUDE')
+					on conflict (guild_id, channel_id) do update set mode = excluded.mode""")              // the latest choice wins
 					.params(guildId, channelId).update();
 		}
 		audit.record(guildId, actorId, "CHANNELS_UPDATED", Map.of("included", channelIds.size()));
+		return policy(guildId);
+	}
+
+	/** Read every channel the bot can see (minus skipped ones), or only the selected ones. */
+	@Transactional
+	public GuildPolicy setAllChannels(long guildId, long actorId, int expectedVersion, boolean all) {
+		bump(guildId, actorId, expectedVersion, Map.of("channel_scope", all ? "ALL" : "SELECTED"));
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("channel_scope", all ? "ALL" : "SELECTED"));
+		return policy(guildId);
+	}
+
+	/** In all-channels mode: also read private channels (members still only hear about channels they can see). */
+	@Transactional
+	public GuildPolicy setExcludePrivate(long guildId, long actorId, int expectedVersion, boolean exclude) {
+		bump(guildId, actorId, expectedVersion, Map.of("exclude_private", exclude));
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("exclude_private", exclude));
+		return policy(guildId);
+	}
+
+	/** In all-channels mode: channels the bot must never read. */
+	@Transactional
+	public GuildPolicy setExcludedChannels(long guildId, long actorId, int expectedVersion, Set<Long> channelIds) {
+		if (channelIds.size() > 25) {
+			throw new UserError("You can skip at most 25 channels.");
+		}
+		bump(guildId, actorId, expectedVersion, Map.of());
+		jdbc.sql("delete from guild_channel_policy where guild_id = ? and mode = 'EXCLUDE'").param(guildId).update();
+		for (long channelId : channelIds) {
+			jdbc.sql("""
+					insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'EXCLUDE')
+					on conflict (guild_id, channel_id) do update set mode = excluded.mode""")              // the latest choice wins
+					.params(guildId, channelId).update();
+		}
+		audit.record(guildId, actorId, "CHANNELS_UPDATED", Map.of("excluded", channelIds.size()));
 		return policy(guildId);
 	}
 
@@ -175,7 +213,7 @@ public class GuildService {
 
 	/** Columns {@link #bump} may set. Column names never come from input; every value is a bound parameter. */
 	private static final Set<String> POLICY_COLUMNS = Set.of("intelligence_enabled", "allow_dm", "allow_model", "retention_days",
-			"content_ttl_hours");
+			"content_ttl_hours", "channel_scope", "exclude_private");
 
 	/** V-CFG-04: optimistic lock; the change applies only if nobody saved in between. */
 	private void bump(long guildId, long actorId, int expectedVersion, Map<String, Object> values) {
@@ -196,8 +234,8 @@ public class GuildService {
 		}
 	}
 
-	private Set<Long> includedChannels(long guildId) {
-		return new HashSet<>(jdbc.sql("select channel_id from guild_channel_policy where guild_id = ? and mode = 'INCLUDE'")
-				.param(guildId).query(Long.class).list());
+	private Set<Long> channels(long guildId, String mode) {
+		return new HashSet<>(jdbc.sql("select channel_id from guild_channel_policy where guild_id = ? and mode = ?")
+				.params(guildId, mode).query(Long.class).list());
 	}
 }

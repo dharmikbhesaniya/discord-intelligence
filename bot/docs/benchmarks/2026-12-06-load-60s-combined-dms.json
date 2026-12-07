@@ -1,0 +1,101 @@
+{
+  "when": "2026-12-06T14:45:52.758309Z",
+  "machine": "Mac OS X aarch64, 10 CPUs",
+  "java": "21.0.7",
+  "config": {
+    "burstSeconds": 10,
+    "rate": 100,
+    "db": "PostgreSQL 17 in Docker (Testcontainers)",
+    "lanes": "urgent 4 / normal 8 virtual threads",
+    "burstRate": 300,
+    "seconds": 60,
+    "sendDelayMs": 150
+  },
+  "phases": {
+    "sustained": {
+      "messages": 6000,
+      "ingestMaxMicros": 18725,
+      "maxUnprocessedBacklog": 1,
+      "targetRate": 100,
+      "achievedRate": 100.0,
+      "ingestAvgMicros": 1869
+    },
+    "burst": {
+      "messages": 3000,
+      "ingestMaxMicros": 4851,
+      "maxUnprocessedBacklog": 1,
+      "targetRate": 300,
+      "achievedRate": 300.1,
+      "ingestAvgMicros": 795
+    }
+  },
+  "timelinePerMinute": [
+    {
+      "minute": 0,
+      "heapUsedMiB": 55,
+      "rssMiB": 324,
+      "unprocessed": 1
+    },
+    {
+      "minute": 0,
+      "heapUsedMiB": 102,
+      "rssMiB": 340,
+      "unprocessed": 0
+    }
+  ],
+  "drainAfterLoadMs": 205,
+  "unprocessedAtEnd": 0,
+  "decisionLatencyMs": {
+    "n": 10481,
+    "p50": 2,
+    "p95": 5,
+    "p99": 58,
+    "max": 122
+  },
+  "firstDmPerMemberLatencyMs": {
+    "n": 4,
+    "p50": 314,
+    "p95": 328,
+    "p99": 328,
+    "max": 328
+  },
+  "fanout": {
+    "members": 190,
+    "immediate": 190,
+    "sent": 190,
+    "allSentAfterMs": 6475,
+    "outcomes": [
+      "IMMEDIATE/SENT SCORE_IMMEDIATE,TOPIC:redis,EVENT_TYPE:INCIDENT \u00d7190"
+    ],
+    "latencyMs": {
+      "n": 190,
+      "p50": 3304,
+      "p95": 6113,
+      "p99": 6273,
+      "max": 6431
+    }
+  },
+  "dmLatencyMs": {
+    "n": 393,
+    "p50": 3460,
+    "p95": 7549,
+    "p99": 10683,
+    "max": 12180
+  },
+  "outcomes": {
+    "DIGEST": 5416,
+    "IMMEDIATE": 400,
+    "INBOX": 2672,
+    "SUPPRESS": 1993
+  },
+  "dmsSent": 236,
+  "outbox": {
+    "CANCELLED/RESOLVED_BEFORE_SEND": 4,
+    "PENDING": 3,
+    "SENT": 393
+  },
+  "heapUsedAfterGcMiB": 42,
+  "processRssMiB": 338,
+  "cpuSeconds": 18.211718,
+  "note": "Process figures include the JUnit/Spring test runtime and Testcontainers client, not only the bot."
+}

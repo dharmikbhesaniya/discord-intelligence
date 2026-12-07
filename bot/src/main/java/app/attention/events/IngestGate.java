@@ -21,7 +21,7 @@ final class IngestGate {
 	}
 
 	/** Facts about the server and channel at the moment the message arrives. */
-	record Context(boolean guildActiveAndEnabled, Set<Long> includedChannels, boolean botCanViewSource, long optedInMembers,
+	record Context(boolean guildActiveAndEnabled, java.util.function.LongPredicate readsChannel, boolean botCanViewSource, long optedInMembers,
 			Set<Long> allowedWebhookIds) {
 	}
 
@@ -39,7 +39,7 @@ final class IngestGate {
 		if (!ctx.guildActiveAndEnabled()) {
 			return Verdict.DROP_GUILD_INACTIVE;                   // V-ING-03
 		}
-		if (!ctx.includedChannels().contains(m.channelId())) {
+		if (!ctx.readsChannel().test(m.channelId())) {
 			return Verdict.DROP_CHANNEL_NOT_INCLUDED;             // V-ING-04 (threads inherit their parent)
 		}
 		if (!ctx.botCanViewSource()) {

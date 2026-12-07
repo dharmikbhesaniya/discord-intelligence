@@ -189,11 +189,10 @@ class PersonaDemoTests {
 		post("devops", "p-backend", "fyi the sev1 runbook moved", List.of());
 		post("incidents", "p-backend", "sev1: payments API not responding", List.of());
 		dispatcher.dispatchOnce();
-		// Each member got exactly one DM now; their second one waits for the 5-second gap.
+		// Each member got exactly one DM; p-devops's second item rides along in it instead of a second DM (P59).
 		assertThat(dms.recipients()).doesNotHaveDuplicates().contains(g.member("p-devops"));
-		long secondDms = count(jdbc, "select count(*) from delivery_outbox where status = 'PENDING' and next_attempt_at > now()");
-		assertThat(secondDms).isPositive();
-		assertThat(count(jdbc, "select count(*) from delivery_outbox where status = 'PENDING' and next_attempt_at > now() and user_id = ?",
-				g.member("p-devops"))).isEqualTo(1);
+		assertThat(dms.sent.stream().filter(s -> s.userId() == g.member("p-devops")).findFirst().orElseThrow().message().text())
+				.contains("runbook").contains("payments API").contains("Also urgent (1 more)");
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where user_id = ? and status = 'SENT'", g.member("p-devops"))).isEqualTo(2);
 	}
 }

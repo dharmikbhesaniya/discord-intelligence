@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 class IngestGateTests {
 
-	static final Context OK = new Context(true, Set.of(BACKEND_CH), true, 3, Set.of(77L));
+	static final Context OK = new Context(true, Set.of(BACKEND_CH)::contains, true, 3, Set.of(77L));
 	final IncomingMessage msg = message(1, BACKEND_CH, "Redis is down");
 
 	@Test
@@ -37,7 +37,7 @@ class IngestGateTests {
 
 	@Test
 	void dropsWhenTheServerIsOff_V_ING_03() {
-		assertThat(IngestGate.check(msg, new Context(false, Set.of(BACKEND_CH), true, 3, Set.of()))).isEqualTo(Verdict.DROP_GUILD_INACTIVE);
+		assertThat(IngestGate.check(msg, new Context(false, Set.of(BACKEND_CH)::contains, true, 3, Set.of()))).isEqualTo(Verdict.DROP_GUILD_INACTIVE);
 	}
 
 	@Test
@@ -54,11 +54,11 @@ class IngestGateTests {
 
 	@Test
 	void dropsWhenTheBotCannotSeeTheChannel_V_ING_05() {
-		assertThat(IngestGate.check(msg, new Context(true, Set.of(BACKEND_CH), false, 3, Set.of()))).isEqualTo(Verdict.DROP_BOT_CANNOT_VIEW);
+		assertThat(IngestGate.check(msg, new Context(true, Set.of(BACKEND_CH)::contains, false, 3, Set.of()))).isEqualTo(Verdict.DROP_BOT_CANNOT_VIEW);
 	}
 
 	@Test
 	void keepsOnlyIdsWhenNobodyOptedIn_V_ING_06() {
-		assertThat(IngestGate.check(msg, new Context(true, Set.of(BACKEND_CH), true, 0, Set.of()))).isEqualTo(Verdict.METADATA_ONLY);
+		assertThat(IngestGate.check(msg, new Context(true, Set.of(BACKEND_CH)::contains, true, 0, Set.of()))).isEqualTo(Verdict.METADATA_ONLY);
 	}
 }

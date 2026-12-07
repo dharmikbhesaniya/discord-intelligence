@@ -106,6 +106,8 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		GuildPolicy updated = switch (id.action()) {
 			case "enabled" -> guilds.setIntelligenceEnabled(guildId, actor, version, !current.intelligenceEnabled());
 			case "dm" -> guilds.setAllowDm(guildId, actor, version, !current.allowDm());
+			case "scope" -> guilds.setAllChannels(guildId, actor, version, !current.allChannels());
+			case "private" -> guilds.setExcludePrivate(guildId, actor, version, !current.excludePrivate());
 			case "retention" -> {
 				event.replyModal(retentionModal(current)).queue();
 				yield null;
@@ -138,10 +140,17 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	@Override
 	public void onEntitySelect(EntitySelectInteractionEvent event, CustomId id) {
 		requireManager(event);
-		if (!"channels".equals(id.action())) {
+		if (!"channels".equals(id.action()) && !"skip".equals(id.action())) {
 			throw new UserError("This menu is no longer valid. Run `/admin setup` again.");
 		}
 		Guild guild = event.getGuild();
+		if ("skip".equals(id.action())) {
+			// Skipping a channel needs no access check: the bot simply never reads it.
+			Set<Long> skip = new LinkedHashSet<>();
+			event.getMentions().getChannels().forEach(ch -> skip.add(ch.getIdLong()));
+			refresh(event, guilds.setExcludedChannels(guild.getIdLong(), event.getUser().getIdLong(), Integer.parseInt(id.arg(0)), skip));
+			return;
+		}
 		List<GuildChannel> chosen = event.getMentions().getChannels();
 		Set<Long> ids = new LinkedHashSet<>();
 		List<String> problems = new ArrayList<>();
@@ -200,14 +209,25 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		return """
 				**Attention Bot — server setup**
 				Intelligence: **%s**
-				Channels the bot may read: **%d** selected%s
+				Channels the bot may read: %s
 				Direct-message notifications: **%s**
 				Keep message text for **%d h**, other records for **%d days**
 
-				Members still have to opt in themselves with `/attention setup`. Private channels are only read if you select them here."""
-				.formatted(p.intelligenceEnabled() ? "on" : "off", p.includedChannels().size(),
-						p.includedChannels().isEmpty() ? " (pick at least one below)" : "", p.allowDm() ? "allowed" : "off",
-						p.contentTtlHours(), p.retentionDays());
+				Members still have to opt in themselves with `/attention setup`, and each member only hears about channels they can see. %s"""
+				.formatted(p.intelligenceEnabled() ? "on" : "off", channelSummary(p, true), p.allowDm() ? "allowed" : "off",
+						p.contentTtlHours(), p.retentionDays(),
+						p.allChannels() ? "Use the menu below to skip channels the bot must never read."
+								: "Private channels are only read if you select them here.");
+	}
+
+	/** "3 selected" or "all channels the bot can see, 2 skipped, private channels skipped". */
+	static String channelSummary(GuildPolicy p, boolean bold) {
+		String b = bold ? "**" : "";
+		if (!p.allChannels()) {
+			return b + p.includedChannels().size() + b + " selected" + (p.includedChannels().isEmpty() ? " (pick at least one below)" : "");
+		}
+		return b + "all" + b + " channels the bot can see" + (p.excludedChannels().isEmpty() ? "" : ", " + p.excludedChannels().size() + " skipped")
+				+ (p.excludePrivate() ? ", private channels skipped" : ", including private channels");
 	}
 
 	static List<ActionRow> setupRows(GuildPolicy p) {
@@ -219,19 +239,27 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		Button toggle = p.intelligenceEnabled()
 				? Button.danger(CustomId.of(PREFIX, "enabled", v), "Turn intelligence off")
 				: Button.success(CustomId.of(PREFIX, "enabled", v), "Turn intelligence on");
-		EntitySelectMenu channels = EntitySelectMenu.create(CustomId.of(PREFIX, "channels", v), EntitySelectMenu.SelectTarget.CHANNEL)
+		Set<Long> listed = p.allChannels() ? p.excludedChannels() : p.includedChannels();
+		EntitySelectMenu channels = EntitySelectMenu.create(CustomId.of(PREFIX, p.allChannels() ? "skip" : "channels", v),
+						EntitySelectMenu.SelectTarget.CHANNEL)
 				.setChannelTypes(SOURCE_TYPES)
-				.setPlaceholder("Channels the bot may read")
+				.setPlaceholder(p.allChannels() ? "Channels to skip (never read)" : "Channels the bot may read")
 				.setRequiredRange(0, 25)
-				.setDefaultValues(p.includedChannels().stream().limit(25).map(EntitySelectMenu.DefaultValue::channel).toList())
+				.setDefaultValues(listed.stream().limit(25).map(EntitySelectMenu.DefaultValue::channel).toList())
 				.build();
+		List<Button> scope = new java.util.ArrayList<>(List.of(Button.secondary(CustomId.of(PREFIX, "scope", v),
+				p.allChannels() ? "Read selected channels only" : "Read all channels")));
+		if (p.allChannels()) {
+			scope.add(Button.secondary(CustomId.of(PREFIX, "private", v),
+					p.excludePrivate() ? "Also read private channels" : "Skip private channels"));
+		}
 		List<Button> buttons = new java.util.ArrayList<>(List.of(toggle,
 				Button.secondary(CustomId.of(PREFIX, "dm", v), p.allowDm() ? "Turn DMs off" : "Turn DMs on"),
 				Button.secondary(CustomId.of(PREFIX, "retention", v), "Retention…")));
 		if (modelAvailable) {
 			buttons.add(Button.secondary(CustomId.of(PREFIX, "model", v), p.allowModel() ? "Turn AI model off" : "AI model…"));
 		}
-		return List.of(ActionRow.of(buttons), ActionRow.of(channels));
+		return List.of(ActionRow.of(buttons), ActionRow.of(scope), ActionRow.of(channels));
 	}
 
 	static Modal retentionModal(GuildPolicy p) {
@@ -248,7 +276,7 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		OptedInCounter counter = optedIn.getIfAvailable();
 		return new StatusReport(version(), event.getJDA().getGatewayPing(), event.getJDA().getGuildCache().size(),
 				Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()), event.getGuild().getName(),
-				p.intelligenceEnabled(), p.includedChannels().size(), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode)
+				p.intelligenceEnabled(), channelSummary(p, false), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode)
 				.format();
 	}
 

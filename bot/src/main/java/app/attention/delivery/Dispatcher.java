@@ -29,7 +29,8 @@ import org.springframework.stereotype.Component;
 /**
  * Sends queued DMs (blueprint §6.9, F4). Every send re-checks, at send time: source not deleted (V-DLV-02),
  * guild DMs allowed and member still opted in with DMs open (V-DLV-03), and the member can still view the
- * message (auth #2, V-AUTH-07). Rate limits: a global bucket and a per-member gap (V-DLV-06). Retries with
+ * message (auth #2, V-AUTH-07). Rate limits: a global bucket and a per-member gap (V-DLV-06); a member's other
+ * queued DMs in the same server are carried in the same DM instead of waiting a gap each (P59). Retries with
  * backoff and jitter, then dead-letter (V-DLV-07). Woken right after commit, with a 1 s safety poll.
  */
 @Component
@@ -37,6 +38,18 @@ public class Dispatcher implements SmartLifecycle {
 
 	private static final Logger log = LoggerFactory.getLogger(Dispatcher.class);
 	static final Duration[] BACKOFF = { Duration.ofSeconds(1), Duration.ofSeconds(4), Duration.ofSeconds(15), Duration.ofSeconds(60) };
+	/** P59: most other queued DMs carried in one DM (keeps it under Discord's 2,000 characters). */
+	static final int MAX_COMBINED = 5;
+	private static final String CLAIM_RETURNING = """
+			returning o.delivery_id, o.decision_id, o.guild_id, o.user_id, o.attempts, o.kind,
+			    (select event_id from decision d where d.decision_id = o.decision_id),
+			    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id),
+			    (select components->>'event_type' from decision d where d.decision_id = o.decision_id),
+			    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
+			              where d.decision_id = o.decision_id), false)""";
+	private static final org.springframework.jdbc.core.RowMapper<Claim> CLAIM = (rs, i) -> new Claim(rs.getObject(1, UUID.class),
+			rs.getObject(2, UUID.class), rs.getLong(3), rs.getLong(4), rs.getInt(5), rs.getObject(7, UUID.class),
+			List.of(rs.getString(8).split(",")), rs.getString(9), rs.getString(6), rs.getBoolean(10));
 
 	private final JdbcClient jdbc;
 	private final JournalReader journal;
@@ -117,48 +130,65 @@ public class Dispatcher implements SmartLifecycle {
 				update delivery_outbox o set status = 'SENDING', attempts = attempts + 1
 				where delivery_id = (select delivery_id from delivery_outbox
 				                     where status = 'PENDING' and next_attempt_at <= now()
+				                       and not exists (select 1 from delivery_outbox x            -- P59: the worker already sending to
+				                                       where x.user_id = delivery_outbox.user_id    -- this member takes these along
+				                                         and x.status = 'SENDING')
 				                     order by priority, created_at limit 1 for update skip locked)
-				returning o.delivery_id, o.decision_id, o.guild_id, o.user_id, o.attempts, o.kind,
-				    (select event_id from decision d where d.decision_id = o.decision_id),
-				    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id),
-				    (select components->>'event_type' from decision d where d.decision_id = o.decision_id),
-				    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
-				              where d.decision_id = o.decision_id), false)""")
-				.query((rs, i) -> new Claim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getLong(4),
-						rs.getInt(5), rs.getObject(7, UUID.class), List.of(rs.getString(8).split(",")), rs.getString(9), rs.getString(6),
-						rs.getBoolean(10)))
-				.optional();
+				""" + CLAIM_RETURNING).query(CLAIM).optional();
 	}
 
-	private void handle(Claim c) {
+	/** P59: the member's other queued DMs in this server, claimed (without counting an attempt) to ride along with {@code c}. */
+	private List<Claim> claimCompanions(Claim c) {
+		return jdbc.sql("""
+				update delivery_outbox o set status = 'SENDING'
+				where delivery_id in (select delivery_id from delivery_outbox
+				                      where status = 'PENDING' and user_id = ? and guild_id = ? and delivery_id <> ?
+				                      order by priority, created_at limit ? for update skip locked)
+				""" + CLAIM_RETURNING).params(c.userId(), c.guildId(), c.deliveryId(), MAX_COMBINED).query(CLAIM).list();
+	}
+
+	/**
+	 * Send-time checks (V-DLV-02, V-DEC-10, V-DLV-03, auth #2). Returns the message if the DM may go out; otherwise
+	 * records why not and returns empty.
+	 */
+	private Optional<JournaledMessage> sendable(Claim c) {
 		Optional<JournaledMessage> msg = journal.find(c.eventId());
 		if (msg.isEmpty() || journal.isDeleted(msg.get().messageId())) {
 			finish(c, "CANCELLED", "SOURCE_DELETED");
-			return;
+			return Optional.empty();
 		}
 		JournaledMessage m = msg.get();
 		if (c.clusterResolved() && "DM".equals(c.kind())) {
 			finish(c, "CANCELLED", "RESOLVED_BEFORE_SEND");                  // V-DEC-10: don't alert about something already fixed
-			return;
+			return Optional.empty();
 		}
 		Optional<GuildPolicy> policy = guilds.activePolicy(c.guildId());
 		if (policy.isEmpty() || !policy.get().intelligenceEnabled() || !policy.get().allowDm()) {
 			finish(c, "CANCELLED", "DM_NOT_ALLOWED");
-			return;
+			return Optional.empty();
 		}
 		Optional<Enrollment> e = enrollments.find(c.guildId(), c.userId());
 		if (e.isEmpty() || e.get().status() != Enrollment.Status.OPTED_IN) {
 			finish(c, "CANCELLED", "NOT_OPTED_IN");
-			return;
+			return Optional.empty();
 		}
 		if (!e.get().dmAvailable()) {
 			finish(c, "FAILED_DM_CLOSED", "DM_CLOSED_EARLIER");
-			return;
+			return Optional.empty();
 		}
 		if (!access.canView(c.guildId(), c.userId(), m.channelId(), m.threadId()).allowed()) {
 			finish(c, "CANCELLED", "ACCESS_REVOKED");                          // auth #2
+			return Optional.empty();
+		}
+		return msg;
+	}
+
+	private void handle(Claim c) {
+		Optional<JournaledMessage> msg = sendable(c);
+		if (msg.isEmpty()) {
 			return;
 		}
+		JournaledMessage m = msg.get();
 		Instant slot = reservePerUserSlot(c.userId());
 		if (slot == null) {
 			reschedule(c, Duration.ofSeconds(props.perUserSeconds()), false);
@@ -169,25 +199,52 @@ public class Dispatcher implements SmartLifecycle {
 			reschedule(c, Duration.ofMillis(1000L / Math.max(1, props.globalPerSecond())), false);
 			return;
 		}
-		String guildName = guilds.name(c.guildId()).orElse("your server");
-		String text = DmComposer.compose(c.eventType(), guildName, m.channelId(), m.threadId(), m.text(), c.reasons());
-		if ("UPDATE".equals(c.kind())) {
-			text = "**Updated:** " + text;
+		// P59: the member's other queued DMs ride along instead of waiting one per gap each.
+		List<Claim> claimed = new java.util.ArrayList<>();
+		List<Claim> companions = new java.util.ArrayList<>();
+		List<DmComposer.Item> items = new java.util.ArrayList<>();
+		List<JournaledMessage> companionMessages = new java.util.ArrayList<>();
+		DmSender.SendResult result;
+		try {
+			claimed.addAll(claimCompanions(c));
+			for (Claim other : claimed) {
+				Optional<JournaledMessage> om = sendable(other);
+				if (om.isPresent()) {
+					companions.add(other);
+					companionMessages.add(om.get());
+					items.add(new DmComposer.Item(other.eventType(), om.get().channelId(), om.get().threadId(), om.get().text(),
+							om.get().jumpUrl(), "UPDATE".equals(other.kind())));
+				}
+			}
+			String guildName = guilds.name(c.guildId()).orElse("your server");
+			String text = DmComposer.compose(c.eventType(), guildName, m.channelId(), m.threadId(), m.text(), c.reasons());
+			if ("UPDATE".equals(c.kind())) {
+				text = "**Updated:** " + text;
+			}
+			result = sender.send(c.userId(), new DmSender.DmMessage(DmComposer.combine(text, items), m.jumpUrl(), actions(c)));
 		}
-		DmSender.SendResult result = sender.send(c.userId(), new DmSender.DmMessage(text, m.jumpUrl(), actions(c)));
+		catch (RuntimeException ex) {
+			release(claimed);
+			throw ex;
+		}
 		if (!(result instanceof DmSender.SendResult.Sent)) {
 			lastSentTo.remove(c.userId(), slot);                               // nothing was delivered; don't block retries
+			release(claimed);                                                  // they go out on their own turn
 		}
 		switch (result) {
 			case DmSender.SendResult.Sent s -> {
 				jdbc.sql("update delivery_outbox set status = 'SENT', sent_at = now(), discord_message_id = ?, last_error = null where delivery_id = ?")
 						.params(s.discordMessageId(), c.deliveryId()).update();
 				meters.counter("attention.deliveries", "status", "SENT").increment();
-				if (m.receivedAt() != null) {
-					io.micrometer.core.instrument.Timer.builder("attention.delivery.latency")
-							.description("Message received by the bot → DM accepted by Discord")
-							.publishPercentileHistogram().register(meters)
-							.record(Duration.between(m.receivedAt().toInstant(), clock.instant()));
+				recordLatency(m);
+				for (int i = 0; i < companions.size(); i++) {
+					jdbc.sql("""
+							update delivery_outbox set status = 'SENT', sent_at = now(), discord_message_id = ?, last_error = null,
+							    combined_into = ? where delivery_id = ?""")
+							.params(s.discordMessageId(), c.deliveryId(), companions.get(i).deliveryId()).update();
+					meters.counter("attention.deliveries", "status", "SENT").increment();
+					meters.counter("attention.deliveries.combined").increment();
+					recordLatency(companionMessages.get(i));
 				}
 			}
 			case DmSender.SendResult.DmClosed d -> {
@@ -204,6 +261,22 @@ public class Dispatcher implements SmartLifecycle {
 					reschedule(c, BACKOFF[Math.min(c.attempts() - 1, BACKOFF.length - 1)], true);
 				}
 			}
+		}
+	}
+
+	private void recordLatency(JournaledMessage m) {
+		if (m.receivedAt() != null) {
+			io.micrometer.core.instrument.Timer.builder("attention.delivery.latency")
+					.description("Message received by the bot → DM accepted by Discord")
+					.publishPercentileHistogram().register(meters)
+					.record(Duration.between(m.receivedAt().toInstant(), clock.instant()));
+		}
+	}
+
+	/** Claimed companions that didn't go out return to the queue unchanged (no attempt was counted for them). */
+	private void release(List<Claim> companions) {
+		for (Claim o : companions) {
+			jdbc.sql("update delivery_outbox set status = 'PENDING' where delivery_id = ? and status = 'SENDING'").param(o.deliveryId()).update();
 		}
 	}
 

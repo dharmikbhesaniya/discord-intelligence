@@ -20,14 +20,16 @@ class MessageListener extends ListenerAdapter {
 	@Override
 	public void onMessageReceived(MessageReceivedEvent event) {
 		if (event.isFromGuild()) {
-			ingest.onCreate(MessageMapper.from(event.getMessage(), IncomingMessage.Origin.LIVE), MessageMapper.botCanView(event.getMessage()));
+			ingest.onCreate(MessageMapper.from(event.getMessage(), IncomingMessage.Origin.LIVE), MessageMapper.botCanView(event.getMessage()),
+					MessageMapper.isPrivate(event.getMessage()));
 		}
 	}
 
 	@Override
 	public void onMessageUpdate(MessageUpdateEvent event) {
 		if (event.isFromGuild()) {
-			ingest.onEdit(MessageMapper.from(event.getMessage(), IncomingMessage.Origin.LIVE), MessageMapper.botCanView(event.getMessage()));
+			ingest.onEdit(MessageMapper.from(event.getMessage(), IncomingMessage.Origin.LIVE), MessageMapper.botCanView(event.getMessage()),
+					MessageMapper.isPrivate(event.getMessage()));
 		}
 	}
 

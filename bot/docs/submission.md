@@ -41,7 +41,7 @@ docker compose --profile app --profile observability up -d   # bot + Prometheus 
 | Understanding | held-out golden (40): type 38, topics 38, urgency 31, actionability 33; development set (106): 100 / 100 / 80 / 95 % |
 | End-to-end accuracy | 1,000-message corpus: 94.5 % need-to-know reached; push precision 0.902 vs 0.515 for a keyword bot; urgent recall 0.936 vs 0.795 |
 | Privacy & access | zero unauthorized candidates on the corpus; access rechecked at send and read; forget/removal leave zero rows |
-| Performance | p95 decision 5 ms, first DM ≤ 327 ms at 100 msg/s; 1 h soak (363k messages) with flat memory; 190-member fan-out in 6.5 s |
+| Performance | p95 decision 5 ms, first DM ≤ 328 ms at 100 msg/s; 1 h soak (363k messages) with flat memory; 190-member fan-out in 6.5 s; incident storm: queued urgent items combined, max wait 12 s (was 67 s) |
 | Operations | Prometheus metrics, 8 alert rules, non-root distroless container, health checks |
 
 ## 5. Not done here (needs a person or a live server)
@@ -51,4 +51,4 @@ docker compose --profile app --profile observability up -d   # bot + Prometheus 
 3. Real TypeSafe Jev comparison (`JevComparisonTests`, needs `TYPESAFE_API_KEY`).
 4. Answers from Discord and TypeSafe ([policy checklist](policy-checklist.md)).
 5. User interviews (experiment E09).
-6. Product decisions: the 200-member candidate cap (P48) and combining queued urgent DMs during an incident storm (P59).
+6. Product decision on the 200-member candidate cap (P48).

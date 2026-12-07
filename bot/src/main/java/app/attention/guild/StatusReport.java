@@ -4,11 +4,11 @@ import java.time.Duration;
 
 /** What /admin status shows. Pure data so it can be tested without Discord. */
 record StatusReport(String version, long gatewayPingMs, long guildCount, Duration uptime, String guildName,
-		boolean intelligenceEnabled, int includedChannels, long optedInMembers, boolean limitedMode) {
+		boolean intelligenceEnabled, String channels, long optedInMembers, boolean limitedMode) {
 
 	StatusReport(String version, long gatewayPingMs, long guildCount, Duration uptime, String guildName, boolean intelligenceEnabled,
-			int includedChannels, long optedInMembers) {
-		this(version, gatewayPingMs, guildCount, uptime, guildName, intelligenceEnabled, includedChannels, optedInMembers, false);
+			String channels, long optedInMembers) {
+		this(version, gatewayPingMs, guildCount, uptime, guildName, intelligenceEnabled, channels, optedInMembers, false);
 	}
 
 	String format() {
@@ -16,14 +16,14 @@ record StatusReport(String version, long gatewayPingMs, long guildCount, Duratio
 				**Attention Bot status**
 				Server: %s
 				Intelligence: %s
-				Channels the bot may read: %d
+				Channels the bot may read: %s
 				Members opted in: %d
 				Reading mode: %s
 				Version: %s
 				Gateway ping: %d ms
 				Connected servers: %d
 				Uptime: %s"""
-				.formatted(guildName, intelligenceEnabled ? "on" : "off (enable with `/admin setup`)", includedChannels,
+				.formatted(guildName, intelligenceEnabled ? "on" : "off (enable with `/admin setup`)", channels,
 						optedInMembers, limitedMode ? "limited — only messages that mention the bot or are shared with *Apps → Track this*"
 								: "full (Message Content intent)", version, gatewayPingMs, guildCount, human(uptime));
 	}

@@ -54,6 +54,9 @@ class DemoScriptTests {
 		dms.reset();
 		dispatcher.clearRateLimits();
 		FixtureSetup.install(g, guilds, enrollments, profiles);
+		// The demo runs in the daytime; without this, outcomes depend on the clock (quiet hours have their own tests).
+		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null").update();
+		optedInCache.clear();
 	}
 
 	/** Posts one message and returns persona → outcome (only personas the bot decided about). */

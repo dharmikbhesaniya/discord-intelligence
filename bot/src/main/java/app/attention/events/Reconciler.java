@@ -37,10 +37,11 @@ class Reconciler extends ListenerAdapter {
 	public void onGuildReady(GuildReadyEvent event) {
 		Guild guild = event.getGuild();
 		guilds.activePolicy(guild.getIdLong()).filter(p -> p.intelligenceEnabled()).ifPresent(policy -> {
-			for (long channelId : policy.includedChannels()) {
-				GuildMessageChannel channel = guild.getChannelById(GuildMessageChannel.class, channelId);
-				if (channel == null || !guild.getSelfMember().hasAccess(channel)) {
-					continue;                                           // forums have no top-level messages; deleted/hidden channels skipped
+			for (GuildMessageChannel channel : channelsInScope(guild, policy)) {
+				long channelId = channel.getIdLong();
+				boolean privateChannel = MessageMapper.isPrivate(channel);
+				if (!guild.getSelfMember().hasAccess(channel)) {
+					continue;                                           // hidden channels skipped
 				}
 				journal.lastMessageId(channelId).ifPresent(last -> MessageHistory.getHistoryAfter(channel, Long.toUnsignedString(last))
 						.limit(BackfillPlanner.MAX_MESSAGES_PER_CHANNEL)
@@ -48,12 +49,23 @@ class Reconciler extends ListenerAdapter {
 							var fetched = history.getRetrievedHistory().stream()
 									.map(m -> MessageMapper.from(m, IncomingMessage.Origin.BACKFILL)).toList();
 							var selected = BackfillPlanner.select(fetched, last, OffsetDateTime.now(ZoneOffset.UTC));
-							selected.forEach(m -> ingest.onCreate(m, true));
+							selected.forEach(m -> ingest.onCreate(m, true, privateChannel));
 							if (!selected.isEmpty()) {
 								log.info("Caught up {} message(s) in channel {}", selected.size(), channelId);
 							}
 						}, err -> log.warn("Catch-up failed in channel {}: {}", channelId, err.getMessage())));
 			}
 		});
+	}
+
+	/** Text and announcement channels the policy reads (forums have no top-level messages; deleted channels drop out). */
+	static java.util.List<GuildMessageChannel> channelsInScope(Guild guild, app.attention.guild.GuildPolicy policy) {
+		if (!policy.allChannels()) {
+			return policy.includedChannels().stream().map(id -> guild.getChannelById(GuildMessageChannel.class, id))
+					.filter(java.util.Objects::nonNull).toList();
+		}
+		return java.util.stream.Stream.concat(guild.getTextChannels().stream(), guild.getNewsChannels().stream())
+				.map(c -> (GuildMessageChannel) c)
+				.filter(c -> policy.reads(c.getIdLong(), MessageMapper.isPrivate(c))).toList();
 	}
 }

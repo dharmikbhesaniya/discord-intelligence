@@ -43,18 +43,23 @@ class TrackThisCommand implements MessageCommandHandler {
 			throw new UserError("Opt in with `/attention setup` first.");
 		}
 		var target = event.getTarget();
-		event.reply(track(MessageMapper.from(target, IncomingMessage.Origin.LIVE), MessageMapper.botCanView(target))).setEphemeral(true).queue();
+		event.reply(track(MessageMapper.from(target, IncomingMessage.Origin.LIVE), MessageMapper.botCanView(target), MessageMapper.isPrivate(target)))
+				.setEphemeral(true).queue();
 	}
 
 	/** Testable core: ingest the message (or its text, if it was journaled without text in limited mode). */
 	String track(IncomingMessage m, boolean botCanView) {
+		return track(m, botCanView, true);
+	}
+
+	String track(IncomingMessage m, boolean botCanView, boolean privateChannel) {
 		if (m.content() == null || m.content().isBlank()) {
 			return "That message has no text I can use.";
 		}
 		if (journal.hasText(m.messageId())) {
 			return "Already tracked — members who need it have been considered.";
 		}
-		IngestGate.Verdict v = journal.exists(m.messageId()) ? ingest.onEdit(m, botCanView) : ingest.onCreate(m, botCanView);
+		IngestGate.Verdict v = journal.exists(m.messageId()) ? ingest.onEdit(m, botCanView, privateChannel) : ingest.onCreate(m, botCanView, privateChannel);
 		return switch (v) {
 			case STORE, METADATA_ONLY -> "Thanks — I'll let members who need this know.";
 			case DROP_CHANNEL_NOT_INCLUDED -> "The bot doesn't read this channel. An admin can add it with `/admin setup`.";

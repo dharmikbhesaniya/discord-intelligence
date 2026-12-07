@@ -55,6 +55,6 @@ Each step is covered by a test in `LifecycleTests` / `PersonaDemoTests`:
 
 ## 4. Closing numbers (from the reports)
 
-- Decision latency p95 **5 ms**, first DM ≤ **297 ms** at 100 messages/s ([benchmark report](benchmark-report.md)).
+- Decision latency p95 **5 ms**, first DM ≤ **328 ms** at 100 messages/s ([benchmark report](benchmark-report.md)).
 - On the 1,000-message corpus: **94.5 %** of need-to-know reached; push precision **0.902** vs **0.515** for a keyword bot (`CorpusPipelineTests`).
 - Zero messages shown to anyone who can't see the channel (corpus hard rules + permission tests).

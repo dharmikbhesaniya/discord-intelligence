@@ -25,6 +25,33 @@ final class DmComposer {
 				.formatted(ICON.getOrDefault(eventType, "💬"), label, where, guildName, preview, why);
 	}
 
+	static final int ITEM_PREVIEW_CHARS = 80;
+
+	/** One more urgent item carried in a combined DM (P59). */
+	record Item(String eventType, long channelId, Long threadId, String text, String jumpUrl, boolean update) {
+	}
+
+	/** The main notification followed by one line per other queued urgent item; stays within Discord's 2,000 characters. */
+	static String combine(String main, List<Item> items) {
+		if (items.isEmpty()) {
+			return main;
+		}
+		StringBuilder sb = new StringBuilder(main).append("\n\n**Also urgent (").append(items.size()).append(" more):**");
+		for (Item i : items) {
+			String preview = i.text() == null || i.text().isBlank() ? "" : ": " + inline(i.text());
+			sb.append("\n• ").append(ICON.getOrDefault(i.eventType(), "💬")).append(i.update() ? " Updated: " : " ")
+					.append(EventTypes.LABELS.getOrDefault(i.eventType(), "Message"))
+					.append(" in <#").append(i.threadId() != null ? i.threadId() : i.channelId()).append(">")
+					.append(preview).append(" · [open](<").append(i.jumpUrl()).append(">)");
+		}
+		return sb.toString();
+	}
+
+	private static String inline(String s) {
+		String one = s.replace("\n", " ").replace("@", "@​").replace("[", "(").replace("]", ")");
+		return one.length() <= ITEM_PREVIEW_CHARS ? one : one.substring(0, ITEM_PREVIEW_CHARS - 1).stripTrailing() + "…";
+	}
+
 	static String explain(List<String> reasons) {
 		List<String> parts = new ArrayList<>();
 		for (String r : reasons) {
