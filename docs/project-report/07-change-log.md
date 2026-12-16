@@ -32,17 +32,17 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-06 | `9b17dfd` | Benchmark report with the 1-hour soak; load test records cancellation reasons; live Discord testing guide and webhook feed tool (`live_feed.py`); privileged-intent rule updated to Discord's June 2026 threshold | 235 |
 | 2026-12-07 | `738b596` | **P59** combined urgent DMs: storm worst wait 67 s → 12 s; **first live run on Discord**; **P60** *Read all channels* mode with skip list and private-channel switch; compose passes the webhook and content settings; **P61** demo tests no longer depend on the time of day | 247 |
 | 2026-12-07 | `08fb59b` | Bot-down alert fixed for the two scrape addresses (promtool test added); docs aligned with all-channels mode | 247 |
-| 2026-12-11 | *not committed yet* | **P62** members' own rules: `/attention rules`, *Alert me like this*, *Describe in words* | 268 |
-| 2026-12-11 | *not committed yet* | **P63** server-defined topics: `/admin topics`; extra topic menus for members | 268 |
-| 2026-12-11 | *not committed yet* | **P64** admin-approved alert sharing: `/admin share`; summary-only DMs for members without channel access | 268 |
-| 2026-12-11 | *not committed yet* | Metric `attention_candidates_no_access_total` (members matched but blocked by permissions), so live checks can prove filtering | 268 |
-| 2026-12-11 | *not committed yet* | [Live test scenarios](../../bot/docs/live-test-scenarios.md): 103 manual cases (permissions by category, channel, role and member; every setting; rules; lifecycle; buttons) | — |
-| 2026-12-11 | *not committed yet* | DMs: the headline and quoted text link to the exact message | 269 |
-| 2026-12-11 | *not committed yet* | Docker restart policy for the bot (recovers from transient startup failures such as DNS) | 269 |
-| 2026-12-11 | *not committed yet* | This project report and the standing documentation rule in `CLAUDE.md` | 269 |
-| 2026-12-14 | *not committed yet* | Web dashboard UI (React + Vite) and REST API (`DashboardController`, `SpaForwardController`, `WebDashboardTests`) for server owners and members, with Discord OAuth2 sign-in and bot invite links | 273 |
-| 2026-12-14 | *not committed yet* | Added opt-in `demo` Spring profile (`DemoMemberAccess`, `DemoWebEnvironment`) to preview Owner, opted-in Member, and New Member perspectives without Discord | 273 |
-| 2026-12-16 | *not committed yet* | Web dashboard review (P65): dev sign-in refused next to a live Discord connection; health and metrics moved to private management port 8081; server list only queries the person's own servers; `*.tsbuildinfo` ignored; 17 web dashboard live-test cases | 276 |
+| 2026-12-11 | `05e7d45` | **P62** members' own rules: `/attention rules`, *Alert me like this*, *Describe in words* | 268 |
+| 2026-12-11 | `05e7d45` | **P63** server-defined topics: `/admin topics`; extra topic menus for members | 268 |
+| 2026-12-11 | `05e7d45` | **P64** admin-approved alert sharing: `/admin share`; summary-only DMs for members without channel access | 268 |
+| 2026-12-11 | `05e7d45` | Metric `attention_candidates_no_access_total` (members matched but blocked by permissions), so live checks can prove filtering | 268 |
+| 2026-12-11 | `05e7d45` | [Live test scenarios](../../bot/docs/live-test-scenarios.md): 103 manual cases (permissions by category, channel, role and member; every setting; rules; lifecycle; buttons) | — |
+| 2026-12-11 | `05e7d45` | DMs: the headline and quoted text link to the exact message | 269 |
+| 2026-12-11 | `05e7d45` | Docker restart policy for the bot (recovers from transient startup failures such as DNS) | 269 |
+| 2026-12-11 | `05e7d45` | This project report and the standing documentation rule in `CLAUDE.md` | 269 |
+| 2026-12-14 | `05e7d45` | Web dashboard UI (React + Vite) and REST API (`DashboardController`, `SpaForwardController`, `WebDashboardTests`) for server owners and members, with Discord OAuth2 sign-in and bot invite links | 273 |
+| 2026-12-14 | `05e7d45` | Added opt-in `demo` Spring profile (`DemoMemberAccess`, `DemoWebEnvironment`) to preview Owner, opted-in Member, and New Member perspectives without Discord | 273 |
+| 2026-12-16 | `05e7d45` | Web dashboard review (P65): dev sign-in refused next to a live Discord connection; health and metrics moved to private management port 8081; server list only queries the person's own servers; `*.tsbuildinfo` ignored; 17 web dashboard live-test cases | 276 |
 
 ## Database migrations
 

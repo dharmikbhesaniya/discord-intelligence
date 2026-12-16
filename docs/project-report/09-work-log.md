@@ -187,7 +187,7 @@ One entry per work session that changed something, oldest first. New entries go 
   - sharing off, on, urgent-only, revoked before send, other roles.
 - **Verification:** 268 tests; a mutation check of the urgent-only guard fails as expected.
 - **Pros / cons / limits:** plain-language drafts are keyword-based (always shown for editing); sharing reveals summaries by design (R9).
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-14 · 2026-12-11 · Validate access by category, channel, role and member
 - **Request:** "QA/prod was the demo; validate based on the channel and its category: if the user has access they receive, if not they don't."
@@ -198,7 +198,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** P-01…P-22 (planned).
 - **Verification:** the automated test asserts the counter; live run pending the tester.
 - **Pros / cons / limits:** —
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-15 · 2026-12-11 · Live test scenario list
 - **Request:** "list all scenarios: category, channel, role and user level permissions, then user settings: preferences, chosen categories, criteria… so we can test them one by one, in one md file."
@@ -209,7 +209,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** permissions (P), server (S), member (U), rules (R), lifecycle (L), feedback (F), optional features (X).
 - **Verification:** expected results reasoned from the policy and code; links checked.
 - **Pros / cons / limits:** M-CRIT sits exactly at the DM threshold (0.85), which makes it fragile.
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-16 · 2026-12-11 · Click a DM to open the message; restart policy
 - **Request:** "when I click the message it should take me to where the message is."
@@ -220,7 +220,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** link injection blocked; shared alerts stay unlinked.
 - **Verification:** 269 tests; the bot redeployed and connected.
 - **Pros / cons / limits:** old DMs keep the old format.
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-17 · 2026-12-11 · Project report and documentation rule
 - **Request:** "write a rule: whenever the AI does anything, write the use case, situation, output, scenario, steps… for the report: what we are doing, capabilities, pros and cons… in a dedicated folder; don't miss a single case."
@@ -231,7 +231,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** —
 - **Verification:** numbers copied from this session's runs (269 tests) and the dated benchmark and live results; links checked.
 - **Pros / cons / limits:** it relies on the rule being followed; detailed engineering docs remain the source of truth for specifics.
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-18 · 2026-12-14 · Web UI and REST dashboard for server owners and members
 - **Request:** "build web ui here for user and server ownar like other have user can configar there own stuff and owner can update setting and all for the server coz after all we have to give user access to add this bot in there own server and other user can use it"
@@ -248,7 +248,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** unauthenticated landing + OAuth login/invite; local dev sign-in; non-member `403`; non-manager admin block `403`; member hidden-channel rejection; Mute-wins topic warning; custom rule proposal/save/delete; pause/resume/forget; admin bot-access validation; stale policy `409 Conflict`; `@everyone` share rejection.
 - **Verification:** `cd bot/web-ui && npm run build` (`tsc -b && vite build`, 0 errors); `cd bot && ./mvnw test` (273 tests, 0 failures, 1 skipped real-Jev test); `python3 bot/tools/check_contracts.py` (`ALL CHECKS PASSED`).
 - **Pros / cons / limits:** single-JAR deployment with no separate frontend server needed; OAuth guild lists are cached in-memory per session (`WebSessionService`), so after restarting the bot or joining a new server via invite, active servers update from live JDA while OAuth `invitableServers` refreshes on next OAuth login; live Discord OAuth2 callback in a real browser was not run in this session (verified up to redirect/cookie/MockMvc).
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-19 · 2026-12-14 · Demo preview profile and live server launch
 - **Request:** "run the application proparly i want to see ui from owen and user both praspective"
@@ -263,7 +263,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** Owner (`1001`) Server Settings + Personal Alerts across two servers; Member (`1002`) Personal Alerts with hidden `#exec-private` filtered out, custom rule, schedule, and 3 inbox items; New Member (`1003`) consent onboarding.
 - **Verification:** `python3 bot/tools/check_contracts.py` (`ALL CHECKS PASSED`), `./mvnw test` (273 tests, 0 failures, 1 skipped), `ModularityTests` passed; live browser automation blocked by Chrome remote debugging not being enabled.
 - **Pros / cons / limits:** active only under `--spring.profiles.active=demo`; default production behavior is unchanged.
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-20 · 2026-12-14 · Clarify OAuth2 secret requirement and launch live with bot/.env
 - **Request:** "you can see those all thing in the env file so set proparly" / "Discord OAuth2 not configured (set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET fix this also proaprly"
@@ -276,7 +276,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** live bot connected without `DISCORD_CLIENT_SECRET`; accurate setup guidance on the landing page.
 - **Verification:** `npm run build` (`0` errors); `python3 bot/tools/check_contracts.py` (`ALL CHECKS PASSED`); `cd bot && ./mvnw -B package` (`273` tests, `0` failures, `1` skipped).
 - **Pros / cons / limits:** Discord's OAuth2 `/oauth2/token` exchange still requires `DISCORD_CLIENT_SECRET` copied from the Developer Portal by the app owner.
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 
 ### W-21 · 2026-12-16 · Review of the web dashboard; hardening
 - **Request:** "continue pending things, and I also have created web, so look at that also properly."
@@ -319,7 +319,7 @@ One entry per work session that changed something, oldest first. New entries go 
   - Fewer Discord API calls per dashboard load.
   - Web sessions still can't be revoked server-side before they expire (R12).
   - The demo profile is unchanged.
-- **Status:** not committed.
+- **Status:** committed `05e7d45`.
 - **Open:**
   - ~~Stop the old exposed process PID 61471~~: done 2026-12-16 with the user's approval; port 8080 is free.
   - ~~Restart the live bot~~: done 2026-12-16 with `docker compose --profile app --profile observability up -d --build` on the Compose database (the user's choice; it holds the 2026-12-07 setup: intractify active, all channels, 2 members opted in). Verified:
