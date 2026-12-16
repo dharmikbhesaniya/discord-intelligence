@@ -28,6 +28,25 @@ final class Lexicons {
 	final Map<String, Double> actionTerms = new LinkedHashMap<>();
 	final double directMentionBonus;
 	final Map<String, Double> significance = new LinkedHashMap<>();
+	// Context rules (lexicon/context.json).
+	final int negationWindow;
+	final List<String> negators;
+	final List<String> negatorExceptions;
+	final double hypotheticalPenalty;
+	final double hypotheticalMaxUrgency;
+	final List<String> hypotheticalLeading;
+	final List<String> hypotheticalPhrases;
+	final List<String> injectionMarkers;
+	final double injectionMaxUrgency;
+	final List<String> jokeMarkers;
+	final List<String> hardEvidence;
+	final double suspectedIncidentMaxUrgency;
+	final List<String> pastMarkers;
+	final List<String> liveMarkers;
+	final double pastMaxUrgency;
+	final List<String> plannedMarkers;
+	final double plannedMaxUrgency;
+	final double chatterMaxUrgency;
 
 	Lexicons() {
 		JsonNode et = read("lexicon/event-types.json");
@@ -52,6 +71,29 @@ final class Lexicons {
 		}
 		read("policy/policy-v1.json").get("significance_prior").properties()
 				.forEach(e -> significance.put(e.getKey(), e.getValue().asDouble()));
+		JsonNode c = read("lexicon/context.json");
+		negationWindow = c.get("negation_window").asInt();
+		negators = strings(c.get("negators"));
+		negatorExceptions = strings(c.get("negator_exceptions"));
+		hypotheticalPenalty = c.get("hypothetical_markers").get("penalty").asDouble();
+		hypotheticalMaxUrgency = c.get("hypothetical_markers").get("max_urgency").asDouble();
+		hypotheticalLeading = strings(c.get("hypothetical_markers").get("leading_tokens"));
+		hypotheticalPhrases = strings(c.get("hypothetical_markers").get("phrases"));
+		injectionMarkers = strings(c.get("injection_markers"));
+		injectionMaxUrgency = c.get("injection_max_urgency").asDouble();
+		jokeMarkers = strings(c.get("joke_markers"));
+		hardEvidence = strings(c.get("hard_evidence"));
+		suspectedIncidentMaxUrgency = c.get("suspected_incident_max_urgency").asDouble();
+		pastMarkers = strings(c.get("past_markers"));
+		liveMarkers = strings(c.get("live_markers"));
+		pastMaxUrgency = c.get("past_max_urgency").asDouble();
+		plannedMarkers = strings(c.get("planned_markers"));
+		plannedMaxUrgency = c.get("planned_max_urgency").asDouble();
+		chatterMaxUrgency = c.get("chatter_max_urgency").asDouble();
+	}
+
+	private static List<String> strings(JsonNode array) {
+		return array.valueStream().map(JsonNode::asString).toList();
 	}
 
 	private static JsonNode read(String path) {

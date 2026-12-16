@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Cue phrases per event type for the rule-only classifier (lowercase, whole-word or phrase match; plurals fold to singular). A message can hit several types; the classifier picks the highest weight. Each type has default urgency/actionability priors that cue terms adjust (lexicon/urgency.json). Tuned on contracts/dev only; golden cases stay held out. Optional per type: negative_cues cancel that type (e.g. 'incident review call' is not an incident). Cues without letters or digits (?, emoji) match against the raw text.",
+  "description": "Cue phrases per event type for the rule-only classifier (lowercase, whole-word or phrase match; plurals fold to singular). A message can hit several types; the classifier picks the highest weight. Each type has default urgency/actionability priors that cue terms adjust (lexicon/urgency.json). Tuned on contracts/dev only; golden cases stay held out. Optional per type: negative_cues cancel that type (e.g. 'incident review call' is not an incident). Cues without letters or digits (?, emoji) match against the raw text. 2026-12-16: more outage, leaked-credential and maintenance cues; ('latency'/'p99' alone are metric names, not outages).",
   "types": {
     "SECURITY_ALERT": {
       "weight": 1.0,
@@ -29,7 +29,19 @@
         "leak",
         "raid",
         "spam bot",
-        "admin token"
+        "admin token",
+        "api key",
+        "aws key",
+        "access key",
+        "secret key",
+        "private key",
+        "public repo",
+        "credentials",
+        "hacked",
+        "account takeover",
+        "suspicious login",
+        "scam",
+        "impersonating"
       ],
       "urgency_prior": 0.7,
       "actionability_prior": 0.5,
@@ -87,7 +99,31 @@
         "all clear",
         "back to normal",
         "recovered",
-        "resolved"
+        "resolved",
+        "unreachable",
+        "can't connect",
+        "cannot connect",
+        "connection refused",
+        "went down",
+        "goes down",
+        "isn't working",
+        "aren't working",
+        "doesn't work",
+        "won't load",
+        "can't load",
+        "nobody can",
+        "no one can",
+        "seeing errors",
+        "getting errors",
+        "throwing errors",
+        "and climbing",
+        "spiking",
+        "through the roof",
+        "skyrocketing",
+        "is very slow",
+        "really slow",
+        "super slow",
+        "extremely slow"
       ],
       "urgency_prior": 0.8,
       "actionability_prior": 0.5,
@@ -186,7 +222,12 @@
         "before the",
         "by friday",
         "by monday",
-        "submit"
+        "submit",
+        "by the end of the month",
+        "by end of month",
+        "by the end of the week",
+        "by end of week",
+        "complete it by"
       ],
       "urgency_prior": 0.4,
       "actionability_prior": 0.45
@@ -282,7 +323,11 @@
         "new channel",
         "effective immediately",
         "is now required",
-        "now required"
+        "now required",
+        "maintenance window",
+        "scheduled maintenance",
+        "planned downtime",
+        "heads up"
       ],
       "urgency_prior": 0.1,
       "actionability_prior": 0.1
@@ -375,7 +420,11 @@
         "my cat",
         "grab lunch",
         "the match",
-        "\ud83c\udf89"
+        "🎉",
+        "lmao",
+        "rofl",
+        "😂",
+        "🤣"
       ],
       "urgency_prior": 0.05,
       "actionability_prior": 0.0

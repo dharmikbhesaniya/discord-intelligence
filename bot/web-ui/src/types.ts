@@ -97,6 +97,15 @@ export interface MemberProfile {
   ignoredChannelIds: string[];
   eventTypes: string[];
   rules: CustomRule[];
+  customKinds: CustomKind[];
+}
+
+/** A member's own kind of message: a name and the words that mean it. */
+export interface CustomKind {
+  id: string;
+  name: string;
+  phrases: string[];
+  following: boolean;
 }
 
 export interface MemberWorkspace {

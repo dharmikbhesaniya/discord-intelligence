@@ -75,7 +75,15 @@ final class DashboardDtos {
 			List<String> highChannelIds,
 			List<String> ignoredChannelIds,
 			List<String> eventTypes,
-			List<CustomRuleDto> rules) {
+			List<CustomRuleDto> rules,
+			List<CustomKindDto> customKinds) {
+	}
+
+	/** A member's own kind of message (P67). */
+	record CustomKindDto(String id, String name, List<String> phrases, boolean following) {
+	}
+
+	record AddCustomKindRequest(String name, String words) {
 	}
 
 	record MemberWorkspaceResponse(
@@ -171,7 +179,8 @@ final class DashboardDtos {
 	record ChannelsRequest(List<String> highChannelIds, List<String> ignoredChannelIds) {
 	}
 
-	record EventsRequest(List<String> eventTypes) {
+	/** @param customKindIds the member's own kinds to follow; null leaves them as they are */
+	record EventsRequest(List<String> eventTypes, List<String> customKindIds) {
 	}
 
 	record NotificationsRequest(String deliveryMode, String digestTime, String quietHours, String timezone, String hourlyCap) {

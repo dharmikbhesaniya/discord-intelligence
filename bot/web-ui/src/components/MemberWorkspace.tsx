@@ -24,7 +24,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { api, ApiError } from '../api';
-import type { CustomRule, FeedbackResult, InboxPageResponse, MemberWorkspace as MemberWs } from '../types';
+import type { CustomKind, CustomRule, FeedbackResult, InboxPageResponse, MemberProfile, MemberWorkspace as MemberWs } from '../types';
 import { ConfirmModal, formatRelativeTime, ServerAvatar } from './Ui';
 
 type MemberTab = 'overview' | 'topics' | 'channels' | 'rules' | 'delivery' | 'inbox';
@@ -78,6 +78,10 @@ export function MemberWorkspace({
   const [ignoredChannels, setIgnoredChannels] = useState<string[]>([]);
   const [channelFilter, setChannelFilter] = useState('');
   const [eventTypes, setEventTypes] = useState<string[]>([]);
+  const [customKinds, setCustomKinds] = useState<CustomKind[]>([]);
+  const [followedKinds, setFollowedKinds] = useState<string[]>([]);
+  const [kindName, setKindName] = useState('');
+  const [kindWords, setKindWords] = useState('');
 
   // Custom rules state
   const [proposalText, setProposalText] = useState('');
@@ -129,7 +133,7 @@ export function MemberWorkspace({
     setAlwaysKeywordsText(data.profile.alwaysKeywords.join(', '));
     setHighChannels(data.profile.highChannelIds);
     setIgnoredChannels(data.profile.ignoredChannelIds);
-    setEventTypes(data.profile.eventTypes);
+    applyKinds(data.profile);
 
     if (data.enrollment) {
       setDeliveryMode(data.enrollment.deliveryMode);
@@ -208,6 +212,14 @@ export function MemberWorkspace({
       const name = channelMap.get(id);
       return name ? `#${name}` : `#${id}`;
     });
+  }
+
+  /** Built-in kinds plus the member's own kinds (and which of those they follow) from a saved profile. */
+  function applyKinds(profile: MemberProfile) {
+    setEventTypes(profile.eventTypes);
+    const own = profile.customKinds ?? [];
+    setCustomKinds(own);
+    setFollowedKinds(own.filter((k) => k.following).map((k) => k.id));
   }
 
   async function handleAction(fn: () => Promise<void>) {
@@ -809,8 +821,8 @@ export function MemberWorkspace({
                     disabled={busy}
                     onClick={() =>
                       handleAction(async () => {
-                        const updated = await api.saveEvents(guildId, eventTypes);
-                        setEventTypes(updated.eventTypes);
+                        const updated = await api.saveEvents(guildId, eventTypes, followedKinds);
+                        applyKinds(updated);
                         onNotify('success', 'Message kinds saved.');
                       })
                     }
@@ -838,6 +850,84 @@ export function MemberWorkspace({
                       </button>
                     );
                   })}
+                  {customKinds.map((kind) => {
+                    const active = followedKinds.includes(kind.id);
+                    return (
+                      <span key={kind.id} className="chip-group" title={kind.phrases.join(', ')}>
+                        <button
+                          type="button"
+                          className={`chip chip-own ${active ? 'chip-watch' : ''}`}
+                          onClick={() =>
+                            setFollowedKinds((prev) =>
+                              prev.includes(kind.id) ? prev.filter((x) => x !== kind.id) : [...prev, kind.id]
+                            )
+                          }
+                        >
+                          {active && <Check size={13} />}
+                          <span>{kind.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="chip-remove"
+                          aria-label={`Remove ${kind.name}`}
+                          disabled={busy}
+                          onClick={() =>
+                            handleAction(async () => {
+                              const updated = await api.removeCustomKind(guildId, kind.id);
+                              applyKinds(updated);
+                              onNotify('success', `Removed “${kind.name}”.`);
+                            })
+                          }
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+
+                <div className="stack-sm">
+                  <p className="subtle">
+                    Missing a kind? Add your own: a name and the words that mean it. A message with one of the words
+                    counts like a kind you follow, and its urgency decides between a DM, the digest or the inbox.
+                  </p>
+                  <div className="row">
+                    <input
+                      type="text"
+                      aria-label="Name of your own message kind"
+                      className="input"
+                      style={{ flex: '1 1 180px' }}
+                      maxLength={40}
+                      placeholder="Name, e.g. Customer complaints"
+                      value={kindName}
+                      onChange={(e) => setKindName(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      aria-label="Words that mean this kind"
+                      className="input"
+                      style={{ flex: '2 1 260px' }}
+                      placeholder="Words, e.g. refund, chargeback, angry customer"
+                      value={kindWords}
+                      onChange={(e) => setKindWords(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={busy || !kindName.trim() || !kindWords.trim() || customKinds.length >= 10}
+                      onClick={() =>
+                        handleAction(async () => {
+                          const updated = await api.addCustomKind(guildId, kindName.trim(), kindWords.trim());
+                          applyKinds(updated);
+                          onNotify('success', `Added “${kindName.trim()}”. You follow it now.`);
+                          setKindName('');
+                          setKindWords('');
+                        })
+                      }
+                    >
+                      <Plus size={15} /> Add Kind
+                    </button>
+                  </div>
                 </div>
               </section>
             </div>

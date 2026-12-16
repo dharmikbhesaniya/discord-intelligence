@@ -99,6 +99,18 @@ class DashboardController {
 		return members.saveEvents(session, guild(guildId), body);
 	}
 
+	@PostMapping("/servers/{guildId}/member/custom-kinds")
+	ProfileDto addCustomKind(@PathVariable String guildId, @RequestBody AddCustomKindRequest body, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.addCustomKind(session, guild(guildId), body);
+	}
+
+	@DeleteMapping("/servers/{guildId}/member/custom-kinds/{kindId}")
+	ProfileDto removeCustomKind(@PathVariable String guildId, @PathVariable String kindId, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.removeCustomKind(session, guild(guildId), kindId);
+	}
+
 	@PutMapping("/servers/{guildId}/member/notifications")
 	EnrollmentDto saveNotifications(@PathVariable String guildId, @RequestBody NotificationsRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);

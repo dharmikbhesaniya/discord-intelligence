@@ -1,0 +1,160 @@
+package app.attention.attention;
+
+import static app.attention.TestData.count;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import app.attention.FakeDmSender;
+import app.attention.FixtureGuild;
+import app.attention.FixtureSetup;
+import app.attention.IntegrationTest;
+import app.attention.PipelineTestConfig;
+import app.attention.SwitchableAccess;
+import app.attention.TestData;
+import app.attention.delivery.Dispatcher;
+import app.attention.enrollment.EnrollmentService;
+import app.attention.enrollment.OptedInMembers;
+import app.attention.events.IncomingMessage;
+import app.attention.events.IngestService;
+import app.attention.guild.GuildService;
+import app.attention.profile.ProfileService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/** Conversation context: replies and threads join their incident, cross-posts are one event, and a crowd confirms. */
+@IntegrationTest
+@Import(PipelineTestConfig.class)
+class ConversationContextTests {
+
+	static final String OUTAGE = "Production Redis is down, checkout API returning 500 errors for everyone";
+
+	@Autowired IngestService ingest;
+	@Autowired Dispatcher dispatcher;
+	@Autowired GuildService guilds;
+	@Autowired EnrollmentService enrollments;
+	@Autowired ProfileService profiles;
+	@Autowired OptedInMembers optedInCache;
+	@Autowired FixtureGuild g;
+	@Autowired SwitchableAccess access;
+	@Autowired FakeDmSender dms;
+	@Autowired JdbcClient jdbc;
+
+	long nextMessageId = 9_900_000;
+
+	@BeforeEach
+	void setUp() {
+		TestData.clean(jdbc);
+		optedInCache.clear();
+		access.reset();
+		dms.reset();
+		dispatcher.clearRateLimits();
+		FixtureSetup.install(g, guilds, enrollments, profiles);
+		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null").update();   // independent of the clock
+		optedInCache.clear();
+	}
+
+	long post(String channel, String author, String text, Long threadId, Long replyTo) {
+		long id = nextMessageId++;
+		ingest.onCreate(new IncomingMessage(g.guildId, g.channel(channel), threadId, id, g.member(author), false, null, false,
+				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, replyTo, 0, 0, 0,
+				IncomingMessage.Origin.LIVE), true);
+		return id;
+	}
+
+	UUID clusterOf(long messageId) {
+		return jdbc.sql("select cluster_id from source_event where message_id = ? order by revision desc limit 1").param(messageId)
+				.query(UUID.class).single();
+	}
+
+	Map<String, String> decisions(long messageId) {
+		return jdbc.sql("""
+				select d.user_id, d.outcome || ' ' || array_to_string(d.reason_codes, ',') from decision d join source_event s using (event_id)
+				where s.message_id = ?""").param(messageId).query((rs, i) -> Map.entry(name(rs.getLong(1)), rs.getString(2))).list().stream()
+				.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+	}
+
+	String name(long id) {
+		return g.members.entrySet().stream().filter(e -> e.getValue() == id).findFirst().orElseThrow().getKey();
+	}
+
+	@Test
+	void aFixPostedInTheIncidentsThreadResolvesItBeforeTheDmLeaves() {
+		long incident = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		long fix = post("incidents", "p-devops", "fixed, we rolled back the bad config", incident, null);
+		assertThat(clusterOf(fix)).isEqualTo(clusterOf(incident));
+		assertThat(jdbc.sql("select state from event_cluster where cluster_id = ?").param(clusterOf(incident)).query(String.class).single())
+				.isEqualTo("RESOLVED");
+
+		dispatcher.dispatchOnce();
+		assertThat(dms.recipients()).doesNotContain(g.member("p-backend"));
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where last_error = 'RESOLVED_BEFORE_SEND'")).isPositive();
+	}
+
+	@Test
+	void chatterInTheThreadJoinsTheIncidentAndNotifiesNobodyAgain() {
+		long incident = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		dispatcher.dispatchOnce();
+		int dmsBefore = dms.sent.size();
+		assertThat(dmsBefore).isPositive();
+
+		long chatter = post("incidents", "p-pm", "same here", null, incident);
+		assertThat(clusterOf(chatter)).isEqualTo(clusterOf(incident));
+		assertThat(decisions(chatter).values()).noneMatch(o -> o.startsWith("IMMEDIATE"));
+		dispatcher.dispatchOnce();
+		assertThat(dms.sent).hasSize(dmsBefore);
+	}
+
+	@Test
+	void aNewIncidentPostedAsAReplyStillGetsItsOwnAlert() {
+		long release = post("announcements", "p-pm", "v2.4 release notes are in the doc", null, null);
+		long outage = post("announcements", "m-engineer-paused", OUTAGE, null, release);
+		assertThat(clusterOf(outage)).isNotEqualTo(clusterOf(release));
+		assertThat(decisions(outage).get("p-backend")).startsWith("IMMEDIATE");
+	}
+
+	@Test
+	void theSameAlertCrossPostedInTwoChannelsIsOneEvent() {
+		long first = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		long copy = post("backend", "m-engineer-paused", OUTAGE, null, null);
+		assertThat(clusterOf(copy)).isEqualTo(clusterOf(first));
+		assertThat(decisions(first).get("p-backend")).startsWith("IMMEDIATE");
+		assertThat(decisions(copy).get("p-backend")).as("already being told about it").doesNotStartWith("IMMEDIATE")
+				.contains("COOLDOWN_MERGED");
+	}
+
+	@Test
+	void threePeopleConfirmingASuspectedIncidentMakeItAnAlert() {
+		long question = post("incidents", "m-engineer-paused", "is checkout failing for anyone else?", null, null);
+		assertThat(decisions(question).values()).as("a question alone is only a suspicion").noneMatch(o -> o.startsWith("IMMEDIATE"));
+
+		long second = post("incidents", "p-moderator", "same here", null, question);
+		assertThat(decisions(second).values()).noneMatch(o -> o.startsWith("IMMEDIATE"));
+
+		long third = post("incidents", "p-pm", "me too", null, question);
+		Map<String, String> confirmed = decisions(third);
+		assertThat(confirmed.get("p-backend")).startsWith("IMMEDIATE").contains("CORROBORATED:3");
+		assertThat(confirmed.get("p-devops")).startsWith("IMMEDIATE");
+		assertThat(confirmed).as("people already in the conversation aren't pushed").doesNotContainKeys("p-pm", "p-moderator");
+
+		dispatcher.dispatchOnce();
+		var dm = dms.sent.stream().filter(s -> s.userId() == g.member("p-backend")).findFirst().orElseThrow().message();
+		assertThat(dm.text()).contains("3 people reported this in the last 30 minutes");
+	}
+
+	@Test
+	void aBusyThreadAboutLunchIsNotAnIncident() {
+		long question = post("general", "m-engineer-paused", "what's everyone having for lunch?", null, null);
+		post("general", "p-moderator", "pizza", null, question);
+		long third = post("general", "p-pm", "tacos", null, question);
+		assertThat(decisions(third).values()).noneMatch(o -> o.startsWith("IMMEDIATE") || o.contains("CORROBORATED"));
+	}
+}

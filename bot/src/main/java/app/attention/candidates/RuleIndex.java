@@ -15,7 +15,7 @@ import app.attention.text.PhraseMatcher;
  */
 final class RuleIndex {
 
-	enum Kind { TOPIC, KEYWORD, ALWAYS, MUTED, RULE_PHRASE, RULE_TOPIC }
+	enum Kind { TOPIC, KEYWORD, ALWAYS, MUTED, RULE_PHRASE, RULE_TOPIC, CUSTOM_KIND }
 
 	/** @param rule index into {@link #rules} for RULE_* kinds, else -1 */
 	record Target(long userId, Kind kind, String label, int rule) {
@@ -68,6 +68,11 @@ final class RuleIndex {
 			p.eventTypes().forEach(t -> index.eventTypes.computeIfAbsent(t, k -> new HashSet<>()).add(user));
 			p.channels().forEach((channel, level) -> (level == Profile.ChannelLevel.HIGH ? index.highChannels : index.ignoredChannels)
 					.computeIfAbsent(channel, c -> new HashSet<>()).add(user));
+			for (var kind : p.customKinds()) {
+				if (kind.following()) {
+					kind.phrases().forEach(phrase -> index.phrases.add(phrase, new Target(user, Kind.CUSTOM_KIND, kind.name())));
+				}
+			}
 			for (var rule : p.rules()) {
 				int i = index.rules.size();
 				index.rules.add(new CompiledRule(user, rule));

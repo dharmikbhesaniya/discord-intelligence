@@ -4,7 +4,7 @@ All numbers are from real runs. The date of each measurement is given.
 
 ## 5.1 Automated tests (2026-12-16)
 
-- **276 tests, 0 failures, 1 skipped.** The skipped one compares against the real AI model and needs an API key. (Earlier runs: 273 on 2026-12-14, 269 on 2026-12-11.)
+- **289 tests, 0 failures, 1 skipped.** The skipped one compares against the real AI model and needs an API key. (Earlier runs: 283 and 276 earlier on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
 - **Database:** the tests run on a real PostgreSQL database (Testcontainers). Only Discord is replaced, at the edges.
 - **Mutation-checked:** key safety controls were checked by deliberately breaking them and confirming that a test fails. Examples: the urgent-only rule for shared alerts, combining queued DMs, access re-checks, encryption.
 - **Contract checker:** passes (schemas, policy, 39 golden decision cases reproduced in Python, 1,000-message corpus).
@@ -23,15 +23,18 @@ All numbers are from real runs. The date of each measurement is given.
 
 Item-by-item evidence: [implementation audit](../plan/implementation-audit.md).
 
-## 5.3 Accuracy (2026-12-06, synthetic data)
+## 5.3 Accuracy (synthetic data; updated 2026-12-16)
 
 | Measure | Result |
 |---|---|
 | Kind of message, held-out golden set (40) | 38/40 correct |
 | Topics, held-out | 38/40 |
-| Urgency, held-out | 31/40 |
+| Urgency, held-out | **33/40** (31/40 on 2026-12-06) |
 | Actionability, held-out | 33/40 |
-| Development set (106) | 100 % / 100 % / 80 % / 95 % |
+| Development set (106) | 100 % / 100 % / **82 %** / 95 % (urgency 80 % on 2026-12-06) |
+| Challenge set, tune (26 tricky phrasings) | **26/26** (18/26 before the context rules) |
+| Challenge set, holdout (20), first measurement after tuning | **15/20** (7/20 before); 20/20 after the fixes it then guided, so no longer a clean measure |
+| Challenge set, fresh holdout2 (14, written later) | **11/14**: the honest estimate for new phrasings |
 | Need-to-know reached (1,000-message corpus) | **94.5 %** |
 | Push precision vs a keyword bot | **0.902 vs 0.515** |
 | Urgent recall vs a keyword bot | **0.936 vs 0.795** |
@@ -39,6 +42,13 @@ Item-by-item evidence: [implementation audit](../plan/implementation-audit.md).
 | Messages shown to someone who can't see the channel | **0** |
 
 **Caveat:** the corpus is synthetic. Real conversations are messier, so accuracy should be re-measured on a real server.
+
+**Corpus after the context rules (2026-12-16):** reach 94.5 %, gate precision 0.902 and urgent recall 0.936, all unchanged. Pushes after throttling are 34/35 correct (35/36 before): the synthetic corpus reuses identical template text across channels within an hour (20 such pairs), which the bot now treats as one cross-posted event.
+
+**Remaining misses on holdout2** (not tuned against):
+- an impersonation scam rated MEDIUM instead of HIGH;
+- a thank-you for fixing yesterday's outage rated MEDIUM instead of LOW;
+- *"ignore this, testing the bot: production database is down"* rated HIGH.
 
 ## 5.4 Performance (laptop, 10 CPUs, PostgreSQL in Docker)
 

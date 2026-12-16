@@ -55,6 +55,7 @@ public class ProfileService {
 	public Map<Long, Profile> profiles(long guildId, java.util.Collection<Long> userIds) {
 		Map<Long, Map<String, JsonNode>> byUser = new HashMap<>();
 		Map<Long, List<CustomRule>> customByUser = new HashMap<>();
+		Map<Long, List<CustomKind>> kindsByUser = new HashMap<>();
 		if (userIds.isEmpty()) {
 			return Map.of();
 		}
@@ -65,7 +66,13 @@ public class ProfileService {
 				.query(rs -> {
 					long user = rs.getLong(1);
 					JsonNode condition = json.readTree(rs.getString(4));
-					if ("COMPOSITE".equals(rs.getString(2))) {
+					if ("CUSTOM_KIND".equals(rs.getString(2))) {
+						kindsByUser.computeIfAbsent(user, k -> new ArrayList<>()).add(new CustomKind(rs.getObject(5, java.util.UUID.class),
+								condition.get("name").asString(), strings(condition, "phrases"),
+								!condition.has("following") || condition.get("following").asBoolean()));
+						byUser.computeIfAbsent(user, k -> new HashMap<>());
+					}
+					else if ("COMPOSITE".equals(rs.getString(2))) {
 						customByUser.computeIfAbsent(user, k -> new ArrayList<>())
 								.add(toRule(rs.getObject(5, java.util.UUID.class), rs.getString(3), condition));
 						byUser.computeIfAbsent(user, k -> new HashMap<>());
@@ -75,7 +82,8 @@ public class ProfileService {
 					}
 				});
 		Map<Long, Profile> out = new HashMap<>();
-		byUser.forEach((user, rules) -> out.put(user, toProfile(rules, customByUser.getOrDefault(user, List.of()))));
+		byUser.forEach((user, rules) -> out.put(user, toProfile(rules, customByUser.getOrDefault(user, List.of()),
+				kindsByUser.getOrDefault(user, List.of()))));
 		return out;
 	}
 
@@ -141,14 +149,81 @@ public class ProfileService {
 		return n > 0;
 	}
 
-	private Profile toProfile(Map<String, JsonNode> rules, List<CustomRule> custom) {
+	/**
+	 * Add a member's own kind of message (P67). The name can't reuse a built-in kind or another of their kinds; words are
+	 * parsed like keywords. New kinds are followed straight away.
+	 */
+	@Transactional
+	public CustomKind addCustomKind(long guildId, long userId, String rawName, String rawWords) {
+		String name = rawName == null ? "" : rawName.strip().replaceAll("\\s+", " ");
+		if (name.isEmpty() || name.length() > CustomKind.MAX_NAME) {
+			throw new UserError("A kind's name must be 1–" + CustomKind.MAX_NAME + " characters.");
+		}
+		String lower = name.toLowerCase(java.util.Locale.ROOT);
+		boolean builtIn = EventTypes.LABELS.entrySet().stream()
+				.anyMatch(e -> e.getKey().equalsIgnoreCase(name) || e.getValue().toLowerCase(java.util.Locale.ROOT).equals(lower));
+		if (builtIn) {
+			throw new UserError("“" + name + "” is already a built-in kind of message — tick it instead.");
+		}
+		List<CustomKind> existing = profile(guildId, userId).customKinds();
+		if (existing.stream().anyMatch(k -> k.name().equalsIgnoreCase(name))) {
+			throw new UserError("You already have a kind called “" + name + "”.");
+		}
+		if (existing.size() >= CustomKind.MAX_PER_MEMBER) {
+			throw new UserError("You can have at most " + CustomKind.MAX_PER_MEMBER + " kinds of your own. Remove one first.");
+		}
+		List<String> phrases = Keywords.parse(rawWords);
+		if (phrases.isEmpty()) {
+			throw new UserError("Add at least one word or phrase that means “" + name + "”.");
+		}
+		if (phrases.size() > CustomKind.MAX_PHRASES) {
+			throw new UserError("A kind can have at most " + CustomKind.MAX_PHRASES + " words or phrases.");
+		}
+		Map<String, Object> condition = new java.util.LinkedHashMap<>();
+		condition.put("name", name);
+		condition.put("phrases", phrases);
+		condition.put("following", true);
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		java.util.UUID id = jdbc.sql("""
+				insert into attention_rule (guild_id, user_id, kind, condition, action, weight)
+				values (?, ?, 'CUSTOM_KIND', ?::jsonb, 'BOOST', ?) returning rule_id""")
+				.params(guildId, userId, json.writeValueAsString(condition), EVENT_TYPE_WEIGHT).query(java.util.UUID.class).single();
+		audit.record(guildId, userId, "CUSTOM_KIND_ADDED", Map.of("phrases", phrases.size()));
+		return new CustomKind(id, name, phrases, true);
+	}
+
+	@Transactional
+	public boolean removeCustomKind(long guildId, long userId, java.util.UUID kindId) {
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		int n = jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = 'CUSTOM_KIND' and rule_id = ?")
+				.params(guildId, userId, kindId).update();
+		if (n > 0) {
+			audit.record(guildId, userId, "CUSTOM_KIND_REMOVED", Map.of());
+		}
+		return n > 0;
+	}
+
+	/** Which of the member's own kinds they follow; the rest are kept but don't match. Unknown ids are ignored. */
+	@Transactional
+	public void setFollowedCustomKinds(long guildId, long userId, Set<java.util.UUID> following) {
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		for (CustomKind k : profile(guildId, userId).customKinds()) {
+			jdbc.sql("""
+					update attention_rule set condition = jsonb_set(condition, '{following}', to_jsonb(?::boolean)), updated_at = now()
+					where guild_id = ? and user_id = ? and kind = 'CUSTOM_KIND' and rule_id = ?""")
+					.params(following.contains(k.id()), guildId, userId, k.id()).update();
+		}
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("custom_kinds_followed", following.size()));
+	}
+
+	private Profile toProfile(Map<String, JsonNode> rules, List<CustomRule> custom, List<CustomKind> kinds) {
 		Map<Long, Profile.ChannelLevel> channels = new HashMap<>();
 		strings(rules.get("CHANNEL/BOOST"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.HIGH));
 		strings(rules.get("CHANNEL/NEVER"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.IGNORE));
 		return new Profile(new LinkedHashSet<>(strings(rules.get("TOPIC/BOOST"), "topics")),
 				new LinkedHashSet<>(strings(rules.get("TOPIC/NEVER"), "topics")),
 				strings(rules.get("KEYWORD/BOOST"), "keywords"), strings(rules.get("KEYWORD/ALWAYS"), "keywords"),
-				channels, new LinkedHashSet<>(strings(rules.get("EVENT_TYPE/BOOST"), "event_types")), List.copyOf(custom));
+				channels, new LinkedHashSet<>(strings(rules.get("EVENT_TYPE/BOOST"), "event_types")), List.copyOf(custom), List.copyOf(kinds));
 	}
 
 	/**

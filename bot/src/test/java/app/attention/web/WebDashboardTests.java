@@ -126,6 +126,48 @@ class WebDashboardTests {
 	}
 
 	@Test
+	void memberAddsFollowsAndRemovesTheirOwnMessageKind() throws Exception {
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk());
+
+		String added = mvc.perform(post("/api/servers/{g}/member/custom-kinds", GUILD_ID).cookie(session)
+						.header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Customer complaints","words":"refund, chargeback, angry customer"}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.customKinds[0].name").value("Customer complaints"))
+				.andExpect(jsonPath("$.customKinds[0].phrases.length()").value(3))
+				.andExpect(jsonPath("$.customKinds[0].following").value(true))
+				.andReturn().getResponse().getContentAsString();
+		String kindId = added.replaceAll("(?s).*\"customKinds\":\\[\\{\"id\":\"([0-9a-f-]+)\".*", "$1");
+
+		// Save Message Kinds without the kind: built-in kinds saved, own kind unfollowed but kept.
+		mvc.perform(put("/api/servers/{g}/member/events", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"eventTypes":["INCIDENT","DEADLINE"],"customKindIds":[]}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.eventTypes.length()").value(2))
+				.andExpect(jsonPath("$.customKinds[0].following").value(false));
+
+		mvc.perform(post("/api/servers/{g}/member/custom-kinds", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Deadlines","words":"due"}"""))
+				.andExpect(status().isBadRequest());
+
+		mvc.perform(delete("/api/servers/{g}/member/custom-kinds/{k}", GUILD_ID, kindId).cookie(session)
+						.header("X-Requested-With", "AttentionWeb"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.customKinds.length()").value(0));
+	}
+
+	@Test
 	void serverListOnlyLooksUpServersTheSignedInPersonIsIn() throws Exception {
 		var elsewhere = List.of(new WebSessionService.OAuthGuild(777_777L, "Some other server", null, false));
 		mvc.perform(get("/api/servers").cookie(oauthSession(MEMBER_ID, elsewhere)))

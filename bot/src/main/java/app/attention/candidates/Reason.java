@@ -12,6 +12,8 @@ public enum Reason {
 	CUSTOM_RULE(0.85),
 	TOPIC(0.8),
 	CHANNEL_HIGH(0.8),
+	/** A word of one of the member's own kinds of message (P67). */
+	CUSTOM_KIND(0.8),
 	EVENT_TYPE(0.6),
 	EVERYONE_MENTIONED(0.3);
 

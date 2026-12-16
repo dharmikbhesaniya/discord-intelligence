@@ -9,12 +9,13 @@
 | **Explainable** | Every decision is stored with its reasons; **Why?** explains it in plain words |
 | **Quiet** | About 4.5 % of messages are worth a push; push precision is 0.902, against 0.515 for a keyword bot |
 | **Fast** | Decisions in ~5 ms; DMs about 1–3 s after posting, live |
-| **Flexible criteria** | Topics (built-in and server-defined), keywords, channels, kinds of message, own rules (words + topics + kinds + channels), *Alert me like this*, *Describe in words* |
+| **Flexible criteria** | Topics (built-in and server-defined), keywords, channels, kinds of message, own message kinds (name + words), own rules (words + topics + kinds + channels), *Alert me like this*, *Describe in words* |
 | **Respects people's time** | Quiet hours, hourly limit, delivery modes, digest, no double pings, one DM per 5 s with combined updates |
 | **Privacy by design** | Encrypted, short-lived text; deleted on delete; `/attention forget`; logs without content; redacted text for the optional AI |
 | **Works without AI** | Rules decide; the AI is optional, admin-approved, time-limited and fail-safe |
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
+| **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
 | **Well tested** | 273 automated tests on a real database; contract cross-checked in two languages; 103-case manual plan |
 
 ## 6.2 Cons (weaknesses)
@@ -23,7 +24,9 @@
 |---|---|---|
 | **Members must opt in** | Value only for people who set it up | Short setup; *Alert me like this* to learn by example |
 | **DMs only** | Notifications arrive as DMs, not as native Discord notifications | Native track (B) would fix this; digest reduces DM volume |
-| **Rule-based language understanding** | Understands words and patterns, not meaning; urgency is right 31/40 on held-out cases | Optional AI model; members' feedback; own rules |
+| **Rule-based language understanding** | Understands words and patterns, not meaning. Held-out urgency is 33/40; new tricky phrasings are right about 79 % of the time (fresh holdout2 11/14) | Optional AI model; members' feedback; own rules; re-tune on real messages from the server |
+| **Crowd confirmation needs replies or threads** | People who confirm with a plain message in the channel (not a reply) aren't counted | Encourage replies or threads for incidents; the suspected incident is still in the inbox |
+| **Cross-posts merge identical text** | Two genuinely separate events with identical wording (6+ words) within an hour count as one | Rare in practice; the second one is in the inbox |
 | **"Describe in words" is a keyword parser** | Long or subtle sentences may produce a rough draft | The draft is always shown for editing; quotes give exact phrases |
 | **A topic, channel or followed kind alone doesn't interrupt** | Calm matching messages go to the inbox or digest, which can surprise users | By design (quiet); always keywords and *notify* rules force a DM; explained in **Why?** |
 | **Same incident within 15 minutes is merged** | A second, different problem in the same channel shortly after may not DM again | Escalation still re-notifies; inbox shows it |

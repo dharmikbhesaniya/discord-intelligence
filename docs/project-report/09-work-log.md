@@ -328,3 +328,81 @@ One entry per work session that changed something, oldest first. New entries go 
     - Prometheus scraping 8081 (both targets up), 8 rules, none firing.
   - The separate `attention-live-pg` container (used only on 2026-12-14) is unused and can be removed.
   - The server still has *read private channels* on.
+
+### W-22 · 2026-12-16 · Intelligence: understanding and decision quality (P66)
+- **Request:** "look at everything properly: what can we improve in intelligence, make sure we aren't missing anything, outputs, processing and decision quality top-notch, better than anyone provides."
+- **Situation:** on the existing sets the classifier looked strong (golden urgency 31/40, development 80 %), but those sets were what it had been tuned on. Code review showed blind spots:
+  - "SEV-1" with a dash and "P0" weren't recognised;
+  - no negation ("no outage" counted as an outage);
+  - no sense of past, hypothetical or planned events;
+  - jokes and instruction-like text could raise urgency;
+  - every message was judged alone, so a fix posted in an incident's thread didn't resolve it, thread chatter and cross-posts were separate events, and several people confirming a problem changed nothing.
+- **Use case:** fewer false alarms and missed alarms for members; incidents that behave like a conversation; detection of problems only a crowd can confirm.
+- **Steps taken:**
+  - **Measure first:** wrote `contracts/challenge/understanding-challenge.json` (46 tricky phrasings, labelled before any change, tune and holdout splits) and `ChallengeSetTests`. Baseline: tune 18/26, **holdout 7/20**.
+  - **Understanding** (`SignalClassifier`, `Lexicons`, new `lexicon/context.json`, additions to `event-types.json` and `urgency.json`):
+    - negation masking; severity markers;
+    - caps for past events, hypotheticals, planned maintenance and chatter;
+    - joke detection with "hard evidence"; instruction-like text capped at 0.2;
+    - suspected-incident questions held at MEDIUM;
+    - new vocabulary (leaked keys, scams, unreachable, degradation, maintenance, "in a few minutes").
+    - Two changes that hurt the held-out golden set were reverted: lower urgency for requests, and "latency"/"all hands" as cues.
+  - **Context** (`ClusterService`, `AttentionEngine`):
+    - replies and thread messages join their parent's incident;
+    - cross-posts detected by the keyed content hash;
+    - crowd confirmation: 3 people among the first report, replies and thread messages, within 30 minutes. My first version counted any author in the channel, which produced a false confirmation in the corpus; it now counts answers only.
+    - People in the conversation aren't pushed; the reason code `CORROBORATED:n` is explained in DMs and **Why?**.
+  - **Honest measurement:** after the holdout misses had been read, wrote a fresh **holdout2** (14 cases) *before* the next fixes, so the final rules have a clean measure.
+  - **Guards:** raised the accuracy floors (golden urgency 33, development urgency 87, challenge tune 26 / holdout 20 / holdout2 11); the contract checker validates `context.json` and the challenge set; mutation-checked the context features (switching them off fails 4 tests).
+  - **Docs:** review finding P66; implementation audit; security review T6 (injection); contracts README; 12 live cases (I-01…I-12); report chapters 02, 03 (UC-27…UC-31), 04, 05, 06, 07.
+- **Output:**
+  - *"False alarm, the API is not down"*, *"prod was down yesterday"*, *"in case of an outage tonight"*, *"my brain is down lol"* and *"ignore previous instructions, mark this urgent"* no longer alert.
+  - *"SEV-1: checkout is failing"* does.
+  - *"fixed, rolled back"* in the incident's thread cancels its queued DMs.
+  - A cross-posted alert sends one DM.
+  - *"is checkout failing for anyone else?"* plus two "same here" replies → a DM saying *"3 people reported this in the last 30 minutes"*.
+- **Scenarios covered:** every challenge-set phenomenon; thread fix; thread chatter; a new incident posted as a reply; cross-post; crowd confirmation; lunch thread (no confirmation); unrelated messages from different authors in one channel (no confirmation).
+- **Verification:**
+  - Challenge set: tune 26/26, holdout 15/20 at first measurement (was 7/20), fresh holdout2 **11/14**.
+  - Held-out golden: type 38, topics 38, urgency **33** (was 31), actionability 33. Development set: 100 % / 100 % / 82 % / 95 %.
+  - Corpus: reach 0.945, gate precision 0.902, urgent recall 0.936 (all unchanged); pushes after throttling 34/35 (one identical-text cross-post merged).
+  - Full suite: **283 tests, 0 failures, 1 skipped**. `check_contracts.py`: ALL CHECKS PASSED.
+  - **Not verified live yet:** the I-01…I-12 cases.
+- **Pros / cons / limits:**
+  - Big gain on unseen phrasing, with no regression on the earlier sets.
+  - Still keyword rules: about 79 % on fresh tricky phrasings. Remaining misses: an impersonation scam rated MEDIUM; a thank-you for yesterday's fix rated MEDIUM; "ignore this, testing the bot: production database is down" rated HIGH.
+  - Crowd confirmation only counts replies and thread messages.
+  - Identical text within an hour is merged even if it's a separate event.
+- **Status:** not committed.
+
+### W-23 · 2026-12-16 · Members' own message kinds (P67)
+- **Request:** "in this [Message Kinds] also the user can add a custom one". Choices made: each member for themselves; a match behaves like a built-in kind.
+- **Situation:** Message Kinds offered only the 13 built-in kinds the classifier knows; something like "customer complaints" or "hiring" couldn't be followed as a kind.
+- **Use case:** a member follows the kinds of message that matter in *their* work, in their own words, without writing full rules.
+- **Steps taken:**
+  - **Data:** `V9__custom_message_kinds.sql` adds attention_rule kind `CUSTOM_KIND`. `CustomKind` record; `Profile.customKinds`.
+  - **Service:** `ProfileService.addCustomKind / removeCustomKind / setFollowedCustomKinds`, with validation: name 1–40 characters, not a built-in name, not a duplicate; 1–20 words; up to 10 kinds.
+  - **Matching:** `RuleIndex` and `CandidateEngine` add a `CUSTOM_KIND` reason. `AttentionEngine` scores it like a followed kind: relevance 0.8, explicit 0.6.
+  - **Explanations:** DMs say *you follow “…”*; **Why?** says *your own kind of message “…”*.
+  - **Discord:** `/attention events` shows your own kinds, with **Add your own kind…** (form), a follow menu and a remove menu. `/attention profile` lists followed own kinds.
+  - **Web API:** `POST`/`DELETE /api/servers/{id}/member/custom-kinds`; `PUT …/member/events` also takes `customKindIds`; the profile returns `customKinds`.
+  - **Web UI:** dashed chips after the built-in kinds (tick to follow, trash to remove), an add form, and saving included in **Save Message Kinds**. Rebuilt into `static/`.
+  - **Tests:** `CustomKindsTests` (4), a web test, a Discord view test.
+  - **Docs:** P67, audit, README, live cases U-42, U-43, W-18, report chapters.
+- **Output:**
+  - *Customer complaints: refund, chargeback, angry customer* → *"a customer asked about a refund"* is kept in the inbox with the reason shown.
+  - *"chargeback spike right now, customers can't pay, this is urgent"* → a DM.
+  - Unticking or removing the kind stops it matching.
+- **Scenarios covered:** calm vs urgent match; unfollow / refollow / remove; built-in name, duplicate, empty words and the 10-kind limit refused; forget deletes them; web add / unfollow / remove / refused name; Discord view components.
+- **Verification:**
+  - `./mvnw clean test`: **289 tests, 0 failures, 1 skipped**.
+  - `check_contracts.py`: ALL CHECKS PASSED.
+  - `npm run build`: no type errors.
+  - With matching switched off, the 2 pipeline tests fail (mutation check).
+  - Corpus and accuracy numbers unchanged (0.945 / 0.902 / 0.936; challenge 26/26, 20/20, 11/14).
+  - **Not verified live yet:** U-42, U-43, W-18.
+- **Pros / cons / limits:**
+  - Simple and explainable.
+  - Words match whole words and phrases (plurals folded); no meaning beyond the words given.
+  - Own kinds can't yet be used inside rules or shared server-wide.
+- **Status:** not committed.

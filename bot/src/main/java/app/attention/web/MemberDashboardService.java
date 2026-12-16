@@ -194,7 +194,37 @@ class MemberDashboardService {
 		enrollments.requireEnrolled(guildId, session.userId());
 		profiles.setEventTypes(guildId, session.userId(),
 				req.eventTypes() == null ? Set.of() : new LinkedHashSet<>(req.eventTypes()));
+		if (req.customKindIds() != null) {
+			Set<UUID> follow = new LinkedHashSet<>();
+			req.customKindIds().forEach(raw -> follow.add(parseUuid(raw, "kind")));
+			profiles.setFollowedCustomKinds(guildId, session.userId(), follow);
+		}
 		return toProfileDto(profiles.profile(guildId, session.userId()));
+	}
+
+	ProfileDto addCustomKind(WebSession session, long guildId, AddCustomKindRequest req) {
+		guard.requireMember(guildId, session.userId());
+		enrollments.requireEnrolled(guildId, session.userId());
+		profiles.addCustomKind(guildId, session.userId(), req == null ? null : req.name(), req == null ? null : req.words());
+		return toProfileDto(profiles.profile(guildId, session.userId()));
+	}
+
+	ProfileDto removeCustomKind(WebSession session, long guildId, String rawKindId) {
+		guard.requireMember(guildId, session.userId());
+		enrollments.requireEnrolled(guildId, session.userId());
+		if (!profiles.removeCustomKind(guildId, session.userId(), parseUuid(rawKindId, "kind"))) {
+			throw new WebExceptions.NotFoundException("Kind not found.");
+		}
+		return toProfileDto(profiles.profile(guildId, session.userId()));
+	}
+
+	private static UUID parseUuid(String raw, String what) {
+		try {
+			return UUID.fromString(raw == null ? "" : raw.strip());
+		}
+		catch (IllegalArgumentException e) {
+			throw new UserError("Invalid " + what + " id.");
+		}
 	}
 
 	EnrollmentDto saveNotifications(WebSession session, long guildId, NotificationsRequest req) {
@@ -347,7 +377,8 @@ class MemberDashboardService {
 		p.channels().forEach((id, level) -> (level == Profile.ChannelLevel.HIGH ? high : ignored).add(String.valueOf(id)));
 		return new ProfileDto(List.copyOf(p.topics()), List.copyOf(p.mutedTopics()), List.copyOf(p.keywords()),
 				List.copyOf(p.alwaysKeywords()), high, ignored, List.copyOf(p.eventTypes()),
-				p.rules().stream().map(MemberDashboardService::toRuleDto).toList());
+				p.rules().stream().map(MemberDashboardService::toRuleDto).toList(),
+				p.customKinds().stream().map(k -> new CustomKindDto(k.id().toString(), k.name(), k.phrases(), k.following())).toList());
 	}
 
 	private static CustomRuleDto toRuleDto(CustomRule r) {

@@ -53,6 +53,8 @@ final class Explanations {
 				case "EVERYONE_MENTIONED" -> matched.add("@everyone");
 				case "CUSTOM_NOTIFY" -> matched.add("your rule **" + detail + "** (notify right away)");
 				case "CUSTOM_RULE" -> matched.add("your rule **" + detail + "**");
+				case "CUSTOM_KIND" -> matched.add("your own kind of message **" + detail + "**");
+				case "CORROBORATED" -> because.add(detail + " different people reported the same problem within 30 minutes, so it was treated as a confirmed incident");
 				case "SHARED_ALERT" -> because.add("your server's admins share urgent alerts from this channel with a role you have");
 				default -> {
 					String text = CODES.get(kv[0]);

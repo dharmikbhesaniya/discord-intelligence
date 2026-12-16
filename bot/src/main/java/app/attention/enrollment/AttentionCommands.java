@@ -155,8 +155,8 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 			}
 			case "events" -> {
 				enrollments.requireEnrolled(g, u);
-				event.reply(new MessageCreateBuilder().setContent("**Kinds of messages** you care about:")
-						.setComponents(ActionRow.of(eventMenu("events", profiles.profile(g, u).eventTypes()))).build())
+				Profile p = profiles.profile(g, u);
+				event.reply(new MessageCreateBuilder().setContent(eventsText(p)).setComponents(eventsRows(p)).build())
 						.setEphemeral(true).queue();
 			}
 			case "notifications" -> {
@@ -192,6 +192,17 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 		Set<String> values = new LinkedHashSet<>(event.getValues());
 		SetupDrafts.Key key = new SetupDrafts.Key(g, u);
 		switch (id.action()) {
+			case "kinds-follow" -> {
+				enrollments.requireEnrolled(g, u);
+				profiles.setFollowedCustomKinds(g, u, values.stream().map(java.util.UUID::fromString).collect(Collectors.toSet()));
+				reply(event, saved("Your own kinds you follow", profiles.profile(g, u).customKinds().stream()
+						.filter(k -> values.contains(k.id().toString())).map(app.attention.profile.CustomKind::name).toList()));
+			}
+			case "kind-remove" -> {
+				enrollments.requireEnrolled(g, u);
+				boolean removed = profiles.removeCustomKind(g, u, java.util.UUID.fromString(values.iterator().next()));
+				reply(event, removed ? "Removed. Run `/attention events` to see the rest." : "That kind was already gone.");
+			}
 			case "setup-topics" -> { drafts.update(key, values, null, null); event.deferEdit().queue(); }
 			case "setup-events" -> { drafts.update(key, null, values, null); event.deferEdit().queue(); }
 			case "setup-mode" -> { drafts.update(key, null, null, mode(values)); event.deferEdit().queue(); }
@@ -246,6 +257,10 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 		long g = event.getGuild().getIdLong();
 		long u = event.getUser().getIdLong();
 		switch (id.action()) {
+			case "kind-add" -> {
+				enrollments.requireEnrolled(g, u);
+				event.replyModal(customKindModal()).queue();
+			}
 			case "setup-save" -> {
 				SetupDrafts.Draft d = drafts.take(new SetupDrafts.Key(g, u));
 				if (d == null || d.topics().isEmpty()) {
@@ -279,6 +294,12 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 		long g = event.getGuild().getIdLong();
 		long u = event.getUser().getIdLong();
 		switch (id.action()) {
+			case "kind-modal" -> {
+				enrollments.requireEnrolled(g, u);
+				var k = profiles.addCustomKind(g, u, value(event, "name"), value(event, "words"));
+				reply(event, "Saved your own kind **" + k.name() + "** (" + String.join(", ", k.phrases()) + ").\n"
+						+ "Messages with these words now count like a kind you follow: relevant to you, and urgency decides DM, digest or inbox.");
+			}
 			case "keywords" -> {
 				enrollments.requireEnrolled(g, u);
 				List<String> watch = Keywords.parse(value(event, "watch"));
@@ -297,6 +318,61 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 	}
 
 	// ------------------------------------------------------------------ views
+
+	/** The text of `/attention events`: built-in kinds via the menu, plus the member's own kinds (P67). */
+	static String eventsText(Profile p) {
+		StringBuilder sb = new StringBuilder("**Kinds of messages** you care about.");
+		if (p.customKinds().isEmpty()) {
+			sb.append("\nMissing one? **Add your own kind…** with the words that mean it, e.g. *Customer complaints: refund, chargeback, angry customer*.");
+		}
+		else {
+			sb.append("\n**Your own kinds:**");
+			for (var k : p.customKinds()) {
+				sb.append("\n• ").append(k.following() ? "✅ " : "⬜ ").append(k.name()).append(" — ").append(String.join(", ", k.phrases()));
+			}
+		}
+		return sb.toString();
+	}
+
+	static List<ActionRow> eventsRows(Profile p) {
+		List<ActionRow> rows = new ArrayList<>(List.of(ActionRow.of(eventMenu("events", p.eventTypes()))));
+		if (!p.customKinds().isEmpty()) {
+			List<SelectOption> options = p.customKinds().stream()
+					.map(k -> SelectOption.of(cut(k.name(), 100), k.id().toString()).withDescription(cut(String.join(", ", k.phrases()), 100)))
+					.toList();
+			rows.add(ActionRow.of(StringSelectMenu.create(CustomId.of(PREFIX, "kinds-follow"))
+					.setPlaceholder("Your own kinds you follow")
+					.addOptions(options)
+					.setDefaultValues(p.customKinds().stream().filter(app.attention.profile.CustomKind::following).map(k -> k.id().toString()).toList())
+					.setRequiredRange(0, options.size())
+					.build()));
+			rows.add(ActionRow.of(StringSelectMenu.create(CustomId.of(PREFIX, "kind-remove"))
+					.setPlaceholder("Remove one of your kinds…")
+					.addOptions(options)
+					.setRequiredRange(1, 1)
+					.build()));
+		}
+		if (p.customKinds().size() < app.attention.profile.CustomKind.MAX_PER_MEMBER) {
+			rows.add(ActionRow.of(Button.secondary(CustomId.of(PREFIX, "kind-add"), "Add your own kind…")));
+		}
+		return rows;
+	}
+
+	static Modal customKindModal() {
+		return Modal.create(CustomId.of(PREFIX, "kind-modal"), "Your own kind of message")
+				.addComponents(
+						Label.of("Name", TextInput.create("name", TextInputStyle.SHORT)
+								.setRequiredRange(1, app.attention.profile.CustomKind.MAX_NAME)
+								.setPlaceholder("e.g. Customer complaints").build()),
+						Label.of("Words that mean it (comma or one per line)", TextInput.create("words", TextInputStyle.PARAGRAPH)
+								.setRequiredRange(2, 800)
+								.setPlaceholder("e.g. refund, chargeback, angry customer").build()))
+				.build();
+	}
+
+	private static String cut(String s, int max) {
+		return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+	}
 
 	/**
 	 * One menu shows either the built-in or the server's topics; saving it keeps the member's choices from the other
@@ -393,7 +469,8 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 				.formatted(e.status() == Enrollment.Status.PAUSED ? "paused" : "active",
 						list(p.topics()), list(p.mutedTopics()), list(p.keywords()), list(p.alwaysKeywords()),
 						list(channels(p, Profile.ChannelLevel.HIGH)), list(channels(p, Profile.ChannelLevel.IGNORE)),
-						list(p.eventTypes().stream().map(EventTypes.LABELS::get).toList()),
+						list(java.util.stream.Stream.concat(p.eventTypes().stream().map(EventTypes.LABELS::get),
+								p.customKinds().stream().filter(app.attention.profile.CustomKind::following).map(k -> k.name() + " (your own)")).toList()),
 						p.rules().isEmpty() ? "none (add with `/attention rules`)" : p.rules().size() + " — see `/attention rules`",
 						shortLabel(e.deliveryMode()),
 						e.digestTime(), e.timezone(), e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap());

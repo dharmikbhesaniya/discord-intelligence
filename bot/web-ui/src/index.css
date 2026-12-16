@@ -709,3 +709,32 @@ tr:last-child td {
   background: var(--success-soft);
   color: #bbf7d0;
 }
+
+/* A member's own message kinds: chip + small remove button */
+.chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chip-own {
+  border-style: dashed;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #9aa3b8);
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+}

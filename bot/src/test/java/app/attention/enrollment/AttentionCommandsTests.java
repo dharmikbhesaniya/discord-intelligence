@@ -47,4 +47,15 @@ class AttentionCommandsTests {
 			assertThat(AttentionCommands.shortLabel(m)).isNotBlank().doesNotContain("—");
 		}
 	}
+
+	@Test
+	void eventsViewOffersOwnKindsToFollowRemoveAndAdd() {
+		var kind = new app.attention.profile.CustomKind(java.util.UUID.randomUUID(), "Customer complaints", List.of("refund", "chargeback"), true);
+		Profile p = new Profile(Set.of(), Set.of(), List.of(), List.of(), java.util.Map.of(), Set.of("INCIDENT"), List.of(), List.of(kind));
+		assertThat(AttentionCommands.eventsText(p)).contains("Your own kinds", "Customer complaints — refund, chargeback");
+		var ids = AttentionCommands.eventsRows(p).stream().flatMap(r -> r.getComponents().stream())
+				.map(c -> ((net.dv8tion.jda.api.components.ActionComponent) c).getCustomId()).toList();
+		assertThat(ids).containsExactly("attn:events", "attn:kinds-follow", "attn:kind-remove", "attn:kind-add");
+		assertThat(AttentionCommands.eventsText(Profile.empty())).contains("Add your own kind");
+	}
 }

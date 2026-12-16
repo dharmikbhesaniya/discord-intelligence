@@ -46,7 +46,8 @@ Discord gateway event
           → journal row (encrypted text if anyone in the server opted in)
   → attention (urgent or normal lane, virtual threads; a sweeper picks up anything missed)
       → understanding: kind, topics, urgency, actionability, confidence (rules; AI only if unsure and allowed)
-      → cluster: same incident within a time window → one cluster (cooldown, resolution)
+      → cluster: replies/threads join their incident, cross-posts join the first copy, else same channel+kind in a
+                 time window; crowd confirmation (3 people in the conversation) → confirmed incident; resolution, reopening
       → candidates: members whose own settings match → minus muted/ignored/never → access check #1
       → decision per candidate (score + rules) → stored with reasons
       → urgent DM → outbox row (same transaction)
@@ -81,7 +82,7 @@ The policy lives in a language-neutral file (`bot/contracts/policy/policy-v1.jso
 | `guild_topic` | server-defined topics and their words |
 | `guild_alert_share` | admin-approved sharing: channel → role |
 | `member_enrollment` | opt-in status, delivery mode, digest time, time zone, quiet hours, hourly cap, DM availability |
-| `attention_rule` | members' settings as explicit rules (topics, keywords, channels, kinds) and own rules (kind COMPOSITE) |
+| `attention_rule` | members' settings as explicit rules (topics, keywords, channels, kinds) and own rules (kind COMPOSITE); members' own message kinds (kind CUSTOM_KIND, V9) |
 | `source_event` | message journal: one row per revision, encrypted text with expiry |
 | `event_cluster` | incidents grouped over time, resolved state |
 | `decision` | one per member per message revision: outcome, score, components, reason codes |
@@ -95,6 +96,8 @@ The policy lives in a language-neutral file (`bot/contracts/policy/policy-v1.jso
 - **Lexicons** (`bot/contracts/lexicon/`): cue phrases per kind of message, with urgency and actionability priors and negative cues; urgency terms and dampeners; topic terms.
 - **Tokenizer:** lowercase, split on non-letters, light plural folding, matched identically on messages and rules.
 - **Tuning:** rules were tuned on a separate development set (106 labelled messages) and measured on a held-out golden set (40) that was never used for tuning.
+- **Context rules** (`lexicon/context.json`, P66): negation masking over a 3-word window; severity markers (SEV-1, P0); caps for past events, plans and hypotheticals, planned maintenance and chatter; jokes without hard evidence become chatter; instruction-like text is capped at 0.2; incident questions are *suspected* (MEDIUM) until confirmed.
+- **Challenge set** (`contracts/challenge/`, 60 cases): tricky phrasings labelled *before* tuning, in three splits: *tune*, *holdout* (looked at only once, after tuning), and a fresh *holdout2* written later to measure the final rules honestly.
 
 ## 4.7 Configuration
 

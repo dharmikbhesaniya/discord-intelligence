@@ -82,15 +82,18 @@ public class AttentionEngine {
 				return 0;
 			}
 			boolean edit = "EDIT".equals(m.op());
-			EventSignals s = signals;
-			ClusterService.Assignment assigned = clusters.assign(m, s);
+			ClusterService.Assignment assigned = clusters.assign(m, signals);
+			// Crowd confirmation: several people confirmed a suspected incident ("same here", "me too"). Judge this message as
+			// that incident at full urgency, and match members against the first report's words too.
+			EventSignals s = assigned.confirmed() ? confirmedSignals(assigned, signals) : signals;
+			String matchText = assigned.confirmed() ? rootText(assigned).map(t -> m.text() + "\n" + t).orElse(m.text()) : m.text();
 			if (!journal.markProcessed(m.eventId(), json.writeValueAsString(s), assigned.clusterId())) {
 				status.setRollbackOnly();                                    // another worker got there first
 				return 0;
 			}
 			ClusterService.Assignment[] clusterRef = { assigned };
 			CandidateResult result = candidates.candidates(new CandidateInput(m.guildId(), m.channelId(), m.threadId(), m.authorId(),
-					m.text(), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType()));
+					matchText, m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType()));
 			// Members whose rules matched but who can't open the channel (V-AUTH-02..04): counted so live checks can tell
 			// "blocked by permissions" apart from "nothing matched".
 			meters.counter("attention.candidates.no_access").increment(result.denied());
@@ -102,16 +105,23 @@ public class AttentionEngine {
 				var prev = journal.previousUrgencyAndSeverity(m.messageId(), m.revision());
 				boolean severeNow = EventSignals.SEVERE.contains(s.eventType());
 				if (prev.isPresent() && (s.urgency() >= prev.get()[0] + 0.2 || (severeNow && prev.get()[1] == 0))) {
-					clusterRef[0] = new ClusterService.Assignment(assigned.clusterId(), true, assigned.resolved());
+					clusterRef[0] = assigned.withEscalation(true);
 				}
 				delivery.cancelSuperseded(m.messageId(), m.eventId());        // F5: an unsent DM for an older revision is replaced
 				alreadyNotified = delivery.notifiedAbout(m.messageId());
 			}
 			int written = 0;
+			java.util.Set<Long> inConversation = assigned.confirmed() ? assigned.reporters() : java.util.Set.of();
 			for (Candidate c : result.selected()) {
+				if (inConversation.contains(c.userId())) {
+					continue;                                                // they reported it; no need to tell them
+				}
 				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), null);
 			}
 			for (Candidate c : result.overflow()) {
+				if (inConversation.contains(c.userId())) {
+					continue;
+				}
 				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()), null);
 			}
 			// P64: members whose own rules matched but who can't open the channel hear about it only if an admin shared
@@ -145,14 +155,14 @@ public class AttentionEngine {
 		for (Candidate.Match match : c.matches()) {
 			relevance = Math.max(relevance, switch (match.reason()) {
 				case MENTIONED, CUSTOM_NOTIFY -> 1.0;
-				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH, CUSTOM_RULE -> 0.8;
+				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH, CUSTOM_RULE, CUSTOM_KIND -> 0.8;
 				case EVERYONE_MENTIONED -> 0.3;
 				default -> 0;
 			});
 			explicit = Math.max(explicit, switch (match.reason()) {
 				case ALWAYS_KEYWORD, CUSTOM_NOTIFY -> 1.0;
 				case KEYWORD, CUSTOM_RULE -> 0.8;
-				case EVENT_TYPE, CHANNEL_HIGH -> 0.6;                         // both are choices the member made explicitly
+				case EVENT_TYPE, CHANNEL_HIGH, CUSTOM_KIND -> 0.6;            // choices the member made explicitly (a followed kind)
 				default -> 0;
 			});
 		}
@@ -198,6 +208,9 @@ public class AttentionEngine {
 				reasons.add("EDIT_ALREADY_NOTIFIED");
 			}
 		}
+		if (cluster.confirmed()) {
+			reasons.add("CORROBORATED:" + cluster.reporters().size());
+		}
 		if (sharedRole != null) {
 			if (outcome != Outcome.IMMEDIATE) {
 				return 0;                                                      // only urgent alerts are shared; no inbox/digest for a hidden channel
@@ -227,6 +240,24 @@ public class AttentionEngine {
 					sharedRole != null ? "SHARED" : update ? "UPDATE" : "DM");
 		}
 		return 1;
+	}
+
+	/** The first report's understanding, raised to full urgency because several people confirmed it. */
+	private EventSignals confirmedSignals(ClusterService.Assignment a, EventSignals own) {
+		EventSignals root = a.rootEventId() == null ? null : jdbc.sql("select signals::text from source_event where event_id = ? and signals is not null")
+				.param(a.rootEventId()).query(String.class).optional().map(j -> json.readValue(j, EventSignals.class)).orElse(null);
+		String type = root != null ? root.eventType() : a.clusterType();
+		java.util.List<String> topics = new java.util.ArrayList<>(own.topics());
+		if (root != null) {
+			root.topics().stream().filter(t -> !topics.contains(t)).forEach(topics::add);
+		}
+		double significance = root != null ? root.significance() : own.significance();
+		return new EventSignals(type, topics, 1.0, Math.max(own.actionability(), root != null ? root.actionability() : 0),
+				Math.max(significance, own.significance()), Math.max(0.8, own.confidence()), own.source() + "+crowd");
+	}
+
+	private java.util.Optional<String> rootText(ClusterService.Assignment a) {
+		return a.rootEventId() == null ? java.util.Optional.empty() : journal.find(a.rootEventId()).map(JournaledMessage::text);
 	}
 
 	/** An always-notify keyword or the member's own "notify me right away" rule. */

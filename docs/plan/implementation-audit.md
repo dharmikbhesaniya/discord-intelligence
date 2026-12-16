@@ -91,8 +91,11 @@ R1–R11: all ✅ through the evidence above. R11 (Discord limits and policy) is
 | 1 h soak, memory stable | 363,000 messages; heap flat (avg 64 → 65 MiB), 0 lost | benchmark report |
 | Pushes ≤ 15 % of messages per persona | ≤ 0.6 % pushed, 4.5 % push-worthy | `CorpusPipelineTests` |
 | Need-to-know reached | **94.5 %** | `CorpusPipelineTests` |
-| Understanding (held-out golden, 40) | type 38, topics 38, urgency 31, actionability 33 | `GoldenUnderstandingTests` |
-| Understanding (development, 106) | 100 % / 100 % / 80 % / 95 % | `DevSetTests` |
+| Understanding (held-out golden, 40) | type 38, topics 38, urgency **33** (was 31), actionability 33 | `GoldenUnderstandingTests` |
+| Understanding (development, 106) | 100 % / 100 % / **82 %** / 95 % | `DevSetTests` |
+| Understanding (challenge, 60 tricky phrasings) | tune 26/26; holdout 15/20 when first measured (was 7/20), fresh holdout2 **11/14** | `ChallengeSetTests` |
+| Conversation context (replies/threads, cross-posts, crowd confirmation) | ✅ | `ConversationContextTests` (P66) |
+| Members' own message kinds | ✅ | `CustomKindsTests`, `WebDashboardTests`, `AttentionCommandsTests` (P67) |
 
 ## 7. Not verifiable here (needs you / a live server)
 

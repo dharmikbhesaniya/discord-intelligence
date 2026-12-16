@@ -45,6 +45,7 @@ public class CandidateEngine {
 				case ALWAYS -> add(found, t.userId(), Reason.ALWAYS_KEYWORD, t.label());
 				case RULE_PHRASE -> rulePhrases.computeIfAbsent(t.rule(), r -> new HashSet<>()).add(t.label());
 				case RULE_TOPIC -> ruleTopics.add(t.rule());
+				case CUSTOM_KIND -> add(found, t.userId(), Reason.CUSTOM_KIND, t.label());
 			}
 		}
 		Set<Integer> rulesToCheck = new java.util.TreeSet<>(index.structuralRules);

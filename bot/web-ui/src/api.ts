@@ -123,11 +123,23 @@ export const api = {
       body: JSON.stringify({ highChannelIds, ignoredChannelIds }),
     }),
 
-  saveEvents: (guildId: string, eventTypes: string[]) =>
+  saveEvents: (guildId: string, eventTypes: string[], customKindIds: string[]) =>
     request<MemberProfile>(`/api/servers/${encodeURIComponent(guildId)}/member/events`, {
       method: 'PUT',
-      body: JSON.stringify({ eventTypes }),
+      body: JSON.stringify({ eventTypes, customKindIds }),
     }),
+
+  addCustomKind: (guildId: string, name: string, words: string) =>
+    request<MemberProfile>(`/api/servers/${encodeURIComponent(guildId)}/member/custom-kinds`, {
+      method: 'POST',
+      body: JSON.stringify({ name, words }),
+    }),
+
+  removeCustomKind: (guildId: string, kindId: string) =>
+    request<MemberProfile>(
+      `/api/servers/${encodeURIComponent(guildId)}/member/custom-kinds/${encodeURIComponent(kindId)}`,
+      { method: 'DELETE' }
+    ),
 
   saveNotifications: (
     guildId: string,

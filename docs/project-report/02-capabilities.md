@@ -56,7 +56,7 @@ Members who never opted in are never considered, and their user ids are not even
 | Topics to watch / mute | `/attention topics` | 23 built-in topics (backend, api, redis, postgres, kubernetes, aws, deploy, ci, monitoring, security, frontend, design, ui, accessibility, release, roadmap, customer, community, moderation, hackathon, events, hiring, meeting), plus the server's own topics in two extra menus; up to 25 | Watched: the message counts as relevant (R = 0.8). Muted: **never** notified, beats everything |
 | Keywords | `/attention keywords` | *Watch* and *Always notify me for*; comma or line separated; 2–64 characters each; up to 100 | Watch: relevant, adds explicit strength 0.8. Always: **pushed right away** (except paused/muted/ignored) |
 | Channels | `/attention channels` | *Important* and *Ignored*, up to 25 each; only channels the member can see right now | Important: relevant (0.8) and explicit (0.6). Ignored: **never** notified |
-| Kinds of message | `/attention events` | Incidents & outages, Security alerts, Requests to me / reviews, Tasks & assignments, Deadlines, Decisions, Meetings & schedule changes, Releases & deploys, Announcements, Events, Questions, Discussions, Social chatter | Explicit strength 0.6. A critical incident or security alert in a followed kind counts as relevant even without a topic |
+| Kinds of message | `/attention events` | Incidents & outages, Security alerts, Requests to me / reviews, Tasks & assignments, Deadlines, Decisions, Meetings & schedule changes, Releases & deploys, Announcements, Events, Questions, Discussions, Social chatter | Explicit strength 0.6. A critical incident or security alert in a followed kind counts as relevant even without a topic **Your own kinds (P67):** add a name and the words that mean it (e.g. *Customer complaints: refund, chargeback, angry customer*), up to 10, then follow or unfollow them like built-in kinds; a match counts as relevant (0.8) with explicit 0.6, and urgency decides DM, digest or inbox |
 | Delivery mode | `/attention notifications` | **Immediate**; **Important only** (pushes only critical alerts and always keywords/rules); **Digest only** (one summary a day, except critical alerts); **Quiet** (never pushes; everything to the inbox) | See §2.8 |
 | Digest time, time zone | same | 24 h time, IANA zone (e.g. Asia/Kolkata) | One digest DM a day at that local time |
 | Quiet hours | same | e.g. `23:00-08:00`, overnight allowed, empty = none | Non-critical pushes wait for the digest |
@@ -140,8 +140,19 @@ How:
   - Plural folding ("deploys" = "deploy").
   - Negative cues ("incident review", "drill" don't mean an incident).
   - Emoji and symbol cues.
-  - Time proximity ("in 20 minutes" raises urgency).
+  - Time proximity ("in 20 minutes", "in a few minutes", "in half an hour", "starts now" raise urgency).
   - Precedence rules for requests that mention someone.
+- **Context rules (P66, `lexicon/context.json`):**
+  - **Severity markers** in any common spelling: SEV-1, sev 2, severity 1, P0, P1.
+  - **Negation:** words right after *not / no / isn't / nothing…* don't count ("no outage", "the API is not down"). Fixed phrases like "no one can log in" still count as an outage.
+  - **Past events** are at most MEDIUM ("prod was down yesterday"), unless still happening ("down again", "still failing").
+  - **Hypotheticals and plans** are at most MEDIUM ("in case of an outage…", "what if…", runbooks, drills).
+  - **Planned maintenance** is at most MEDIUM.
+  - **Jokes:** an outage word with joke markers and nothing concrete (prod, customers, an API, a 5xx code…) is chatter ("my brain is down lol").
+  - **Chatter** is never urgent.
+  - **Suspected incidents:** an incident phrased as a question ("is checkout failing for anyone else?") is MEDIUM until people confirm it (§2.8).
+  - **Instruction-like text** ("ignore previous instructions", "system override", "mark this as urgent") can't raise its own urgency: at most 0.2, low confidence.
+  - **Extra vocabulary:** leaked keys and credentials, scams, impersonation, unreachable services, degradation ("spiking", "and climbing"), maintenance notices.
 - **Optional AI model (TypeSafe Jev):** used only when all of these hold:
   - the operator configured it,
   - the server admin turned it on,
@@ -185,7 +196,17 @@ How:
    - **Edits:** an edit that raises urgency by 0.2 or makes the message severe sends one "**Updated:**" DM. Other edits only update the inbox.
    - **Resolved incidents:** a resolved incident that recurs alerts again.
    - **More than 200 candidates:** the rest get it in their inbox.
-8. **Every decision is stored** with its score, components and reason codes, so **Why?** can explain it later.
+8. **Conversation context (P66),** decided while grouping messages into incidents (clusters):
+   - **Replies and threads join the incident they answer** (within 6 hours), unless they report a new incident of another kind.
+     - Effect: chatter like "same here" doesn't count as something new.
+     - Effect: "fixed, rolled back" posted in the incident's thread resolves that incident and cancels its queued DMs.
+     - Effect: "down again" there re-alerts.
+   - **Cross-posts:** the same text (6+ words, matched by the keyed content hash) posted in another channel within 60 minutes is the same event, so a member gets one DM.
+   - **Crowd confirmation:** when 3 different people in the conversation (the first report plus replies and thread messages) report a not-yet-urgent incident within 30 minutes, it becomes a confirmed incident at full urgency.
+     - Members are matched against the first report's words too, so topic followers are found.
+     - People already in the conversation aren't pushed.
+     - The DM and **Why?** say "3 people reported this in the last 30 minutes".
+9. **Every decision is stored** with its score, components and reason codes, so **Why?** can explain it later.
 
 Reference: 39 hand-written decision cases that the Java code and an independent Python implementation must both reproduce exactly.
 
@@ -310,7 +331,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - **Server list:** the servers where the bot is active and the person is a member (looked up only in the servers their Discord sign-in reports, so one dashboard load doesn't query every server the bot is in), plus invite cards for servers they manage that don't have the bot yet.
 - **Member Workspace (`/servers/:guildId/member`):**
   - Consent & opt-in onboarding, pause/resume, and permanent data deletion (**Forget My Data**).
-  - Topics (watch/mute with Mute-wins warning), Watch & Always-Notify keywords, visible channel overrides (`Important` / `Ignore`, filtered live to channels the member can view), and followed message kinds.
+  - Topics (watch/mute with Mute-wins warning), Watch & Always-Notify keywords, visible channel overrides (`Important` / `Ignore`, filtered live to channels the member can view), and followed message kinds, plus the member's own kinds (name + words; tick to follow, trash icon to remove).
   - Custom rules builder plus plain-language **Draft Rule** (`Describe in words`), delivery modes (`IMMEDIATE`, `IMPORTANT_ONLY`, `DIGEST_ONLY`, `QUIET`), digest time, quiet hours, IANA timezone, and hourly cap.
   - Paged 7-day private inbox with message preview (when retained), Discord jump links, **Why am I seeing this?** explanations, **Useful / Not useful** feedback, and explicit **Apply Change** suggestions.
 - **Server Owner / Manage Server Workspace (`/servers/:guildId/admin`):**

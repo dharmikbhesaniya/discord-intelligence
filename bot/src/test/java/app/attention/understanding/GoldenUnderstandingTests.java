@@ -60,7 +60,7 @@ class GoldenUnderstandingTests {
 	 * after seeing a golden miss, so this set is no longer perfectly held out for that cue. Do not tune against these cases;
 	 * add development cases instead.
 	 */
-	static final int TYPE_FLOOR = 38, TOPICS_FLOOR = 38, URGENCY_FLOOR = 31, ACTION_FLOOR = 33;
+	static final int TYPE_FLOOR = 38, TOPICS_FLOOR = 38, URGENCY_FLOOR = 33, ACTION_FLOOR = 33;   // urgency 31 before 2026-12-16
 
 	static DefaultTopics newTopics() throws Exception {
 		var ctor = DefaultTopics.class.getDeclaredConstructor();

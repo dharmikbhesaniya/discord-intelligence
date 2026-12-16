@@ -136,6 +136,31 @@ for section in ("urgency", "actionability"):
         if term != term.lower() or not -1 <= v <= 1:
             fail(f"lexicon/urgency: bad term {section}.{term}")
 
+context_lex = load("lexicon/context.json")
+for key in ("negators", "negator_exceptions", "injection_markers", "joke_markers", "hard_evidence", "past_markers", "live_markers", "planned_markers"):
+    for term in context_lex[key]:
+        if term != term.lower():
+            fail(f"lexicon/context: '{term}' in {key} must be lowercase")
+for key in ("injection_max_urgency", "suspected_incident_max_urgency", "past_max_urgency", "planned_max_urgency", "chatter_max_urgency"):
+    if not 0 <= context_lex[key] <= 1:
+        fail(f"lexicon/context: {key} must be within [0, 1]")
+if not 0 <= context_lex["hypothetical_markers"]["max_urgency"] <= 1:
+    fail("lexicon/context: hypothetical_markers.max_urgency must be within [0, 1]")
+
+challenge = load("challenge/understanding-challenge.json")["cases"]
+BANDS = {"LOW", "MEDIUM", "HIGH"}
+if len({c["id"] for c in challenge}) != len(challenge):
+    fail("challenge: duplicate case ids")
+for c in challenge:
+    if c["split"] not in ("tune", "holdout", "holdout2"):
+        fail(f"challenge {c['id']}: unknown split {c['split']}")
+    for k in ("urgency", "urgency_max", "urgency_min"):
+        if k in c["expect"] and c["expect"][k] not in BANDS:
+            fail(f"challenge {c['id']}: {k} must be LOW, MEDIUM or HIGH")
+    for t in c["expect"].get("event_type", []):
+        if t not in EVENT_TYPES:
+            fail(f"challenge {c['id']}: unknown event type {t}")
+
 for name, m in guild["members"].items():
     for role in m.get("roles", []):
         if role not in guild["roles"]:
