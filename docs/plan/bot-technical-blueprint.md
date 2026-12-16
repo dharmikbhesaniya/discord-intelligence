@@ -498,7 +498,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | V-RULE-03 | PERSON rules may reference only guild members. They're stored as an explicit follow set by the user, never inferred or shown to the followed person, and dropped if the guild policy disables person rules (default on, but listed for Discord policy review, since "relationship" data is a sensitive area under DIS-09) | reject unknown |
 | V-RULE-04 | CHANNEL rules only for channels the user can currently see | reject |
 | V-RULE-05 | Conflicting ALWAYS + NEVER on the same condition → NEVER wins; warn the user | warn |
-| V-RULE-06 | Composite rule depth ≤ 3, ≤ 10 conditions | reject |
+| V-RULE-06 | Composite rule depth ≤ 3, ≤ 10 conditions. Implemented as flat member rules (P62): every set part must match (≤ 10 phrases with any/all, topics, kinds, ≤ 10 channels the member can see), at least one condition, ≤ 20 rules per member | reject |
 | V-RULE-07 | A rule change bumps the version and invalidates the guild index within ≤ 1 s | — |
 
 ### 9.4 Understanding & model — V-AI
@@ -516,7 +516,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | ID | Check | On failure |
 |---|---|---|
 | V-AUTH-01 | Candidate is OPTED_IN (not PAUSED/LEFT) | remove |
-| V-AUTH-02 | `member.hasAccess(channel)` true now (role + overwrites + timeout state) | remove |
+| V-AUTH-02 | `member.hasAccess(channel)` true now (role + overwrites + timeout state). Only exception (P64): an admin shared the channel's urgent alerts with one of the member's roles → summary-only DM (no text, no link), never inbox/digest, re-checked at send | remove |
 | V-AUTH-03 | Thread: parent access, and membership if it's a private thread | remove |
 | V-AUTH-04 | Unknown member/cache miss → fetch member (rate-limited) or **deny** | deny |
 | V-AUTH-05 | Author ≠ candidate (no notifying people of their own messages) | remove |

@@ -205,10 +205,117 @@ public class GuildService {
 		return policy(guildId);
 	}
 
+	/**
+	 * Atomically update multiple server policy settings from a single settings form submission while enforcing
+	 * optimistic locking on {@code expectedVersion} (V-CFG-04).
+	 */
+	@Transactional
+	public GuildPolicy updatePolicy(long guildId, long actorId, int expectedVersion, boolean intelligenceEnabled,
+			boolean allowDm, boolean allowModel, boolean allChannels, boolean excludePrivate,
+			int retentionDays, int contentTtlHours, Set<Long> includedChannels, Set<Long> excludedChannels) {
+		if (retentionDays < 0 || retentionDays > 365) {
+			throw new UserError("Retention must be between 0 and 365 days.");
+		}
+		if (contentTtlHours < 0 || contentTtlHours > 72) {
+			throw new UserError("Message text can be kept for 0 to 72 hours.");
+		}
+		if (includedChannels.size() > 25) {
+			throw new UserError("You can include at most 25 channels.");
+		}
+		if (excludedChannels.size() > 25) {
+			throw new UserError("You can skip at most 25 channels.");
+		}
+		GuildPolicy before = policy(guildId);
+		Map<String, Object> updates = new java.util.LinkedHashMap<>();
+		updates.put("intelligence_enabled", intelligenceEnabled);
+		updates.put("allow_dm", allowDm);
+		updates.put("allow_model", allowModel);
+		updates.put("channel_scope", allChannels ? "ALL" : "SELECTED");
+		updates.put("exclude_private", excludePrivate);
+		updates.put("retention_days", retentionDays);
+		updates.put("content_ttl_hours", contentTtlHours);
+		bump(guildId, actorId, expectedVersion, updates);
+		if (!before.includedChannels().equals(includedChannels)) {
+			jdbc.sql("delete from guild_channel_policy where guild_id = ? and mode = 'INCLUDE'").param(guildId).update();
+			for (long channelId : includedChannels) {
+				jdbc.sql("""
+						insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'INCLUDE')
+						on conflict (guild_id, channel_id) do update set mode = excluded.mode""")
+						.params(guildId, channelId).update();
+			}
+			audit.record(guildId, actorId, "CHANNELS_UPDATED", Map.of("included", includedChannels.size()));
+		}
+		if (!before.excludedChannels().equals(excludedChannels)) {
+			jdbc.sql("delete from guild_channel_policy where guild_id = ? and mode = 'EXCLUDE'").param(guildId).update();
+			for (long channelId : excludedChannels) {
+				jdbc.sql("""
+						insert into guild_channel_policy (guild_id, channel_id, mode) values (?, ?, 'EXCLUDE')
+						on conflict (guild_id, channel_id) do update set mode = excluded.mode""")
+						.params(guildId, channelId).update();
+			}
+			audit.record(guildId, actorId, "CHANNELS_UPDATED", Map.of("excluded", excludedChannels.size()));
+		}
+		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of(
+				"intelligence_enabled", intelligenceEnabled,
+				"allow_dm", allowDm,
+				"allow_model", allowModel,
+				"channel_scope", allChannels ? "ALL" : "SELECTED",
+				"exclude_private", excludePrivate,
+				"retention_days", retentionDays,
+				"content_ttl_hours", contentTtlHours));
+		return policy(guildId);
+	}
+
+	/** One admin-approved sharing rule (P64): urgent alerts from {@code channelId} go to members with {@code roleId}. */
+	public record AlertShare(long channelId, long roleId) {
+	}
+
+	public static final int MAX_SHARES = 25;
+
+	/**
+	 * Share urgent alerts from a channel with a role, as summaries (no message text, no link), for members who can't
+	 * open the channel. Callers check Manage Server live.
+	 */
+	@Transactional
+	public boolean addShare(long guildId, long actorId, long channelId, long roleId) {
+		long n = jdbc.sql("select count(*) from guild_alert_share where guild_id = ?").param(guildId).query(Long.class).single();
+		if (n >= MAX_SHARES) {
+			throw new UserError("A server can have at most " + MAX_SHARES + " sharing rules. Remove one first.");
+		}
+		int added = jdbc.sql("insert into guild_alert_share (guild_id, channel_id, role_id, created_by) values (?, ?, ?, ?) on conflict do nothing")
+				.params(guildId, channelId, roleId, actorId).update();
+		if (added > 0) {
+			audit.record(guildId, actorId, "ALERT_SHARE_ADDED", Map.of("channel", channelId, "role", roleId));
+		}
+		return added > 0;
+	}
+
+	@Transactional
+	public boolean removeShare(long guildId, long actorId, long channelId, long roleId) {
+		int n = jdbc.sql("delete from guild_alert_share where guild_id = ? and channel_id = ? and role_id = ?")
+				.params(guildId, channelId, roleId).update();
+		if (n > 0) {
+			audit.record(guildId, actorId, "ALERT_SHARE_REMOVED", Map.of("channel", channelId, "role", roleId));
+		}
+		return n > 0;
+	}
+
+	public java.util.List<AlertShare> shares(long guildId) {
+		return jdbc.sql("select channel_id, role_id from guild_alert_share where guild_id = ? order by created_at")
+				.param(guildId).query((rs, i) -> new AlertShare(rs.getLong(1), rs.getLong(2))).list();
+	}
+
+	/** Roles that urgent alerts from this channel are shared with (threads: pass the parent channel). */
+	public Set<Long> shareRoles(long guildId, long channelId) {
+		return new HashSet<>(jdbc.sql("select role_id from guild_alert_share where guild_id = ? and channel_id = ?")
+				.params(guildId, channelId).query(Long.class).list());
+	}
+
 	/** A channel was deleted in Discord: forget it (no user action, no version bump). */
 	@Transactional
 	public void channelDeleted(long guildId, long channelId) {
 		jdbc.sql("delete from guild_channel_policy where guild_id = ? and channel_id = ?").params(guildId, channelId).update();
+		jdbc.sql("delete from guild_alert_share where guild_id = ? and channel_id = ?").params(guildId, channelId).update();
 	}
 
 	/** Columns {@link #bump} may set. Column names never come from input; every value is a bound parameter. */

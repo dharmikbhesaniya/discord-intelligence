@@ -35,8 +35,18 @@ attention:
     global-per-second: 30
     per-user-seconds: 5
     max-attempts: 5
+  web:
+    discord-client-id: ${DISCORD_CLIENT_ID:}
+    discord-client-secret: ${DISCORD_CLIENT_SECRET:}
+    redirect-uri: ${WEB_REDIRECT_URI:http://localhost:8080/oauth2/callback}
+    dev-login-enabled: ${WEB_DEV_LOGIN_ENABLED:false}
+    session-ttl-hours: ${WEB_SESSION_TTL_HOURS:168}
+    secure-cookies: ${WEB_SECURE_COOKIES:false}
 
 management:
+  server:
+    # Health and metrics on their own port: 8080 is the public web dashboard; keep 8081 private (security review R5).
+    port: ${MANAGEMENT_PORT:8081}
   metrics:
     tags:
       application: attention-bot

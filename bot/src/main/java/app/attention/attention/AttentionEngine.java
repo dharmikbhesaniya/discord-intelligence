@@ -44,11 +44,15 @@ public class AttentionEngine {
 	private final JdbcClient jdbc;
 	private final TransactionTemplate tx;
 	private final MeterRegistry meters;
+	private final app.attention.guild.GuildService guilds;
+	private final app.attention.authorization.MemberAccess access;
 	private final JsonMapper json = JsonMapper.builder().build();
 
 	AttentionEngine(Understanding understanding, ClusterService clusters, CandidateEngine candidates, DecisionTable table,
 			EnrollmentService enrollments, DeliveryService delivery, JournalReader journal, JdbcClient jdbc, TransactionTemplate tx,
-			MeterRegistry meters) {
+			MeterRegistry meters, app.attention.guild.GuildService guilds, app.attention.authorization.MemberAccess access) {
+		this.guilds = guilds;
+		this.access = access;
 		this.understanding = understanding;
 		this.clusters = clusters;
 		this.candidates = candidates;
@@ -87,6 +91,10 @@ public class AttentionEngine {
 			ClusterService.Assignment[] clusterRef = { assigned };
 			CandidateResult result = candidates.candidates(new CandidateInput(m.guildId(), m.channelId(), m.threadId(), m.authorId(),
 					m.text(), m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType()));
+			// Members whose rules matched but who can't open the channel (V-AUTH-02..04): counted so live checks can tell
+			// "blocked by permissions" apart from "nothing matched".
+			meters.counter("attention.candidates.no_access").increment(result.denied());
+			meters.counter("attention.candidates.selected").increment(result.selected().size() + result.overflow().size());
 			java.util.Set<Long> alreadyNotified = java.util.Set.of();
 			if (edit) {
 				// An edit escalates when, compared with the previous version of the same message, urgency rose by ≥ 0.2
@@ -101,10 +109,23 @@ public class AttentionEngine {
 			}
 			int written = 0;
 			for (Candidate c : result.selected()) {
-				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()));
+				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), null);
 			}
 			for (Candidate c : result.overflow()) {
-				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()));
+				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()), null);
+			}
+			// P64: members whose own rules matched but who can't open the channel hear about it only if an admin shared
+			// this channel's urgent alerts with one of their roles — and then only as a summary.
+			if (!result.noAccess().isEmpty()) {
+				java.util.Set<Long> shared = guilds.shareRoles(m.guildId(), m.channelId());
+				if (!shared.isEmpty()) {
+					for (Candidate c : result.noAccess()) {
+						Optional<Long> role = access.roleIds(m.guildId(), c.userId()).stream().filter(shared::contains).sorted().findFirst();
+						if (role.isPresent()) {
+							written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), role.get());
+						}
+					}
+				}
 			}
 			return written;
 		});
@@ -112,8 +133,9 @@ public class AttentionEngine {
 		return n == null ? 0 : n;
 	}
 
+	/** @param sharedRole non-null for a member without access reached through admin-approved sharing (P64) */
 	private int decideFor(JournaledMessage m, EventSignals s, ClusterService.Assignment cluster, Candidate c, boolean overflow,
-			boolean alreadyNotified) {
+			boolean alreadyNotified, Long sharedRole) {
 		Optional<Enrollment> enrollment = enrollments.find(m.guildId(), c.userId());
 		if (enrollment.isEmpty()) {
 			return 0;
@@ -122,14 +144,14 @@ public class AttentionEngine {
 		double relevance = 0, explicit = 0;
 		for (Candidate.Match match : c.matches()) {
 			relevance = Math.max(relevance, switch (match.reason()) {
-				case MENTIONED -> 1.0;
-				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH -> 0.8;
+				case MENTIONED, CUSTOM_NOTIFY -> 1.0;
+				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH, CUSTOM_RULE -> 0.8;
 				case EVERYONE_MENTIONED -> 0.3;
 				default -> 0;
 			});
 			explicit = Math.max(explicit, switch (match.reason()) {
-				case ALWAYS_KEYWORD -> 1.0;
-				case KEYWORD -> 0.8;
+				case ALWAYS_KEYWORD, CUSTOM_NOTIFY -> 1.0;
+				case KEYWORD, CUSTOM_RULE -> 0.8;
 				case EVENT_TYPE, CHANNEL_HIGH -> 0.6;                         // both are choices the member made explicitly
 				default -> 0;
 			});
@@ -151,7 +173,7 @@ public class AttentionEngine {
 		}
 		DecisionInput in = new DecisionInput(s.eventType(), s.urgency(), actionability, s.confidence(), relevance, explicit,
 				Math.max(0, Duration.between(m.createdAt().toInstant(), now).toSeconds() / 60.0), m.backfill(), cluster.escalation(),
-				e.status().name(), true, false, c.has(Reason.ALWAYS_KEYWORD), c.has(Reason.MENTIONED), e.skipNativePings(),
+				e.status().name(), true, false, always(c), c.has(Reason.MENTIONED), e.skipNativePings(),
 				QuietHours.inside(e.quietStart(), e.quietEnd(), e.timezone(), now),
 				cooldownActive(m.guildId(), c.userId(), cluster.clusterId()), hourlyCapReached(m.guildId(), c.userId(), e.hourlyCap()),
 				e.deliveryMode().name());
@@ -176,6 +198,12 @@ public class AttentionEngine {
 				reasons.add("EDIT_ALREADY_NOTIFIED");
 			}
 		}
+		if (sharedRole != null) {
+			if (outcome != Outcome.IMMEDIATE) {
+				return 0;                                                      // only urgent alerts are shared; no inbox/digest for a hidden channel
+			}
+			reasons.add("SHARED_ALERT:" + sharedRole);
+		}
 		c.matches().forEach(match -> reasons.add(match.toString()));
 		Map<String, Object> components = new LinkedHashMap<>();
 		components.put("R", relevance);
@@ -195,10 +223,15 @@ public class AttentionEngine {
 		}
 		meters.counter("attention.decisions", "outcome", outcome.name()).increment();
 		if (outcome == Outcome.IMMEDIATE) {
-			delivery.enqueue(decisionId, m.eventId(), m.guildId(), c.userId(), critical || c.has(Reason.ALWAYS_KEYWORD) ? 0 : 1,
-					update ? "UPDATE" : "DM");
+			delivery.enqueue(decisionId, m.eventId(), m.guildId(), c.userId(), critical || always(c) ? 0 : 1,
+					sharedRole != null ? "SHARED" : update ? "UPDATE" : "DM");
 		}
 		return 1;
+	}
+
+	/** An always-notify keyword or the member's own "notify me right away" rule. */
+	private static boolean always(Candidate c) {
+		return c.has(Reason.ALWAYS_KEYWORD) || c.has(Reason.CUSTOM_NOTIFY);
 	}
 
 	/**

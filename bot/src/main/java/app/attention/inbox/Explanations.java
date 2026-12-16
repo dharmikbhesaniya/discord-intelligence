@@ -51,6 +51,9 @@ final class Explanations {
 				case "CHANNEL_HIGH" -> matched.add("a channel you marked important");
 				case "EVENT_TYPE" -> matched.add("you follow **" + EventTypes.LABELS.getOrDefault(detail, detail) + "**");
 				case "EVERYONE_MENTIONED" -> matched.add("@everyone");
+				case "CUSTOM_NOTIFY" -> matched.add("your rule **" + detail + "** (notify right away)");
+				case "CUSTOM_RULE" -> matched.add("your rule **" + detail + "**");
+				case "SHARED_ALERT" -> because.add("your server's admins share urgent alerts from this channel with a role you have");
 				default -> {
 					String text = CODES.get(kv[0]);
 					if (text != null) {

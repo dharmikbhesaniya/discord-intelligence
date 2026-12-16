@@ -74,7 +74,16 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	public SlashCommandData definition() {
 		return Commands.slash("admin", "Attention Bot server settings")
 				.addSubcommands(new SubcommandData("status", "Show the bot's health for this server"),
-						new SubcommandData("setup", "Turn the bot on or off and choose which channels it may read"))
+						new SubcommandData("setup", "Turn the bot on or off and choose which channels it may read"),
+						new SubcommandData("share", "Share urgent alerts from a channel with a role whose members can't open it")
+								.addOptions(new net.dv8tion.jda.api.interactions.commands.build.OptionData(
+												net.dv8tion.jda.api.interactions.commands.OptionType.STRING, "action", "What to do", true)
+												.addChoice("list", "list").addChoice("add", "add").addChoice("remove", "remove"),
+										new net.dv8tion.jda.api.interactions.commands.build.OptionData(
+												net.dv8tion.jda.api.interactions.commands.OptionType.CHANNEL, "channel", "Channel whose urgent alerts are shared", false)
+												.setChannelTypes(SOURCE_TYPES),
+										new net.dv8tion.jda.api.interactions.commands.build.OptionData(
+												net.dv8tion.jda.api.interactions.commands.OptionType.ROLE, "role", "Role whose members get the summary", false)))
 				.setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
 				.setContexts(InteractionContextType.GUILD);
 	}
@@ -92,6 +101,7 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 			case "status" -> event.reply(status(event, guilds.policy(guildId))).setEphemeral(true).queue();
 			case "setup" -> event.reply(new MessageCreateBuilder().setContent(setupText(guilds.policy(guildId), modelAvailable))
 					.setComponents(setupRows(guilds.policy(guildId), modelAvailable)).build()).setEphemeral(true).queue();
+			case "share" -> event.reply(share(event, guildId)).setEphemeral(true).queue();
 			default -> throw new UserError("Unknown subcommand.");
 		}
 	}
@@ -278,6 +288,46 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 				Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()), event.getGuild().getName(),
 				p.intelligenceEnabled(), channelSummary(p, false), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode)
 				.format();
+	}
+
+	static final String SHARE_NOTICE = """
+			Members with %s who **can't open** %s will get a short DM when something **urgent** that matches their own settings 			is posted there (e.g. *Incident reported in #%s · topic api*). They never see the message text or a link, and nothing 			reaches their inbox or digest. Members who can open the channel are notified as usual.""";
+
+	/** P64: admin-approved alert sharing for members without access to a channel. */
+	private String share(SlashCommandInteractionEvent event, long guildId) {
+		long actor = event.getUser().getIdLong();
+		var channelOpt = event.getOption("channel");
+		var roleOpt = event.getOption("role");
+		String action = event.getOption("action").getAsString();
+		if ("list".equals(action)) {
+			var shares = guilds.shares(guildId);
+			if (shares.isEmpty()) {
+				return "No alerts are shared. Example: `/admin share action:add channel:#prod role:@QA`.";
+			}
+			StringBuilder sb = new StringBuilder("**Shared urgent alerts** (summary only, for members who can't open the channel)\n");
+			shares.forEach(s -> sb.append("• <#").append(s.channelId()).append("> → <@&").append(s.roleId()).append(">\n"));
+			return sb.toString();
+		}
+		if (channelOpt == null || roleOpt == null) {
+			throw new UserError("Pick both a `channel` and a `role`.");
+		}
+		GuildChannel channel = channelOpt.getAsChannel();
+		var role = roleOpt.getAsRole();
+		if (role.isPublicRole()) {
+			throw new UserError("Sharing with @everyone would tell the whole server. If everyone should see it, make the channel public instead.");
+		}
+		if ("remove".equals(action)) {
+			return guilds.removeShare(guildId, actor, channel.getIdLong(), role.getIdLong())
+					? "Stopped sharing " + channel.getAsMention() + " with " + role.getAsMention() + "." : "That wasn't shared.";
+		}
+		if (!SOURCE_TYPES.contains(channel.getType())) {
+			throw new UserError(channel.getAsMention() + " is not a text, announcement or forum channel.");
+		}
+		boolean added = guilds.addShare(guildId, actor, channel.getIdLong(), role.getIdLong());
+		return (added ? "Sharing turned on.\n" : "Already shared.\n")
+				+ SHARE_NOTICE.formatted(role.getAsMention(), channel.getAsMention(), channel.getName())
+				+ (guilds.policy(guildId).reads(channel.getIdLong(), !event.getGuild().getPublicRole().hasAccess(channel)) ? ""
+						: "\n⚠️ The bot doesn't read " + channel.getAsMention() + " yet — include it in `/admin setup` (private channels need **Also read private channels** or selecting them).");
 	}
 
 	/** V-CFG-01: checked live on every interaction, not only via the command's default permissions. */

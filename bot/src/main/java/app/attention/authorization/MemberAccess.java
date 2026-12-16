@@ -16,4 +16,9 @@ public interface MemberAccess {
 
 	/** Role ids of a member, for role-mention candidates. Empty when the member is unknown. */
 	Set<Long> roleIds(long guildId, long userId);
+
+	/** A channel's name for summaries shown to members who can't open it (shared alerts, P64). */
+	default java.util.Optional<String> channelName(long guildId, long channelId) {
+		return java.util.Optional.empty();
+	}
 }

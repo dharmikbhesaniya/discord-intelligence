@@ -35,12 +35,30 @@ public class CandidateEngine {
 		Map<Long, List<Candidate.Match>> found = new LinkedHashMap<>();
 		Set<Long> muted = new HashSet<>();
 
+		Map<Integer, Set<String>> rulePhrases = new java.util.HashMap<>();
+		Set<Integer> ruleTopics = new HashSet<>();
 		for (RuleIndex.Target t : index.phrases.scan(Tokens.of(in.text()))) {
 			switch (t.kind()) {
 				case MUTED -> muted.add(t.userId());
 				case TOPIC -> add(found, t.userId(), Reason.TOPIC, t.label());
 				case KEYWORD -> add(found, t.userId(), Reason.KEYWORD, t.label());
 				case ALWAYS -> add(found, t.userId(), Reason.ALWAYS_KEYWORD, t.label());
+				case RULE_PHRASE -> rulePhrases.computeIfAbsent(t.rule(), r -> new HashSet<>()).add(t.label());
+				case RULE_TOPIC -> ruleTopics.add(t.rule());
+			}
+		}
+		Set<Integer> rulesToCheck = new java.util.TreeSet<>(index.structuralRules);
+		rulesToCheck.addAll(rulePhrases.keySet());
+		rulesToCheck.addAll(ruleTopics);
+		for (int i : rulesToCheck) {
+			RuleIndex.CompiledRule cr = index.rules.get(i);
+			if (!matches(cr.rule(), rulePhrases.getOrDefault(i, Set.of()), ruleTopics.contains(i), in)) {
+				continue;
+			}
+			switch (cr.rule().action()) {
+				case NEVER -> muted.add(cr.userId());                               // a member's own "never" beats everything
+				case NOTIFY -> add(found, cr.userId(), Reason.CUSTOM_NOTIFY, cr.rule().name());
+				case IMPORTANT -> add(found, cr.userId(), Reason.CUSTOM_RULE, cr.rule().name());
 			}
 		}
 		for (long user : in.mentionedUsers()) {
@@ -67,6 +85,7 @@ public class CandidateEngine {
 		int excluded = 0;
 		int denied = 0;
 		List<Candidate> eligible = new ArrayList<>();
+		List<Candidate> noAccess = new ArrayList<>();
 		for (var e : found.entrySet()) {
 			long user = e.getKey();
 			if (user == in.authorId()) {
@@ -78,6 +97,7 @@ public class CandidateEngine {
 			}
 			if (!access.canView(in.guildId(), user, in.channelId(), in.threadId()).allowed()) {
 				denied++;                                                    // V-AUTH-02..04
+				noAccess.add(new Candidate(user, List.copyOf(e.getValue())));
 				continue;
 			}
 			eligible.add(new Candidate(user, List.copyOf(e.getValue())));
@@ -85,7 +105,16 @@ public class CandidateEngine {
 		eligible.sort(Comparator.comparingDouble(Candidate::strength).reversed().thenComparingLong(Candidate::userId));
 		List<Candidate> selected = eligible.subList(0, Math.min(CAP, eligible.size()));
 		List<Candidate> overflow = eligible.subList(selected.size(), eligible.size());
-		return new CandidateResult(List.copyOf(selected), List.copyOf(overflow), excluded, denied);
+		return new CandidateResult(List.copyOf(selected), List.copyOf(overflow), excluded, denied, noAccess);
+	}
+
+	/** Every part of the rule that is set must match (V-RULE-06). Threads count as their parent channel. */
+	static boolean matches(app.attention.profile.CustomRule r, Set<String> phraseHits, boolean topicHit, CandidateInput in) {
+		boolean phrases = r.phrases().isEmpty() || (r.allPhrases() ? phraseHits.containsAll(r.phrases()) : !phraseHits.isEmpty());
+		boolean topics = r.topics().isEmpty() || topicHit;
+		boolean type = r.eventTypes().isEmpty() || (in.eventType() != null && r.eventTypes().contains(in.eventType()));
+		boolean channel = r.channels().isEmpty() || r.channels().contains(in.channelId());
+		return phrases && topics && type && channel;
 	}
 
 	private static void add(Map<Long, List<Candidate.Match>> found, long user, Reason reason, String detail) {

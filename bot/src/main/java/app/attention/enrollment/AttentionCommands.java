@@ -11,7 +11,7 @@ import app.attention.discordadapter.ComponentHandler;
 import app.attention.discordadapter.CustomId;
 import app.attention.discordadapter.SlashCommandHandler;
 import app.attention.discordadapter.UserError;
-import app.attention.profile.DefaultTopics;
+import app.attention.profile.TopicCatalog;
 import app.attention.profile.EventTypes;
 import app.attention.profile.Keywords;
 import app.attention.profile.Profile;
@@ -62,7 +62,7 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 
 	private final EnrollmentService enrollments;
 	private final ProfileService profiles;
-	private final DefaultTopics topics;
+	private final TopicCatalog topics;
 	private final SetupDrafts drafts;
 
 	private boolean limitedMode;
@@ -72,7 +72,7 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 		this.limitedMode = !contentIntent;
 	}
 
-	AttentionCommands(EnrollmentService enrollments, ProfileService profiles, DefaultTopics topics, SetupDrafts drafts) {
+	AttentionCommands(EnrollmentService enrollments, ProfileService profiles, TopicCatalog topics, SetupDrafts drafts) {
 		this.enrollments = enrollments;
 		this.profiles = profiles;
 		this.topics = topics;
@@ -112,7 +112,7 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 				drafts.take(new SetupDrafts.Key(g, u));
 				String text = limitedMode ? CONSENT + "\n\n⚠️ This bot runs in **limited mode**: it only reads messages that mention it, or that "
 						+ "members share with right-click → *Apps → Track this*." : CONSENT;
-				event.reply(new MessageCreateBuilder().setContent(text).setComponents(setupRows()).build()).setEphemeral(true).queue();
+				event.reply(new MessageCreateBuilder().setContent(text).setComponents(setupRows(g)).build()).setEphemeral(true).queue();
 			}
 			case "profile" -> {
 				Enrollment e = enrollments.requireEnrolled(g, u);
@@ -121,10 +121,18 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 			case "topics" -> {
 				enrollments.requireEnrolled(g, u);
 				Profile p = profiles.profile(g, u);
-				event.reply(new MessageCreateBuilder().setContent("**Topics.** Watched topics raise a message's importance for you; muted topics never notify you.")
-						.setComponents(ActionRow.of(topicMenu("topics-watch", "Topics to watch", p.topics(), 0)),
-								ActionRow.of(topicMenu("topics-mute", "Topics to mute", p.mutedTopics(), 0)))
-						.build()).setEphemeral(true).queue();
+				List<String> server = new ArrayList<>(topics.serverTopics(g).keySet());
+				List<ActionRow> rows = new ArrayList<>(List.of(
+						ActionRow.of(topicMenu("topics-watch", "Topics to watch", topics.defaultIds(), p.topics(), 0)),
+						ActionRow.of(topicMenu("topics-mute", "Topics to mute", topics.defaultIds(), p.mutedTopics(), 0))));
+				if (!server.isEmpty()) {
+					// Server-defined topics (P63) get their own menus: Discord allows at most 25 options per menu.
+					rows.add(ActionRow.of(topicMenu("topics-swatch", "This server's topics to watch", server, p.topics(), 0)));
+					rows.add(ActionRow.of(topicMenu("topics-smute", "This server's topics to mute", server, p.mutedTopics(), 0)));
+				}
+				event.reply(new MessageCreateBuilder().setContent("**Topics.** Watched topics raise a message's importance for you; muted topics never notify you."
+						+ (server.isEmpty() ? "" : "\nThe last two menus are topics your server's admins added."))
+						.setComponents(rows).build()).setEphemeral(true).queue();
 			}
 			case "keywords" -> {
 				enrollments.requireEnrolled(g, u);
@@ -187,15 +195,19 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 			case "setup-topics" -> { drafts.update(key, values, null, null); event.deferEdit().queue(); }
 			case "setup-events" -> { drafts.update(key, null, values, null); event.deferEdit().queue(); }
 			case "setup-mode" -> { drafts.update(key, null, null, mode(values)); event.deferEdit().queue(); }
-			case "topics-watch" -> {
+			case "topics-watch", "topics-swatch" -> {
 				enrollments.requireEnrolled(g, u);
-				String warning = profiles.setTopics(g, u, values, profiles.profile(g, u).mutedTopics());
-				reply(event, saved("Watched topics", values) + (warning == null ? "" : "\n" + warning));
+				Profile p = profiles.profile(g, u);
+				Set<String> watch = merge(p.topics(), values, "topics-swatch".equals(id.action()), g);
+				String warning = profiles.setTopics(g, u, watch, p.mutedTopics());
+				reply(event, saved("Watched topics", watch) + (warning == null ? "" : "\n" + warning));
 			}
-			case "topics-mute" -> {
+			case "topics-mute", "topics-smute" -> {
 				enrollments.requireEnrolled(g, u);
-				String warning = profiles.setTopics(g, u, profiles.profile(g, u).topics(), values);
-				reply(event, saved("Muted topics", values) + (warning == null ? "" : "\n" + warning));
+				Profile p = profiles.profile(g, u);
+				Set<String> mute = merge(p.mutedTopics(), values, "topics-smute".equals(id.action()), g);
+				String warning = profiles.setTopics(g, u, p.topics(), mute);
+				reply(event, saved("Muted topics", mute) + (warning == null ? "" : "\n" + warning));
 			}
 			case "events" -> {
 				enrollments.requireEnrolled(g, u);
@@ -286,22 +298,37 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 
 	// ------------------------------------------------------------------ views
 
-	private List<ActionRow> setupRows() {
+	/**
+	 * One menu shows either the built-in or the server's topics; saving it keeps the member's choices from the other
+	 * menu (P63).
+	 */
+	private Set<String> merge(Set<String> current, Set<String> chosen, boolean serverMenu, long g) {
+		Set<String> server = topics.serverTopics(g).keySet();
+		Set<String> out = new java.util.LinkedHashSet<>();
+		current.stream().filter(t -> serverMenu != server.contains(t)).forEach(out::add);
+		out.addAll(chosen);
+		return out;
+	}
+
+	private List<ActionRow> setupRows(long g) {
+		List<String> options = new ArrayList<>(topics.serverTopics(g).keySet());
+		options.addAll(topics.defaultIds());
 		return List.of(
-				ActionRow.of(topicMenu("setup-topics", "Topics you care about (pick 1–10)", Set.of(), 1)),
+				ActionRow.of(topicMenu("setup-topics", "Topics you care about (pick 1–10)", options, Set.of(), 1)),
 				ActionRow.of(eventMenu("setup-events", Set.of())),
 				ActionRow.of(modeMenu("setup-mode", Enrollment.DeliveryMode.IMMEDIATE)),
 				ActionRow.of(Button.success(CustomId.of(PREFIX, "setup-save"), "Save and opt in"),
 						Button.secondary(CustomId.of(PREFIX, "setup-cancel"), "Cancel")));
 	}
 
-	private StringSelectMenu topicMenu(String action, String placeholder, Set<String> selected, int min) {
+	private StringSelectMenu topicMenu(String action, String placeholder, List<String> ids, Set<String> selected, int min) {
 		int max = action.startsWith("setup") ? 10 : ProfileService.MAX_TOPICS;
+		List<String> options = ids.stream().limit(25).toList();
 		return StringSelectMenu.create(CustomId.of(PREFIX, action))
 				.setPlaceholder(placeholder)
-				.addOptions(topics.ids().stream().limit(25).map(t -> SelectOption.of(t, t)).toList())
-				.setDefaultValues(selected)
-				.setRequiredRange(min, Math.min(max, Math.min(25, topics.ids().size())))
+				.addOptions(options.stream().map(t -> SelectOption.of(t, t)).toList())
+				.setDefaultValues(selected.stream().filter(options::contains).toList())
+				.setRequiredRange(min, Math.min(max, options.size()))
 				.build();
 	}
 
@@ -360,12 +387,15 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 				Important channels: %s
 				Ignored channels: %s
 				Kinds of messages: %s
+				Your rules: %s
 				Delivery: %s
 				Digest at %s %s, quiet hours %s, max %d per hour"""
 				.formatted(e.status() == Enrollment.Status.PAUSED ? "paused" : "active",
 						list(p.topics()), list(p.mutedTopics()), list(p.keywords()), list(p.alwaysKeywords()),
 						list(channels(p, Profile.ChannelLevel.HIGH)), list(channels(p, Profile.ChannelLevel.IGNORE)),
-						list(p.eventTypes().stream().map(EventTypes.LABELS::get).toList()), shortLabel(e.deliveryMode()),
+						list(p.eventTypes().stream().map(EventTypes.LABELS::get).toList()),
+						p.rules().isEmpty() ? "none (add with `/attention rules`)" : p.rules().size() + " — see `/attention rules`",
+						shortLabel(e.deliveryMode()),
 						e.digestTime(), e.timezone(), e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap());
 	}
 

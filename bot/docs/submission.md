@@ -17,6 +17,7 @@ An external Discord bot that tells each opted-in member about the messages that 
 | [Benchmark report](benchmark-report.md) | latency, throughput, soak, fan-out, accuracy |
 | [Security review](security-review.md) | threats and controls, accepted risks, SBOM and licences |
 | [Demo script](demo-script.md) | the live demo, every outcome backed by `DemoScriptTests` |
+| [Live test scenarios](live-test-scenarios.md) | 100+ numbered manual cases: permissions, server and member settings, rules, lifecycle, buttons |
 | [Live testing on Discord](live-testing.md) | how to test on a real server: setup, webhook feed (`tools/live_feed.py`), sessions S1–S9 |
 | [Policy checklist](policy-checklist.md) | Discord and AI-vendor questions still open |
 | [Live permission checklist](live-permission-checklist.md) | checks that need a real Discord server |

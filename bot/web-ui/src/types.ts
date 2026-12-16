@@ -1,0 +1,198 @@
+export interface AuthUser {
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+  devSession: boolean;
+}
+
+export interface AuthState {
+  authenticated: boolean;
+  user: AuthUser | null;
+  oauthConfigured: boolean;
+  devLoginEnabled: boolean;
+  botInviteUrl: string;
+  discordConnected: boolean;
+  limitedMode: boolean;
+  modelAvailable: boolean;
+}
+
+export interface ActiveServerSummary {
+  guildId: string;
+  name: string;
+  iconUrl: string | null;
+  intelligenceEnabled: boolean;
+  canManageServer: boolean;
+  optedInMembers: number;
+  enrollmentStatus: 'OPTED_IN' | 'PAUSED' | 'LEFT' | 'NOT_ENROLLED';
+}
+
+export interface InvitableServerSummary {
+  guildId: string;
+  name: string;
+  iconUrl: string | null;
+  inviteUrl: string;
+}
+
+export interface ServerListResponse {
+  servers: ActiveServerSummary[];
+  invitableServers: InvitableServerSummary[];
+  botInviteUrl: string;
+}
+
+export interface OptionItem {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface ChannelItem {
+  id: string;
+  name: string;
+  type: string;
+  isPrivate: boolean;
+  botHasAccess: boolean;
+}
+
+export interface RoleItem {
+  id: string;
+  name: string;
+  colorRgb: number;
+}
+
+export interface ServerTopic {
+  id: string;
+  terms: string[];
+}
+
+export interface CustomRule {
+  id: string | null;
+  name: string;
+  phrases: string[];
+  allPhrases: boolean;
+  topics: string[];
+  eventTypes: string[];
+  channelIds: string[];
+  action: 'NOTIFY' | 'IMPORTANT' | 'NEVER';
+  description: string;
+}
+
+export interface Enrollment {
+  status: 'OPTED_IN' | 'PAUSED' | 'LEFT';
+  consentVersion: number;
+  deliveryMode: string;
+  digestTime: string;
+  timezone: string;
+  quietStart: string;
+  quietEnd: string;
+  hourlyCap: number;
+  dmAvailable: boolean;
+}
+
+export interface MemberProfile {
+  topics: string[];
+  mutedTopics: string[];
+  keywords: string[];
+  alwaysKeywords: string[];
+  highChannelIds: string[];
+  ignoredChannelIds: string[];
+  eventTypes: string[];
+  rules: CustomRule[];
+}
+
+export interface MemberWorkspace {
+  guildId: string;
+  guildName: string;
+  guildIconUrl: string | null;
+  intelligenceEnabled: boolean;
+  allowDm: boolean;
+  limitedMode: boolean;
+  canManageServer: boolean;
+  requiredConsentVersion: number;
+  consentNotice: string;
+  enrollment: Enrollment | null;
+  profile: MemberProfile;
+  visibleChannels: ChannelItem[];
+  builtInTopics: string[];
+  serverTopics: ServerTopic[];
+  eventTypeOptions: OptionItem[];
+  deliveryModeOptions: OptionItem[];
+  feedbackReasonOptions: OptionItem[];
+}
+
+export interface TopicSaveResponse {
+  warning: string | null;
+  watchedTopics: string[];
+  mutedTopics: string[];
+}
+
+export interface InboxItem {
+  decisionId: string;
+  eventType: string;
+  outcome: string;
+  score: string;
+  text: string | null;
+  channelId: string;
+  channelName: string;
+  jumpUrl: string;
+  createdAt: string;
+  explanation: string;
+  reasons: string[];
+}
+
+export interface InboxPageResponse {
+  page: number;
+  hasMore: boolean;
+  items: InboxItem[];
+}
+
+export interface FeedbackResult {
+  suggestionDescription: string | null;
+  reason: string | null;
+}
+
+export interface ShareRule {
+  channelId: string;
+  channelName: string;
+  roleId: string;
+  roleName: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  actorId: string;
+  action: string;
+  details: string;
+  at: string;
+}
+
+export interface AdminPolicy {
+  version: number;
+  intelligenceEnabled: boolean;
+  allowDm: boolean;
+  allowModel: boolean;
+  allChannels: boolean;
+  excludePrivate: boolean;
+  contentTtlHours: number;
+  retentionDays: number;
+  includedChannelIds: string[];
+  excludedChannelIds: string[];
+}
+
+export interface AdminWorkspace {
+  guildId: string;
+  guildName: string;
+  limitedMode: boolean;
+  modelAvailable: boolean;
+  modelNotice: string;
+  optedInMembers: number;
+  gatewayPingMs: number;
+  connectedServers: number;
+  uptimeSeconds: number;
+  policy: AdminPolicy;
+  channels: ChannelItem[];
+  roles: RoleItem[];
+  builtInTopics: string[];
+  serverTopics: ServerTopic[];
+  shares: ShareRule[];
+  auditLog: AuditEntry[];
+}

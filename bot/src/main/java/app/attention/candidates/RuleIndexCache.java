@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import app.attention.enrollment.EnrollmentChanged;
 import app.attention.enrollment.OptedInMembers;
-import app.attention.profile.DefaultTopics;
+import app.attention.profile.TopicCatalog;
 import app.attention.profile.ProfileChanged;
 import app.attention.profile.ProfileService;
 import org.springframework.stereotype.Component;
@@ -28,10 +28,10 @@ class RuleIndexCache {
 
 	private final OptedInMembers optedIn;
 	private final ProfileService profiles;
-	private final DefaultTopics topics;
+	private final TopicCatalog topics;
 	private final Map<Long, Entry> byGuild = new ConcurrentHashMap<>();
 
-	RuleIndexCache(OptedInMembers optedIn, ProfileService profiles, DefaultTopics topics) {
+	RuleIndexCache(OptedInMembers optedIn, ProfileService profiles, TopicCatalog topics) {
 		this.optedIn = optedIn;
 		this.profiles = profiles;
 		this.topics = topics;
@@ -44,7 +44,7 @@ class RuleIndexCache {
 				return old;
 			}
 			var members = optedIn.of(g);
-			return new Entry(RuleIndex.compile(members, profiles.profiles(g, members), topics::terms), now);
+			return new Entry(RuleIndex.compile(members, profiles.profiles(g, members), topics.termsFor(g)), now);
 		}).index();
 	}
 

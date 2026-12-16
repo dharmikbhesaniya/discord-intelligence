@@ -1,6 +1,6 @@
 # Testing the bot on a real Discord server
 
-Research notes and a step-by-step plan, 2026-12-06. The automated suite (247 tests) replaces Discord at the edges; this document covers what only a real server can show: Discord's own permission calculation, real DMs and buttons, real latency, and how the bot feels to people.
+Research notes and a step-by-step plan, 2026-12-06. The automated suite (268 tests) replaces Discord at the edges; this document covers what only a real server can show: Discord's own permission calculation, real DMs and buttons, real latency, and how the bot feels to people.
 
 ## 1. Summary
 
@@ -79,9 +79,9 @@ Use separate browser profiles, or the client's account switcher, so each persona
 |---|---|
 | DMs, buttons, "Why you're seeing this" | each persona's DMs |
 | Everything the bot decided for a member | `/attention inbox`, `/attention why <message link>` |
-| Bot health, opted-in count, mode | `/admin status`; `curl localhost:8080/actuator/health/readiness` |
+| Bot health, opted-in count, mode | `/admin status`; `curl localhost:8081/actuator/health/readiness` |
 | Decisions for recent messages | SQL below |
-| Throughput, latency, failures | `curl localhost:8080/actuator/prometheus \| grep attention_`; Prometheus on :9090 with `--profile observability` |
+| Throughput, latency, failures | `curl localhost:8081/actuator/prometheus \| grep attention_`; Prometheus on :9090 with `--profile observability` |
 
 ```bash
 docker compose exec postgres psql -U attention -c "
@@ -94,7 +94,7 @@ Logs carry ids and counts only, never message text (`LogHygieneTests`).
 
 ## 5. Test sessions
 
-Record each session (date, app, commit, result) in a table at the end of this file. Any access leak is a release blocker.
+Record each session (date, app, commit, result) in a table at the end of this file. Any access leak is a release blocker. For case-by-case checks (permissions by category, channel, role and member; every member setting; rules; lifecycle), use [live-test-scenarios.md](live-test-scenarios.md).
 
 | # | Session | Time | Pass when |
 |---|---|---|---|
@@ -107,6 +107,9 @@ Record each session (date, app, commit, result) in a table at the end of this fi
 | S7 | **DMs closed:** one persona turns off DMs from server members, then feed an incident | 10 min | That delivery ends `FAILED_DM_CLOSED`; others are unaffected; no retry storm |
 | S8 | **Volume:** `live_feed.py corpus --limit 200 --interval 3` (about 10 min) | 15 min | Each persona gets few DMs, and they look right to that person (target: ≤ 15 % of messages pushed). Collect *Useful / Not useful* clicks |
 | S9 | **Digest:** demo app running across the members' chosen digest time | 1 day | One digest per member at their local time, without deleted or no-longer-visible items |
+| S10 | **Own rules:** `/attention rules` → Add a rule (e.g. words `build failed`, channel #qa, notify right away); then right-click a message → *Alert me like this*; then *Describe in words…* with `alert me when "deploy failed" in #qa` | 15 min | The form opens prefilled; saved rules show in the list; a matching message in #qa sends a DM whose *Why* says “your rule …”; a NEVER rule silences a matching message |
+| S11 | **Server topics:** `/admin topics action:add or update name:qa words:staging, test env`; a member picks it in `/attention topics` (last two menus) | 10 min | A message mentioning *staging* reaches that member with reason *topic qa* |
+| S12 | **QA/prod sharing:** a member with role QA who can't open #prod follows incidents. Post `prod is down, checkout failing` in #prod → nothing. Run `/admin share action:add channel:#prod role:@QA`, post again | 15 min | Second time the QA member gets a DM *Incident reported in #prod*, with no message text and no *Open message* button; a calm message in #prod sends nothing; `/admin share action:remove` stops it |
 
 ## 6. Next steps worth building (not done)
 

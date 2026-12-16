@@ -36,14 +36,14 @@ public class ProfileService {
 
 	private final JdbcClient jdbc;
 	private final AuditLog audit;
-	private final DefaultTopics defaults;
+	private final TopicCatalog topics;
 	private final ApplicationEventPublisher events;
 	private final JsonMapper json = JsonMapper.builder().build();
 
-	ProfileService(JdbcClient jdbc, AuditLog audit, DefaultTopics defaults, ApplicationEventPublisher events) {
+	ProfileService(JdbcClient jdbc, AuditLog audit, TopicCatalog topics, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.audit = audit;
-		this.defaults = defaults;
+		this.topics = topics;
 		this.events = events;
 	}
 
@@ -54,28 +54,101 @@ public class ProfileService {
 	/** Profiles of many members in one query (for compiling a server's rule index). Members without rules are absent. */
 	public Map<Long, Profile> profiles(long guildId, java.util.Collection<Long> userIds) {
 		Map<Long, Map<String, JsonNode>> byUser = new HashMap<>();
+		Map<Long, List<CustomRule>> customByUser = new HashMap<>();
 		if (userIds.isEmpty()) {
 			return Map.of();
 		}
-		jdbc.sql("select user_id, kind, action, condition::text from attention_rule where guild_id = :g and user_id in (:u) and enabled")
+		jdbc.sql("""
+				select user_id, kind, action, condition::text, rule_id from attention_rule
+				where guild_id = :g and user_id in (:u) and enabled order by created_at, rule_id""")
 				.param("g", guildId).param("u", userIds)
 				.query(rs -> {
-					byUser.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())
-							.put(rs.getString(2) + "/" + rs.getString(3), json.readTree(rs.getString(4)));
+					long user = rs.getLong(1);
+					JsonNode condition = json.readTree(rs.getString(4));
+					if ("COMPOSITE".equals(rs.getString(2))) {
+						customByUser.computeIfAbsent(user, k -> new ArrayList<>())
+								.add(toRule(rs.getObject(5, java.util.UUID.class), rs.getString(3), condition));
+						byUser.computeIfAbsent(user, k -> new HashMap<>());
+					}
+					else {
+						byUser.computeIfAbsent(user, k -> new HashMap<>()).put(rs.getString(2) + "/" + rs.getString(3), condition);
+					}
 				});
 		Map<Long, Profile> out = new HashMap<>();
-		byUser.forEach((user, rules) -> out.put(user, toProfile(rules)));
+		byUser.forEach((user, rules) -> out.put(user, toProfile(rules, customByUser.getOrDefault(user, List.of()))));
 		return out;
 	}
 
-	private Profile toProfile(Map<String, JsonNode> rules) {
+	private CustomRule toRule(java.util.UUID id, String action, JsonNode c) {
+		Set<Long> channels = new LinkedHashSet<>();
+		strings(c, "channel_ids").forEach(ch -> channels.add(Long.parseLong(ch)));
+		return new CustomRule(id, c.get("name").asString(), strings(c, "phrases"), c.has("all") && c.get("all").asBoolean(),
+				new LinkedHashSet<>(strings(c, "topics")), new LinkedHashSet<>(strings(c, "event_types")), channels,
+				CustomRule.Action.fromStored(action));
+	}
+
+	/** The member's custom rules in this server, oldest first. */
+	public List<CustomRule> rules(long guildId, long userId) {
+		return profile(guildId, userId).rules();
+	}
+
+	/**
+	 * Save a new custom rule (P62). Channels must be ones the member can see now (V-RULE-04); topics must exist in
+	 * this server. Returns the saved rule.
+	 */
+	@Transactional
+	public CustomRule addRule(long guildId, long userId, CustomRule rule, List<ChannelChoice> channels) {
+		rule.validate();
+		checkTopics(guildId, rule.topics());
+		List<String> hidden = channels.stream().filter(c -> !c.visibleToMember()).map(ChannelChoice::mention).toList();
+		if (!hidden.isEmpty()) {
+			throw new UserError("You can only use channels you can see. Not saved: " + String.join(", ", hidden));
+		}
+		List<String> phrases = Keywords.parse(String.join(",", rule.phrases()));
+		long existing = jdbc.sql("select count(*) from attention_rule where guild_id = ? and user_id = ? and kind = 'COMPOSITE'")
+				.params(guildId, userId).query(Long.class).single();
+		if (existing >= CustomRule.MAX_PER_MEMBER) {
+			throw new UserError("You can have at most " + CustomRule.MAX_PER_MEMBER + " rules. Delete one first.");
+		}
+		Map<String, Object> condition = new java.util.LinkedHashMap<>();
+		condition.put("name", rule.name().strip());
+		condition.put("phrases", phrases);
+		condition.put("all", rule.allPhrases());
+		condition.put("topics", rule.topics());
+		condition.put("event_types", rule.eventTypes());
+		condition.put("channel_ids", channels.stream().map(c -> String.valueOf(c.id())).toList());
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		java.util.UUID id = jdbc.sql("""
+				insert into attention_rule (guild_id, user_id, kind, condition, action, weight)
+				values (?, ?, 'COMPOSITE', ?::jsonb, ?, ?) returning rule_id""")
+				.params(guildId, userId, json.writeValueAsString(condition), rule.action().storedAs,
+						rule.action() == CustomRule.Action.NEVER ? null : KEYWORD_WEIGHT)
+				.query(java.util.UUID.class).single();
+		audit.record(guildId, userId, "RULE_ADDED", Map.of("action", rule.action().name(), "phrases", phrases.size(),
+				"topics", rule.topics().size(), "event_types", rule.eventTypes().size(), "channels", channels.size()));
+		return new CustomRule(id, rule.name().strip(), phrases, rule.allPhrases(), rule.topics(), rule.eventTypes(),
+				new LinkedHashSet<>(channels.stream().map(ChannelChoice::id).toList()), rule.action());
+	}
+
+	@Transactional
+	public boolean removeRule(long guildId, long userId, java.util.UUID ruleId) {
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		int n = jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = 'COMPOSITE' and rule_id = ?")
+				.params(guildId, userId, ruleId).update();
+		if (n > 0) {
+			audit.record(guildId, userId, "RULE_REMOVED", Map.of());
+		}
+		return n > 0;
+	}
+
+	private Profile toProfile(Map<String, JsonNode> rules, List<CustomRule> custom) {
 		Map<Long, Profile.ChannelLevel> channels = new HashMap<>();
 		strings(rules.get("CHANNEL/BOOST"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.HIGH));
 		strings(rules.get("CHANNEL/NEVER"), "channel_ids").forEach(id -> channels.put(Long.parseLong(id), Profile.ChannelLevel.IGNORE));
 		return new Profile(new LinkedHashSet<>(strings(rules.get("TOPIC/BOOST"), "topics")),
 				new LinkedHashSet<>(strings(rules.get("TOPIC/NEVER"), "topics")),
 				strings(rules.get("KEYWORD/BOOST"), "keywords"), strings(rules.get("KEYWORD/ALWAYS"), "keywords"),
-				channels, new LinkedHashSet<>(strings(rules.get("EVENT_TYPE/BOOST"), "event_types")));
+				channels, new LinkedHashSet<>(strings(rules.get("EVENT_TYPE/BOOST"), "event_types")), List.copyOf(custom));
 	}
 
 	/**
@@ -84,8 +157,8 @@ public class ProfileService {
 	 */
 	@Transactional
 	public String setTopics(long guildId, long userId, Set<String> watch, Set<String> mute) {
-		checkTopics(watch);
-		checkTopics(mute);
+		checkTopics(guildId, watch);
+		checkTopics(guildId, mute);
 		Set<String> effectiveWatch = new LinkedHashSet<>(watch);
 		effectiveWatch.removeAll(mute);
 		replace(guildId, userId, "TOPIC", "BOOST", Map.of("topics", effectiveWatch), TOPIC_WEIGHT);
@@ -147,12 +220,12 @@ public class ProfileService {
 		return jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ?").params(guildId, userId).update();
 	}
 
-	private void checkTopics(Set<String> topics) {
-		if (topics.size() > MAX_TOPICS) {
+	private void checkTopics(long guildId, Set<String> chosen) {
+		if (chosen.size() > MAX_TOPICS) {
 			throw new UserError("Pick at most " + MAX_TOPICS + " topics.");
 		}
-		for (String t : topics) {
-			if (!defaults.contains(t)) {
+		for (String t : chosen) {
+			if (!topics.contains(guildId, t)) {
 				throw new UserError("Unknown topic: " + t);
 			}
 		}

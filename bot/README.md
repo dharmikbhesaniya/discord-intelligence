@@ -14,7 +14,7 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M5 — Decide & deliver** | **done, 182 tests passing**: rule-based understanding (E01 baseline), event clusters, event-type candidates, the decision table from the contract (Java reproduces all 39 golden cases), priority lanes + sweeper, transactional outbox, dispatcher with send-time checks, rate limits, retries and dead-letter, DMs with a preview, a link and "why you're seeing this". Persona demo: the outage reaches backend + DevOps in < 2 s, nobody else. Corpus: 92.4% of need-to-know reached, 10/10 pushes correct |
 | **M6 — Lifecycle** | **done, 201 tests passing**: daily digest at each member's local time, `/attention inbox` (paged), `/attention why <message link>`, signed **Useful / Not useful / Why?** buttons on every DM, "Not useful" → reason → *suggested* settings change applied only on **Apply**, edits re-evaluated (unsent DM replaced, "Updated:" only on escalation), deletes cancel pending DMs at once, `/attention forget` also removes decisions/deliveries/feedback, removed servers purged after retention, old messages expire. Acceptance gates 1–4, 6, 7 covered by tests |
 | **M7 — Optional AI model** | **done, 219 tests passing (1 skipped: real-Jev comparison, needs a key)**: provider-neutral model interface, TypeSafe Jev client (contract confirmed on docs.typesafe.ai), used only when the server admin enables it **and** rules are unsure; redacted input (no ids, secrets, emails; ≤ 1,000 chars), schema/range checks, 800 ms timeout, circuit breaker, per-server budget, called outside the DB transaction; model outage → rules, nothing lost (gate 5) |
-| **M8 — Hardening & accuracy** | **done, 247 tests passing**: load 100/s + 300/s burst (p95 decision 5 ms, first DM ≤ 328 ms, 0 lost), 1-hour soak (363k messages, memory flat), 190-member fan-out in 6.5 s, queued urgent DMs combined into one during incident storms (P59), chaos tests, Prometheus metrics + 8 alert rules, security review, SBOM + vulnerability scan (no known issues), non-root container. Accuracy work on a separate development set; gate 8 beats a keyword bot (precision 0.902 vs 0.515, urgent recall 0.936 vs 0.795); limited mode + *Track this*. Plan audit: [implementation-audit.md](../docs/plan/implementation-audit.md) |
+| **M8 — Hardening & accuracy** | **done, 268 tests passing**: load 100/s + 300/s burst (p95 decision 5 ms, first DM ≤ 328 ms, 0 lost), 1-hour soak (363k messages, memory flat), 190-member fan-out in 6.5 s, queued urgent DMs combined into one during incident storms (P59), chaos tests, Prometheus metrics + 8 alert rules, security review, SBOM + vulnerability scan (no known issues), non-root container. Accuracy work on a separate development set; gate 8 beats a keyword bot (precision 0.902 vs 0.515, urgent recall 0.936 vs 0.795); limited mode + *Track this*. Plan audit: [implementation-audit.md](../docs/plan/implementation-audit.md) |
 | **M9 — Submission** | package ready: [docs/submission.md](docs/submission.md); live testing on Discord: [docs/live-testing.md](docs/live-testing.md); demo video needs your live server |
 
 ## Layout
@@ -67,7 +67,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 docker compose up -d                            # local PostgreSQL on :5432 (db/user/password: attention — local only)
 export CONTENT_KEY=$(openssl rand -base64 32)   # encrypts stored message text; keep the same value between runs
 java -jar target/attention-bot-0.1.0-SNAPSHOT.jar --attention.discord.enabled=false   # run without Discord
-curl localhost:8080/actuator/health/readiness
+curl localhost:8081/actuator/health/readiness
 ```
 
 ## Connect it to your private test server (one-time, done by you)
@@ -85,11 +85,14 @@ curl localhost:8080/actuator/health/readiness
    export JAVA_HOME=$(/usr/libexec/java_home -v 21)
    cd bot && docker compose up -d && ./mvnw spring-boot:run
    ```
-7. In your server, type `/admin status`. You should get a private reply with ping, server count and uptime. `curl localhost:8080/actuator/health/readiness` should say `UP`.
+7. In your server, type `/admin status`. You should get a private reply with ping, server count and uptime. `curl localhost:8081/actuator/health/readiness` should say `UP`.
 8. Try the M2 flow:
    - `/admin setup` → **Turn intelligence on**, then pick the channels the bot may read, or click **Read all channels** (every channel the bot can see, minus a skip list; private channels only if you allow them).
    - `/attention setup` (as any member) → read the notice, pick topics, kinds of messages and a delivery mode → **Save and opt in**.
    - `/attention keywords`, `/attention channels`, `/attention notifications` to fine-tune; `/attention profile` to see everything; `/admin status` now shows the opted-in count.
+   - **Own rules:** `/attention rules` → **Add a rule** (words, topics, kinds of message, channels → notify now / important / never) or **Describe in words…**; or right-click any message → **Apps → Alert me like this**.
+   - **Server topics (admins):** `/admin topics action:add or update name:qa words:staging, test env`.
+   - **Share urgent alerts with people who can't open a channel (admins):** `/admin share action:add channel:#prod role:@QA` — they get a summary only, never the text.
    - `/attention forget` deletes everything about you in that server.
 
    - Post a message in an included channel: it's journaled (text encrypted, deleted after the retention you set). Check with
@@ -119,12 +122,16 @@ If the token is wrong the bot stops with "The provided token is invalid!". If th
 | `ATTENTION_MESSAGE_CONTENT_INTENT` | `true` | `false` = **limited mode** (no privileged intent): only messages that mention the bot or are shared with *Apps → Track this* are read |
 | `ATTENTION_MODEL_PROVIDER` / `TYPESAFE_API_KEY` | `rules` | `jev` enables the optional AI model (admins still opt in per server) |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | local Compose | PostgreSQL connection |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `WEB_REDIRECT_URI` | from the bot / — / `http://localhost:8080/oauth2/callback` | Discord sign-in for the web dashboard (add the redirect URL under OAuth2 → Redirects) |
+| `WEB_SECURE_COOKIES` | `false` | `true` when the dashboard is served over HTTPS |
+| `WEB_DEV_LOGIN_ENABLED` | `false` | local dev sign-in; **refused at startup while Discord is enabled** (demo profile and tests only) |
+| `MANAGEMENT_PORT` | `8081` | health and metrics; keep private (8080 is the web dashboard) |
 
 ```bash
 ./mvnw -DskipTests package                                  # jar (+ SBOM in target/classes/META-INF/sbom)
 CONTENT_KEY=... docker compose --profile app up -d --build  # bot + PostgreSQL in containers (non-root, distroless)
 docker compose --profile observability up -d               # Prometheus with ops/alerts.yml on :9090
-curl localhost:8080/actuator/prometheus                     # metrics (keep port 8080 private)
+curl localhost:8081/actuator/prometheus                     # metrics (management port 8081: keep it private; 8080 is the web dashboard)
 ./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.rate=100 -Dload.seconds=60   # load benchmark
 ```
 

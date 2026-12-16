@@ -36,4 +36,14 @@ class DmComposerTests {
 		assertThat(bucket.tryTake()).isTrue();
 		assertThat(bucket.tryTake()).isFalse();
 	}
+
+	@Test
+	void headlineAndQuotedTextLinkToTheExactMessage() {
+		String url = "https://discord.com/channels/1/2/3";
+		String text = DmComposer.compose("INCIDENT", "Acme", 2, null, "API is down\nsee [docs](https://evil.example) @here", List.of("TOPIC:api"), url);
+		assertThat(text).contains("**[Incidents & outages](<" + url + ">)** in <#2>");
+		assertThat(text).contains("> [API is down](<" + url + ">)");
+		assertThat(text).as("member text can't add its own link or ping").doesNotContain("[docs](https://evil.example)").contains("@\u200bhere");
+		assertThat(text.lines().filter(l -> l.startsWith("> ")).allMatch(l -> l.endsWith("(<" + url + ">)"))).isTrue();
+	}
 }

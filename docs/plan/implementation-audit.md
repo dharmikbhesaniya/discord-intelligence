@@ -1,6 +1,6 @@
 # Implementation audit — plan vs. bot (M0–M8)
 
-Date: 2026-12-06. Compares every item of the [bot technical blueprint](bot-technical-blueprint.md) and the [plan README](README.md) with the code in [bot/](../../bot/). "Evidence" names the automated test (in `bot/src/test/java/app/attention/…`) that fails if the item is removed or broken. Full suite: **247 tests, 0 failures** (1 skipped: real-Jev comparison, needs an API key).
+Date: 2026-12-06. Compares every item of the [bot technical blueprint](bot-technical-blueprint.md) and the [plan README](README.md) with the code in [bot/](../../bot/). "Evidence" names the automated test (in `bot/src/test/java/app/attention/…`) that fails if the item is removed or broken. Full suite: **268 tests, 0 failures** (1 skipped: real-Jev comparison, needs an API key).
 
 Status legend: ✅ done and tested · ✅* done, verified manually or by a run (not a unit test) · ⏸ deliberately deferred (reason given) · ❌ not done.
 
@@ -18,6 +18,7 @@ Status legend: ✅ done and tested · ✅* done, verified manually or by a run (
 | M7 Model adapter | ✅ | Jev client behind rules; real-Jev comparison needs a key ⏸ |
 | M8 Hardening | ✅ | load/burst/fan-out, 1 h soak, chaos, metrics + alerts, security review, SBOM + vulnerability scan, container image |
 | M9 Submission | see [bot/docs/submission.md](../../bot/docs/submission.md) | demo video needs a live Discord server |
+| Web dashboard (after the plan) | ✅ | Discord sign-in, member and server-owner workspaces, REST API (`WebDashboardTests`, `DevLoginGuardTests`); reviewed in P65; management endpoints on private port 8081 |
 
 ## 2. Application flows (blueprint §5)
 
@@ -48,9 +49,10 @@ Status legend: ✅ done and tested · ✅* done, verified manually or by a run (
 | V-CFG-01…06 | 6/6 ✅ | `AdminCommandsTests`, `GuildServiceTests` |
 | V-ENR-01…03 | 3/3 ✅ | `EnrollmentServiceTests` |
 | V-RULE-01, 04, 05, 07 | 4/4 ✅ | `KeywordsTests`, `ProfileServiceTests`, `CandidatesIntegrationTests.profileChangesApplyToTheVeryNextMessage_V_RULE_07` |
-| V-RULE-02, 03, 06 | ⏸ | No regex rules, no person rules, no composite rules in V1. Person rules wait for Discord's policy answer (policy checklist C2) |
+| V-RULE-06 | ✅ | Member rules (P62): `CustomRulesTests`, `RuleProposerTests`; server topics (P63): `ServerTopicsTests` |
+| V-RULE-02, 03 | ⏸ | No regex rules, no person rules in V1. Person rules wait for Discord's policy answer (policy checklist C2) |
 | V-AI-01…07 | 7/7 ✅ | `ModelIntegrationTests`, `JevModelTests`, `ModelSafetyTests` |
-| V-AUTH-01…08 | 8/8 ✅ | `CandidateEngineTests`, `JdaMemberAccessTests`, `PersonaDemoTests`, `LifecycleTests` |
+| V-AUTH-01…08 | 8/8 ✅ | `CandidateEngineTests`, `JdaMemberAccessTests`, `PersonaDemoTests`, `LifecycleTests`; admin-approved sharing exception (P64): `AlertSharingTests` |
 | V-DEC-01…10 | 10/10 ✅ | golden decision cases (39), `PersonaDemoTests`; V-DEC-10 added in M8 (`ResolutionAndPrivacyTests.outageResolvedBeforeTheDmLeavesIsNotSent_V_DEC_10`) |
 | V-DLV-01…08 | 8/8 ✅ | `PersonaDemoTests`, `DmComposerTests`, `LifecycleTests.buttonSignaturesAreBoundToTheMemberAndDecision_V_DLV_08` |
 | V-FB-01…04 | 4/4 ✅ | `LifecycleTests` |
@@ -58,7 +60,7 @@ Status legend: ✅ done and tested · ✅* done, verified manually or by a run (
 | V-PRIV-01…04 | 4/4 ✅ | `LogHygieneTests`, `IngestServiceTests.expiredTextIsPurged_V_PRIV_02`, `LifecycleTests`; V-PRIV-04 added in M8 (`ResolutionAndPrivacyTests.mentionsOfMembersWhoNeverOptedInAreNotStored_V_PRIV_04`) |
 | V-OPS-01…03 | 3/3 ✅ | `DiscordPropertiesTests`, `FatalCloseWatcherTests`, startup runs |
 
-**73 of 76 implemented and tested; 3 deliberately deferred** (all rule features outside V1 scope).
+**74 of 76 implemented and tested; 2 deliberately deferred** (regex and person rules).
 
 ## 4. Acceptance gates (blueprint §14)
 

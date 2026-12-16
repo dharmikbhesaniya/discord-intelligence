@@ -14,13 +14,19 @@ import java.util.Set;
  * @param alwaysKeywords keywords that always notify (ALWAYS)
  * @param channels       channel id → HIGH or IGNORE
  * @param eventTypes     event types the member cares about (BOOST, X = 0.6)
+ * @param rules          the member's own criteria (P62)
  */
 public record Profile(Set<String> topics, Set<String> mutedTopics, List<String> keywords, List<String> alwaysKeywords,
-		Map<Long, ChannelLevel> channels, Set<String> eventTypes) {
+		Map<Long, ChannelLevel> channels, Set<String> eventTypes, List<CustomRule> rules) {
 
 	public enum ChannelLevel { HIGH, IGNORE }
 
+	public Profile(Set<String> topics, Set<String> mutedTopics, List<String> keywords, List<String> alwaysKeywords,
+			Map<Long, ChannelLevel> channels, Set<String> eventTypes) {
+		this(topics, mutedTopics, keywords, alwaysKeywords, channels, eventTypes, List.of());
+	}
+
 	public static Profile empty() {
-		return new Profile(Set.of(), Set.of(), List.of(), List.of(), Map.of(), Set.of());
+		return new Profile(Set.of(), Set.of(), List.of(), List.of(), Map.of(), Set.of(), List.of());
 	}
 }

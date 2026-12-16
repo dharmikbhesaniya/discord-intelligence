@@ -58,6 +58,7 @@ class LifecycleTests {
 	@Autowired SwitchableAccess access;
 	@Autowired FakeDmSender dms;
 	@Autowired JdbcClient jdbc;
+	@Autowired app.attention.profile.TopicCatalog topics;
 
 	long nextId = 7_000_000;
 	long backend, devops, pm;
@@ -287,12 +288,14 @@ class LifecycleTests {
 	void removedServerIsPurgedCompletelyAfterRetention_acceptance7() {
 		post("incidents", "m-engineer-paused", OUTAGE);
 		feedback.record(decision(backend, nextId - 1), true, null);
+		topics.put(g.guildId, 1, "qa", "staging");
+		guilds.addShare(g.guildId, 1, g.channel("devops"), 42);
 		guilds.setRetention(g.guildId, 1, guilds.policy(g.guildId).version(), 0, 24);
 		guilds.removed(g.guildId);
 
 		assertThat(guilds.purgeRemoved()).containsExactly(g.guildId);
 		for (String table : List.of("guild", "guild_policy", "guild_channel_policy", "member_enrollment", "attention_rule", "source_event",
-				"event_cluster", "decision", "delivery_outbox", "feedback", "audit_log")) {
+				"event_cluster", "decision", "delivery_outbox", "feedback", "audit_log", "guild_topic", "guild_alert_share")) {
 			assertThat(count(jdbc, "select count(*) from " + table)).as(table).isZero();
 		}
 		assertThat(optedInCache.of(g.guildId)).isEmpty();

@@ -1,0 +1,58 @@
+# 7. Change log
+
+Every update to the application, oldest first. "P" numbers refer to [review findings](../plan/review-findings.md). Test counts are the full suite at that point.
+
+## Documentation and planning
+
+| Date | Commit | Change |
+|---|---|---|
+| 2026-11-26 | `5f397ee` … `a7ac03c` | Initial research docs, curated library, Discord policy gate, architecture for the native and bot tracks |
+| 2026-12-06 | `dfd9f31` | Full chat archive review (duplicate branches reconciled); technical plan: plan README, bot blueprint, native blueprint |
+| 2026-12-06 | `ed500a4` | Review of every document; 46 findings (P1–P46) applied: scoring spec fixes, missing validation checks, flows, acceptance gates, privacy and policy gaps |
+
+## Milestones (2026-12-06)
+
+| Milestone | Commit | What was added | Tests |
+|---|---|---|---|
+| **M0** Contracts and data | `33ca6de` | Scoring policy, schemas, lexicons, test server fixture, golden decision and understanding cases, 1,000-message synthetic corpus, checker (Python) | — |
+| **M1** Skeleton | `136631e` | Java 21, Spring Boot 4.2, JDA 6.7, Spring Modulith; Discord connection with the planned intents; fail-fast on bad token or intents; `/admin status`; health endpoints | 13 |
+| **M2** Configuration and opt-in | `6ed636d` | Database schema; `/admin setup` (on/off, channels, DMs, retention, safe concurrent edits); `/attention setup` with consent; topics, keywords, channels, events, notifications, profile, pause, resume, forget; audit log; member-left handling | 69 |
+| **M3** Ingestion | `4d6d840` | Message journal (one row per revision); AES-256-GCM encryption with expiry and purge; ingestion checks; edits and deletes; threads and forums; catch-up after restart | 96 |
+| **M4** Candidates and access | `e4ac439` | Compiled per-server rule index; candidates from topics, keywords, mentions, role mentions, @everyone, important channels; fail-closed access check including private threads | 121 |
+| **M5** Decide and deliver | `93f66f8` | Rule-based understanding; incident clusters; decision table from the contract (39 golden cases); priority lanes; transactional outbox; dispatcher with send-time checks, rate limits, retries and dead letter; DMs with preview, link and "why" | 182 |
+| **M6** Lifecycle | `384c990` | Daily digest; `/attention inbox`; `/attention why`; signed Useful / Not useful / Why? buttons; suggestions applied only on Apply; edit and delete handling; forget removes everything; removed servers purged | 201 |
+| **M7** Optional AI model | `c026847` | Provider-neutral model interface; TypeSafe Jev client used only when the admin allows it and rules are unsure; redaction; schema checks; 800 ms timeout; circuit breaker; per-server budget; outages fall back to rules | 219 |
+| **M8** Hardening and accuracy | `6f9d858` | Load, burst, fan-out, soak and chaos tests; concurrent dispatcher (P56); wall-clock timestamps (P55); metrics and 8 alert rules; security review; SBOM and vulnerability scan (P57); non-root container; accuracy work on a separate development set (P47); keyword-bot baseline beaten (P49); decision refinements (P50); edit escalation (P51); resolved-before-send (P52); mentions of non-members not stored (P53); limited mode and *Track this* (P54); SQL hardening (P58) | 234 |
+| **M9** Submission | `6f9d858` | Implementation audit, demo script (test-backed), submission index | 235 |
+
+## After the milestones
+
+| Date | Commit | Change | Tests |
+|---|---|---|---|
+| 2026-12-06 | `9b17dfd` | Benchmark report with the 1-hour soak; load test records cancellation reasons; live Discord testing guide and webhook feed tool (`live_feed.py`); privileged-intent rule updated to Discord's June 2026 threshold | 235 |
+| 2026-12-07 | `738b596` | **P59** combined urgent DMs: storm worst wait 67 s → 12 s; **first live run on Discord**; **P60** *Read all channels* mode with skip list and private-channel switch; compose passes the webhook and content settings; **P61** demo tests no longer depend on the time of day | 247 |
+| 2026-12-07 | `08fb59b` | Bot-down alert fixed for the two scrape addresses (promtool test added); docs aligned with all-channels mode | 247 |
+| 2026-12-11 | *not committed yet* | **P62** members' own rules: `/attention rules`, *Alert me like this*, *Describe in words* | 268 |
+| 2026-12-11 | *not committed yet* | **P63** server-defined topics: `/admin topics`; extra topic menus for members | 268 |
+| 2026-12-11 | *not committed yet* | **P64** admin-approved alert sharing: `/admin share`; summary-only DMs for members without channel access | 268 |
+| 2026-12-11 | *not committed yet* | Metric `attention_candidates_no_access_total` (members matched but blocked by permissions), so live checks can prove filtering | 268 |
+| 2026-12-11 | *not committed yet* | [Live test scenarios](../../bot/docs/live-test-scenarios.md): 103 manual cases (permissions by category, channel, role and member; every setting; rules; lifecycle; buttons) | — |
+| 2026-12-11 | *not committed yet* | DMs: the headline and quoted text link to the exact message | 269 |
+| 2026-12-11 | *not committed yet* | Docker restart policy for the bot (recovers from transient startup failures such as DNS) | 269 |
+| 2026-12-11 | *not committed yet* | This project report and the standing documentation rule in `CLAUDE.md` | 269 |
+| 2026-12-14 | *not committed yet* | Web dashboard UI (React + Vite) and REST API (`DashboardController`, `SpaForwardController`, `WebDashboardTests`) for server owners and members, with Discord OAuth2 sign-in and bot invite links | 273 |
+| 2026-12-14 | *not committed yet* | Added opt-in `demo` Spring profile (`DemoMemberAccess`, `DemoWebEnvironment`) to preview Owner, opted-in Member, and New Member perspectives without Discord | 273 |
+| 2026-12-16 | *not committed yet* | Web dashboard review (P65): dev sign-in refused next to a live Discord connection; health and metrics moved to private management port 8081; server list only queries the person's own servers; `*.tsbuildinfo` ignored; 17 web dashboard live-test cases | 276 |
+
+## Database migrations
+
+| Version | Adds |
+|---|---|
+| V1 | servers, policy, channels, enrollment, rules, audit |
+| V2 | message journal |
+| V3 | decisions, outbox, clusters, dead letter |
+| V4 | feedback, digest, update DMs |
+| V5 | wall-clock timestamps |
+| V6 | combined DMs (`combined_into`) |
+| V7 | channel scope (selected / all) |
+| V8 | server topics, alert sharing, shared DM kind |

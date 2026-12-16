@@ -1,0 +1,218 @@
+package app.attention.web;
+
+import java.util.List;
+
+/** Web API payload records (Discord snowflakes are serialized as strings for JavaScript safety). */
+final class DashboardDtos {
+
+	private DashboardDtos() {
+	}
+
+	record ServerListResponse(
+			List<ActiveServerSummary> servers,
+			List<InvitableServerSummary> invitableServers,
+			String botInviteUrl) {
+	}
+
+	record ActiveServerSummary(
+			String guildId,
+			String name,
+			String iconUrl,
+			boolean intelligenceEnabled,
+			boolean canManageServer,
+			long optedInMembers,
+			String enrollmentStatus) {
+	}
+
+	record InvitableServerSummary(
+			String guildId,
+			String name,
+			String iconUrl,
+			String inviteUrl) {
+	}
+
+	record OptionDto(String id, String label, String description) {
+	}
+
+	record ChannelDto(String id, String name, String type, boolean isPrivate, boolean botHasAccess) {
+	}
+
+	record RoleDto(String id, String name, int colorRgb) {
+	}
+
+	record ServerTopicDto(String id, List<String> terms) {
+	}
+
+	record CustomRuleDto(
+			String id,
+			String name,
+			List<String> phrases,
+			boolean allPhrases,
+			List<String> topics,
+			List<String> eventTypes,
+			List<String> channelIds,
+			String action,
+			String description) {
+	}
+
+	record EnrollmentDto(
+			String status,
+			int consentVersion,
+			String deliveryMode,
+			String digestTime,
+			String timezone,
+			String quietStart,
+			String quietEnd,
+			int hourlyCap,
+			boolean dmAvailable) {
+	}
+
+	record ProfileDto(
+			List<String> topics,
+			List<String> mutedTopics,
+			List<String> keywords,
+			List<String> alwaysKeywords,
+			List<String> highChannelIds,
+			List<String> ignoredChannelIds,
+			List<String> eventTypes,
+			List<CustomRuleDto> rules) {
+	}
+
+	record MemberWorkspaceResponse(
+			String guildId,
+			String guildName,
+			String guildIconUrl,
+			boolean intelligenceEnabled,
+			boolean allowDm,
+			boolean limitedMode,
+			boolean canManageServer,
+			int requiredConsentVersion,
+			String consentNotice,
+			EnrollmentDto enrollment,
+			ProfileDto profile,
+			List<ChannelDto> visibleChannels,
+			List<String> builtInTopics,
+			List<ServerTopicDto> serverTopics,
+			List<OptionDto> eventTypeOptions,
+			List<OptionDto> deliveryModeOptions,
+			List<OptionDto> feedbackReasonOptions) {
+	}
+
+	record TopicSaveResponse(String warning, List<String> watchedTopics, List<String> mutedTopics) {
+	}
+
+	record InboxItemDto(
+			String decisionId,
+			String eventType,
+			String outcome,
+			String score,
+			String text,
+			String channelId,
+			String channelName,
+			String jumpUrl,
+			String createdAt,
+			String explanation,
+			List<String> reasons) {
+	}
+
+	record InboxPageResponse(int page, boolean hasMore, List<InboxItemDto> items) {
+	}
+
+	record FeedbackResultDto(String suggestionDescription, String reason) {
+	}
+
+	record ShareDto(String channelId, String channelName, String roleId, String roleName) {
+	}
+
+	record AuditEntryDto(long id, String actorId, String action, String details, String at) {
+	}
+
+	record AdminPolicyDto(
+			int version,
+			boolean intelligenceEnabled,
+			boolean allowDm,
+			boolean allowModel,
+			boolean allChannels,
+			boolean excludePrivate,
+			int contentTtlHours,
+			int retentionDays,
+			List<String> includedChannelIds,
+			List<String> excludedChannelIds) {
+	}
+
+	record AdminWorkspaceResponse(
+			String guildId,
+			String guildName,
+			boolean limitedMode,
+			boolean modelAvailable,
+			String modelNotice,
+			long optedInMembers,
+			long gatewayPingMs,
+			long connectedServers,
+			long uptimeSeconds,
+			AdminPolicyDto policy,
+			List<ChannelDto> channels,
+			List<RoleDto> roles,
+			List<String> builtInTopics,
+			List<ServerTopicDto> serverTopics,
+			List<ShareDto> shares,
+			List<AuditEntryDto> auditLog) {
+	}
+
+	record OptInRequest(List<String> topics, List<String> eventTypes, String deliveryMode) {
+	}
+
+	record TopicsRequest(List<String> watch, List<String> mute) {
+	}
+
+	record KeywordsRequest(String watch, String always) {
+	}
+
+	record ChannelsRequest(List<String> highChannelIds, List<String> ignoredChannelIds) {
+	}
+
+	record EventsRequest(List<String> eventTypes) {
+	}
+
+	record NotificationsRequest(String deliveryMode, String digestTime, String quietHours, String timezone, String hourlyCap) {
+	}
+
+	record CustomRuleRequest(
+			String name,
+			List<String> phrases,
+			boolean allPhrases,
+			List<String> topics,
+			List<String> eventTypes,
+			List<String> channelIds,
+			String action) {
+	}
+
+	record ProposeRuleRequest(String description) {
+	}
+
+	record FeedbackRequest(boolean useful, String reason) {
+	}
+
+	record ApplyFeedbackRequest(String reason) {
+	}
+
+	record UpdateAdminPolicyRequest(
+			int version,
+			boolean intelligenceEnabled,
+			boolean allowDm,
+			boolean allowModel,
+			boolean confirmModelNotice,
+			boolean allChannels,
+			boolean excludePrivate,
+			int retentionDays,
+			int contentTtlHours,
+			List<String> includedChannelIds,
+			List<String> excludedChannelIds) {
+	}
+
+	record UpsertServerTopicRequest(String words) {
+	}
+
+	record AddShareRequest(String channelId, String roleId) {
+	}
+}

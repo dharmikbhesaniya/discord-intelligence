@@ -15,9 +15,18 @@ import app.attention.text.PhraseMatcher;
  */
 final class RuleIndex {
 
-	enum Kind { TOPIC, KEYWORD, ALWAYS, MUTED }
+	enum Kind { TOPIC, KEYWORD, ALWAYS, MUTED, RULE_PHRASE, RULE_TOPIC }
 
-	record Target(long userId, Kind kind, String label) {
+	/** @param rule index into {@link #rules} for RULE_* kinds, else -1 */
+	record Target(long userId, Kind kind, String label, int rule) {
+
+		Target(long userId, Kind kind, String label) {
+			this(userId, kind, label, -1);
+		}
+	}
+
+	/** A member's custom rule (P62) as compiled for matching. */
+	record CompiledRule(long userId, app.attention.profile.CustomRule rule) {
 	}
 
 	final Set<Long> members;
@@ -25,6 +34,9 @@ final class RuleIndex {
 	final Map<Long, Set<Long>> highChannels = new HashMap<>();
 	final Map<Long, Set<Long>> ignoredChannels = new HashMap<>();
 	final Map<String, Set<Long>> eventTypes = new HashMap<>();
+	final java.util.List<CompiledRule> rules = new java.util.ArrayList<>();
+	/** Rules with no words or topics (only kind of message / channel): checked on every message. */
+	final java.util.List<Integer> structuralRules = new java.util.ArrayList<>();
 
 	private RuleIndex(Set<Long> members) {
 		this.members = Set.copyOf(members);
@@ -56,6 +68,19 @@ final class RuleIndex {
 			p.eventTypes().forEach(t -> index.eventTypes.computeIfAbsent(t, k -> new HashSet<>()).add(user));
 			p.channels().forEach((channel, level) -> (level == Profile.ChannelLevel.HIGH ? index.highChannels : index.ignoredChannels)
 					.computeIfAbsent(channel, c -> new HashSet<>()).add(user));
+			for (var rule : p.rules()) {
+				int i = index.rules.size();
+				index.rules.add(new CompiledRule(user, rule));
+				rule.phrases().forEach(phrase -> index.phrases.add(phrase, new Target(user, Kind.RULE_PHRASE, phrase, i)));
+				for (String topic : rule.topics()) {
+					for (String term : topicTerms.apply(topic)) {
+						index.phrases.add(term, new Target(user, Kind.RULE_TOPIC, topic, i));
+					}
+				}
+				if (rule.phrases().isEmpty() && rule.topics().isEmpty()) {
+					index.structuralRules.add(i);
+				}
+			}
 		});
 		return index;
 	}

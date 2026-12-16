@@ -17,12 +17,36 @@ final class DmComposer {
 	}
 
 	static String compose(String eventType, String guildName, long channelId, Long threadId, String text, List<String> reasons) {
+		return compose(eventType, guildName, channelId, threadId, text, reasons, null);
+	}
+
+	/**
+	 * @param jumpUrl link to the exact message: the headline and the quoted text become clickable and open it in Discord
+	 *                (the channel mention only opens the channel). Null = no links.
+	 */
+	static String compose(String eventType, String guildName, long channelId, Long threadId, String text, List<String> reasons,
+			String jumpUrl) {
 		String label = EventTypes.LABELS.getOrDefault(eventType, "Message");
 		String where = "<#" + (threadId != null ? threadId : channelId) + ">";
-		String preview = text == null || text.isBlank() ? "_(the message text is no longer stored)_" : quote(truncate(text));
+		String preview = text == null || text.isBlank() ? "_(the message text is no longer stored)_"
+				: jumpUrl == null ? quote(truncate(text)) : quotedLink(truncate(text), jumpUrl);
+		String headline = jumpUrl == null ? "**" + label + "**" : "**[" + label + "](<" + jumpUrl + ">)**";
 		String why = explain(reasons);
-		return "%s **%s** in %s · %s\n%s\n-# Why you're seeing this: %s"
-				.formatted(ICON.getOrDefault(eventType, "💬"), label, where, guildName, preview, why);
+		return "%s %s in %s · %s\n%s\n-# Why you're seeing this: %s"
+				.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, preview, why);
+	}
+
+	/** Each quoted line is a link to the message; brackets are replaced so member text can't break or fake the link. */
+	private static String quotedLink(String s, String jumpUrl) {
+		StringBuilder sb = new StringBuilder();
+		for (String line : s.split("\n")) {
+			String safe = line.replace("@", "@​").replace("[", "(").replace("]", ")").replace("](", ")(").strip();
+			if (sb.length() > 0) {
+				sb.append('\n');
+			}
+			sb.append("> ").append(safe.isEmpty() ? "" : "[" + safe + "](<" + jumpUrl + ">)");
+		}
+		return sb.toString();
 	}
 
 	static final int ITEM_PREVIEW_CHARS = 80;
@@ -42,7 +66,7 @@ final class DmComposer {
 			sb.append("\n• ").append(ICON.getOrDefault(i.eventType(), "💬")).append(i.update() ? " Updated: " : " ")
 					.append(EventTypes.LABELS.getOrDefault(i.eventType(), "Message"))
 					.append(" in <#").append(i.threadId() != null ? i.threadId() : i.channelId()).append(">")
-					.append(preview).append(" · [open](<").append(i.jumpUrl()).append(">)");
+					.append(preview).append(i.jumpUrl() == null ? " · shared summary" : " · [open](<" + i.jumpUrl() + ">)");
 		}
 		return sb.toString();
 	}
@@ -50,6 +74,18 @@ final class DmComposer {
 	private static String inline(String s) {
 		String one = s.replace("\n", " ").replace("@", "@​").replace("[", "(").replace("]", ")");
 		return one.length() <= ITEM_PREVIEW_CHARS ? one : one.substring(0, ITEM_PREVIEW_CHARS - 1).stripTrailing() + "…";
+	}
+
+	/**
+	 * A shared alert (P64) for a member who can't open the channel: kind of message, channel name, topics and why — never
+	 * the message text or a link.
+	 */
+	static String composeShared(String eventType, String guildName, String channelName, List<String> reasons) {
+		String label = EventTypes.LABELS.getOrDefault(eventType, "Message");
+		List<String> topics = reasons.stream().filter(r -> r.startsWith("TOPIC:")).map(r -> r.substring(6)).distinct().toList();
+		return "%s **%s** reported in **#%s** · %s%s\n_Shared by your server's admins with a role you have. You can't open this channel, so only a summary is shown._\n-# Why you're seeing this: %s"
+				.formatted(ICON.getOrDefault(eventType, "💬"), label, channelName, guildName,
+						topics.isEmpty() ? "" : " · topic " + String.join(", ", topics), explain(reasons));
 	}
 
 	static String explain(List<String> reasons) {
@@ -66,6 +102,7 @@ final class DmComposer {
 				case "CHANNEL_HIGH" -> "you marked this channel important";
 				case "EVENT_TYPE" -> "you follow " + EventTypes.LABELS.getOrDefault(detail, detail).toLowerCase();
 				case "EVERYONE_MENTIONED" -> "@everyone was mentioned";
+				case "CUSTOM_NOTIFY", "CUSTOM_RULE" -> "your rule “" + detail + "”";
 				default -> null;
 			};
 			if (p != null && !parts.contains(p)) {

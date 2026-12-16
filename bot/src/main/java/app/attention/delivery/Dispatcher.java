@@ -158,7 +158,7 @@ public class Dispatcher implements SmartLifecycle {
 			return Optional.empty();
 		}
 		JournaledMessage m = msg.get();
-		if (c.clusterResolved() && "DM".equals(c.kind())) {
+		if (c.clusterResolved() && !"UPDATE".equals(c.kind())) {
 			finish(c, "CANCELLED", "RESOLVED_BEFORE_SEND");                  // V-DEC-10: don't alert about something already fixed
 			return Optional.empty();
 		}
@@ -176,7 +176,15 @@ public class Dispatcher implements SmartLifecycle {
 			finish(c, "FAILED_DM_CLOSED", "DM_CLOSED_EARLIER");
 			return Optional.empty();
 		}
-		if (!access.canView(c.guildId(), c.userId(), m.channelId(), m.threadId()).allowed()) {
+		if ("SHARED".equals(c.kind())) {
+			// P64: no channel access by design; the admin's sharing rule and the member's role must still hold now.
+			java.util.Set<Long> shared = guilds.shareRoles(c.guildId(), m.channelId());
+			if (access.roleIds(c.guildId(), c.userId()).stream().noneMatch(shared::contains)) {
+				finish(c, "CANCELLED", "SHARE_REVOKED");
+				return Optional.empty();
+			}
+		}
+		else if (!access.canView(c.guildId(), c.userId(), m.channelId(), m.threadId()).allowed()) {
 			finish(c, "CANCELLED", "ACCESS_REVOKED");                          // auth #2
 			return Optional.empty();
 		}
@@ -212,16 +220,21 @@ public class Dispatcher implements SmartLifecycle {
 				if (om.isPresent()) {
 					companions.add(other);
 					companionMessages.add(om.get());
-					items.add(new DmComposer.Item(other.eventType(), om.get().channelId(), om.get().threadId(), om.get().text(),
-							om.get().jumpUrl(), "UPDATE".equals(other.kind())));
+					boolean sharedItem = "SHARED".equals(other.kind());       // shared items never carry text or a link
+					items.add(new DmComposer.Item(other.eventType(), om.get().channelId(), om.get().threadId(),
+							sharedItem ? null : om.get().text(), sharedItem ? null : om.get().jumpUrl(), "UPDATE".equals(other.kind())));
 				}
 			}
 			String guildName = guilds.name(c.guildId()).orElse("your server");
-			String text = DmComposer.compose(c.eventType(), guildName, m.channelId(), m.threadId(), m.text(), c.reasons());
+			boolean shared = "SHARED".equals(c.kind());
+			String text = shared
+					? DmComposer.composeShared(c.eventType(), guildName,
+							access.channelName(c.guildId(), m.channelId()).orElse("a channel you can't open"), c.reasons())
+					: DmComposer.compose(c.eventType(), guildName, m.channelId(), m.threadId(), m.text(), c.reasons(), m.jumpUrl());
 			if ("UPDATE".equals(c.kind())) {
 				text = "**Updated:** " + text;
 			}
-			result = sender.send(c.userId(), new DmSender.DmMessage(DmComposer.combine(text, items), m.jumpUrl(), actions(c)));
+			result = sender.send(c.userId(), new DmSender.DmMessage(DmComposer.combine(text, items), shared ? null : m.jumpUrl(), actions(c)));
 		}
 		catch (RuntimeException ex) {
 			release(claimed);

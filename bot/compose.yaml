@@ -21,6 +21,7 @@ services:
   bot:
     profiles: [app]
     build: .
+    restart: unless-stopped        # recover from transient failures at startup (e.g. DNS); Docker backs off between restarts
     depends_on:
       postgres:
         condition: service_healthy
@@ -35,8 +36,14 @@ services:
       ATTENTION_INGEST_ALLOWEDWEBHOOKIDS: ${ATTENTION_INGEST_ALLOWEDWEBHOOKIDS:-}   # live-test webhook ids, comma-separated
       ATTENTION_MODEL_PROVIDER: ${ATTENTION_MODEL_PROVIDER:-rules}
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      WEB_REDIRECT_URI: ${WEB_REDIRECT_URI:-http://localhost:8080/oauth2/callback}
+      WEB_DEV_LOGIN_ENABLED: ${WEB_DEV_LOGIN_ENABLED:-false}
+      WEB_SECURE_COOKIES: ${WEB_SECURE_COOKIES:-false}
     ports:
-      - "8080:8080"
+      - "8080:8080"              # web dashboard (put HTTPS in front of it in production; set WEB_SECURE_COOKIES=true)
+      - "127.0.0.1:8081:8081"    # health + metrics: this machine only (Prometheus reaches it inside the compose network)
 
   prometheus:
     profiles: [observability]

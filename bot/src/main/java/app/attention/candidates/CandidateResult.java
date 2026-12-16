@@ -8,5 +8,14 @@ import java.util.List;
  * @param excluded members removed by their own NEVER/IGNORE settings
  * @param denied   members removed because they cannot see the message (or access is unknown)
  */
-public record CandidateResult(List<Candidate> selected, List<Candidate> overflow, int excluded, int denied) {
+public record CandidateResult(List<Candidate> selected, List<Candidate> overflow, int excluded, int denied, List<Candidate> noAccess) {
+
+	/** @param noAccess members whose rules matched but who cannot see the message: only admin-approved sharing may reach them (P64) */
+	public CandidateResult {
+		noAccess = List.copyOf(noAccess);
+	}
+
+	public CandidateResult(List<Candidate> selected, List<Candidate> overflow, int excluded, int denied) {
+		this(selected, overflow, excluded, denied, List.of());
+	}
 }

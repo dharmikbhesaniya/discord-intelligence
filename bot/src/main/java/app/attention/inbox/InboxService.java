@@ -61,6 +61,23 @@ public class InboxService {
 				.map(m -> new Item(d, m));
 	}
 
+	/**
+	 * Whether "Why?" may explain this decision: the member can see the message, or it reached them as an admin-approved
+	 * shared alert (P64) and the message still exists. The explanation never contains message text.
+	 */
+	public boolean explainable(DecisionView d) {
+		if (visibleItem(d).isPresent()) {
+			return true;
+		}
+		return d.reasons().stream().anyMatch(r -> r.startsWith("SHARED_ALERT:"))
+				&& journal.find(d.eventId()).filter(m -> !journal.isDeleted(m.messageId())).isPresent();
+	}
+
+	/** Plain-language explanation of one decision (reusing the same rules as /attention why and DM Why?). */
+	public String explain(DecisionView d) {
+		return Explanations.explain(d);
+	}
+
 	static String line(Item i) {
 		String text = i.message().text() == null ? "(text no longer stored)" : i.message().text().replace('\n', ' ');
 		if (text.length() > 90) {

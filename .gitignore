@@ -28,3 +28,6 @@ venv/
 
 # Live-test webhook URLs (secrets)
 bot/tools/live-feed.local.json
+
+# TypeScript incremental build cache (web UI)
+*.tsbuildinfo

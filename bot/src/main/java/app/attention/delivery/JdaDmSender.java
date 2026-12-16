@@ -31,7 +31,8 @@ class JdaDmSender implements DmSender {
 		var data = new MessageCreateBuilder().setContent(message.text())
 				.setAllowedMentions(List.<Message.MentionType>of())
 				.setComponents(ActionRow.of(java.util.stream.Stream.concat(
-						java.util.stream.Stream.of(Button.link(message.jumpUrl(), "Open message")),
+						message.jumpUrl() == null ? java.util.stream.Stream.<Button>empty()       // shared alerts: no link to a hidden channel
+								: java.util.stream.Stream.of(Button.link(message.jumpUrl(), "Open message")),
 						message.actions().stream().map(a -> Button.secondary(a.customId(), a.label()))).toList()))
 				.build();
 		try {

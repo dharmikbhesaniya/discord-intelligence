@@ -1,0 +1,54 @@
+# 8. Operations and testing
+
+## 8.1 Requirements
+
+- Java 21 (`export JAVA_HOME=$(/usr/libexec/java_home -v 21)` on macOS), Docker, Python 3 (standard library only), Node.js 22+ (only when rebuilding the frontend in `bot/web-ui/`).
+- A Discord application with a bot token. *Server Members* and *Message Content* intents must be switched on in the Developer Portal; no review is needed below 10,000 users.
+
+## 8.2 Run it
+
+```bash
+cd bot
+cp .env.example .env            # then fill in DISCORD_BOT_TOKEN and CONTENT_KEY (openssl rand -base64 32); git-ignored
+./mvnw -B -DskipTests package   # build the jar (+ SBOM)
+docker compose --profile app --profile observability up -d --build   # bot + PostgreSQL + Prometheus
+curl localhost:8081/actuator/health/readiness                        # {"status":"UP"} once connected to Discord
+```
+
+- Invite the bot: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=66560`.
+- In the server, run `/admin setup` (intelligence on, choose channels or **Read all channels**). Members run `/attention setup`.
+- Stop: `docker compose --profile app --profile observability down`. Data stays in the `attention-pg` volume.
+
+## 8.3 Monitor it
+
+| What | Where |
+|---|---|
+| Web dashboard | `localhost:8080` (public in production: put HTTPS in front and set `WEB_SECURE_COOKIES=true`) |
+| Health | `localhost:8081/actuator/health` (management port 8081: keep it private) |
+| Metrics | `localhost:8081/actuator/prometheus`; Prometheus UI on `localhost:9090` |
+| Alerts | `bot/ops/alerts.yml` (8 rules), unit test `bot/ops/alerts-test.yml` |
+| Logs | `docker compose logs bot` (ids and counts only, never message text) |
+| Per-message record | SQL in [live-testing.md §4](../../bot/docs/live-testing.md#4-observing-results) |
+| Blocked by permissions | `attention_candidates_no_access_total` |
+
+## 8.4 Test it
+
+| Level | How | What it proves |
+|---|---|---|
+| Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 273 tests: every flow, web API, validation check and gate |
+| Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
+| Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
+| Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (103 cases) | Discord's real permissions, every setting, buttons |
+
+## 8.5 Routine tasks
+
+| Task | Steps |
+|---|---|
+| Rotate the bot token | Developer Portal → Bot → **Reset Token** → update `bot/.env` → `docker compose --profile app up -d bot` |
+| Upgrade | `git pull`, rebuild the jar, `docker compose --profile app up -d --build bot`; migrations run automatically |
+| Vulnerability scan | `docker run --rm -v "$PWD/target/classes/META-INF/sbom:/src:ro" ghcr.io/google/osv-scanner:latest scan source -L /src/application.cdx.json` |
+| Turn on the AI model | set `ATTENTION_MODEL_PROVIDER=jev` and `TYPESAFE_API_KEY`, restart; each server admin confirms in `/admin setup` |
+| Limited mode | `ATTENTION_MESSAGE_CONTENT_INTENT=false`, and turn the intent off in the portal |
+| Local UI preview (no Discord) | run with `--spring.profiles.active=demo --attention.discord.enabled=false --attention.web.dev-login-enabled=true`; sign in as `1001` (Owner), `1002` (Member), or `1003` (New Member) |

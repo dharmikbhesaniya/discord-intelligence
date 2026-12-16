@@ -34,7 +34,7 @@ class AdminCommandsTests {
 		assertThat(def.getName()).isEqualTo("admin");
 		assertThat(def.getContexts()).containsExactly(InteractionContextType.GUILD);
 		assertThat(def.getDefaultPermissions().getPermissionsRaw()).isEqualTo(Permission.MANAGE_SERVER.getRawValue());
-		assertThat(def.getSubcommands()).extracting(SubcommandData::getName).containsExactly("status", "setup");
+		assertThat(def.getSubcommands()).extracting(SubcommandData::getName).containsExactly("status", "setup", "share");
 	}
 
 	@Test

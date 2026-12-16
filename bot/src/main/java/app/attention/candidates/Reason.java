@@ -3,9 +3,13 @@ package app.attention.candidates;
 /** Why a member became a candidate. Strength orders candidates when the cap is reached (V-AUTH-06). */
 public enum Reason {
 	ALWAYS_KEYWORD(1.0),
+	/** A member's own rule set to "notify me right away" (P62). */
+	CUSTOM_NOTIFY(1.0),
 	MENTIONED(0.95),
 	ROLE_MENTIONED(0.8),
 	KEYWORD(0.8),
+	/** A member's own rule set to "treat as important" (P62). */
+	CUSTOM_RULE(0.85),
 	TOPIC(0.8),
 	CHANNEL_HIGH(0.8),
 	EVENT_TYPE(0.6),

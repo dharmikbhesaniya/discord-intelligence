@@ -19,12 +19,14 @@ import org.springframework.stereotype.Component;
 public class ComponentSigner {
 
 	private final SecretKeySpec key;
+	private final SecretKeySpec webKey;
 
 	ComponentSigner(SecurityProperties properties) {
 		try {
 			Mac mac = Mac.getInstance("HmacSHA256");
 			mac.init(new SecretKeySpec(properties.contentKeyBytes(), "HmacSHA256"));
 			this.key = new SecretKeySpec(mac.doFinal("component-signature-v1".getBytes(StandardCharsets.UTF_8)), "HmacSHA256");
+			this.webKey = new SecretKeySpec(mac.doFinal("web-session-v1".getBytes(StandardCharsets.UTF_8)), "HmacSHA256");
 		}
 		catch (GeneralSecurityException e) {
 			throw new IllegalStateException(e);
@@ -33,11 +35,11 @@ public class ComponentSigner {
 
 	/** Signature over the action, the decision and the member it belongs to. */
 	public String sign(String action, String decisionId, long userId) {
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(mac(action + "|" + decisionId + "|" + userId));
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(mac(key, action + "|" + decisionId + "|" + userId, 16));
 	}
 
 	public boolean verify(String action, String decisionId, long userId, String signature) {
-		byte[] expected = mac(action + "|" + decisionId + "|" + userId);
+		byte[] expected = mac(key, action + "|" + decisionId + "|" + userId, 16);
 		try {
 			return MessageDigest.isEqual(expected, Base64.getUrlDecoder().decode(signature));
 		}
@@ -46,11 +48,29 @@ public class ComponentSigner {
 		}
 	}
 
-	private byte[] mac(String payload) {
+	/** Full-strength HMAC-SHA256 signature for web session cookies (domain-separated from DM buttons). */
+	public String signWebToken(String payload) {
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(mac(webKey, payload, 32));
+	}
+
+	public boolean verifyWebToken(String payload, String signature) {
+		if (payload == null || signature == null || signature.isBlank()) {
+			return false;
+		}
+		byte[] expected = mac(webKey, payload, 32);
+		try {
+			return MessageDigest.isEqual(expected, Base64.getUrlDecoder().decode(signature));
+		}
+		catch (IllegalArgumentException e) {
+			return false;
+		}
+	}
+
+	private byte[] mac(SecretKeySpec signingKey, String payload, int len) {
 		try {
 			Mac mac = Mac.getInstance("HmacSHA256");
-			mac.init(key);
-			return Arrays.copyOf(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)), 16);
+			mac.init(signingKey);
+			return Arrays.copyOf(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)), len);
 		}
 		catch (GeneralSecurityException e) {
 			throw new IllegalStateException(e);

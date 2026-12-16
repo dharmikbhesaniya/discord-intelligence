@@ -56,4 +56,12 @@ class JdaMemberAccess implements MemberAccess {
 		Member member = guild == null ? null : guild.getMemberById(userId);
 		return member == null ? Set.of() : member.getUnsortedRoles().stream().map(r -> r.getIdLong()).collect(Collectors.toSet());
 	}
+
+	@Override
+	public java.util.Optional<String> channelName(long guildId, long channelId) {
+		JDA api = jda.getIfAvailable();
+		var channel = api == null ? null : api.getGuildChannelById(channelId);
+		return channel == null || channel.getGuild().getIdLong() != guildId ? java.util.Optional.empty()
+				: java.util.Optional.of(channel.getName());
+	}
 }
