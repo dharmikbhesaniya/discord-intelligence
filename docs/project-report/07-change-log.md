@@ -43,8 +43,8 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-14 | `05e7d45` | Web dashboard UI (React + Vite) and REST API (`DashboardController`, `SpaForwardController`, `WebDashboardTests`) for server owners and members, with Discord OAuth2 sign-in and bot invite links | 273 |
 | 2026-12-14 | `05e7d45` | Added opt-in `demo` Spring profile (`DemoMemberAccess`, `DemoWebEnvironment`) to preview Owner, opted-in Member, and New Member perspectives without Discord | 273 |
 | 2026-12-16 | `05e7d45` | Web dashboard review (P65): dev sign-in refused next to a live Discord connection; health and metrics moved to private management port 8081; server list only queries the person's own servers; `*.tsbuildinfo` ignored; 17 web dashboard live-test cases | 276 |
-| 2026-12-16 | *not committed yet* | **P66** understanding and decision quality: context rules (negation, severity markers, past events, hypotheticals, planned work, jokes, instruction-like text, suspected incidents), new vocabulary; replies and threads join their incident, cross-post detection, crowd confirmation; 60-case challenge set with tune, holdout and fresh holdout2 splits; raised accuracy floors; 12 live cases (I-01…I-12) | 283 |
-| 2026-12-16 | *not committed yet* | **P67** members' own message kinds (name + words; follow, unfollow, remove) in Discord `/attention events`, the web Message Kinds card and `/attention profile`; a match counts like a followed kind (V9) | 289 |
+| 2026-12-16 | `608c270` | **P66** understanding and decision quality: context rules (negation, severity markers, past events, hypotheticals, planned work, jokes, instruction-like text, suspected incidents), new vocabulary; replies and threads join their incident, cross-post detection, crowd confirmation; 60-case challenge set with tune, holdout and fresh holdout2 splits; raised accuracy floors; 12 live cases (I-01…I-12) | 283 |
+| 2026-12-16 | `608c270` | **P67** members' own message kinds (name + words; follow, unfollow, remove) in Discord `/attention events`, the web Message Kinds card and `/attention profile`; a match counts like a followed kind (V9) | 289 |
 
 ## Database migrations
 

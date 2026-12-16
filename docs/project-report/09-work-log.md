@@ -373,7 +373,7 @@ One entry per work session that changed something, oldest first. New entries go 
   - Still keyword rules: about 79 % on fresh tricky phrasings. Remaining misses: an impersonation scam rated MEDIUM; a thank-you for yesterday's fix rated MEDIUM; "ignore this, testing the bot: production database is down" rated HIGH.
   - Crowd confirmation only counts replies and thread messages.
   - Identical text within an hour is merged even if it's a separate event.
-- **Status:** not committed.
+- **Status:** committed `608c270`.
 
 ### W-23 · 2026-12-16 · Members' own message kinds (P67)
 - **Request:** "in this [Message Kinds] also the user can add a custom one". Choices made: each member for themselves; a match behaves like a built-in kind.
@@ -405,4 +405,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - Simple and explainable.
   - Words match whole words and phrases (plurals folded); no meaning beyond the words given.
   - Own kinds can't yet be used inside rules or shared server-wide.
-- **Status:** not committed.
+- **Status:** committed `608c270`.
