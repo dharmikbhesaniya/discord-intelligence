@@ -491,7 +491,7 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Bug found:** **P70**. After one refused DM (Discord error 50007), `dm_available` stays false for good: resume and setup don't reset it, so the member gets no more DMs or digests in that server. The web banner says resuming fixes it, which is wrong. Cases U-75, U-76 and W-21 show it. Not fixed; waiting for the owner's go-ahead.
 - **Verification:** the temporary pipeline test ran green (`./mvnw test -Dtest=ScratchLiveCaseCheckTests`, 1 test, outcomes above) and was deleted. After the doc changes: `./mvnw test` → **346 tests, 0 failures, 1 skipped** (the real-Jev comparison, needs a key); `python3 bot/tools/check_contracts.py` → **ALL CHECKS PASSED**. **Not verified:** none of the new cases has been run on a real Discord server yet. Cases that depend on Discord itself are based on Discord's documented behaviour, not observed by us: media channels, pins, the bot-mention text in limited mode, DM privacy. The same holds for O-05 (database outage recovery) and O-06 (wrong token).
 - **Pros / cons / limits:** the checklist now covers every capability and many failure paths, and its expected outcomes come from the code. It is longer (about 2 more hours of manual testing). A check for the 20-rule limit was left out as too slow by hand; automated tests cover it.
-- **Status:** not committed. Open: run the new cases live. (P70 fixed in W-27.)
+- **Status:** committed `d100bcd` (with W-27) and pushed to `origin/main`. Open: run the new cases live.
 
 ### W-27 · 2026-12-17 · Fix P70: DMs come back after a member re-enables them
 - **Request:** "yes fix P70 and commit and push".
@@ -506,4 +506,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** resume after a refused DM; opting in again after a refused DM; the web button for a member who isn't paused. Members whose DMs work are unaffected: the flag was already true.
 - **Verification:** the new test failed first (`[resume clears it]`, `EnrollmentServiceTests` 12 run, 1 failure) and passed after the fix. Full `./mvnw test` → **347 tests, 0 failures, 1 skipped** (the real-Jev comparison, needs a key). `python3 bot/tools/check_contracts.py` → **ALL CHECKS PASSED**. `npm run build` (includes `tsc -b`) → OK. **Not verified live:** U-75, U-76 and W-21 on a real server.
 - **Pros / cons / limits:** small change (one SQL update and one upsert column, plus a button). If a member resumes while DMs are still blocked, the next DM fails once more and the flag goes back to false, which is the correct outcome. Nothing clears the flag automatically: the member has to act. Detecting that Discord accepts DMs again would need a test DM, which we don't send.
-- **Status:** not committed.
+- **Status:** committed `d100bcd` and pushed to `origin/main`. Open: run U-75, U-76 and W-21 on a real server.
