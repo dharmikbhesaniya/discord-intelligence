@@ -35,7 +35,7 @@ import org.springframework.test.context.TestPropertySource;
 /** M7: when the optional model is used, what it sees, and acceptance gate 5 (model outage loses nothing). */
 @IntegrationTest
 @Import({ PipelineTestConfig.class, ModelIntegrationTests.Config.class })
-@TestPropertySource(properties = { "attention.model.provider=jev", "attention.model.jev.api-key=test-only",
+@TestPropertySource(properties = { "attention.model.jev.api-key=test-only",
 		"attention.model.jev.base-url=http://127.0.0.1:9", "attention.model.calls-per-minute-per-guild=1000" })
 class ModelIntegrationTests {
 
@@ -151,8 +151,12 @@ class ModelIntegrationTests {
 	void perServerBudgetLimitsCalls_V_AI_07() {
 		allowModel();
 		// The budget is 1000/min in this context; check the mechanism directly with a small one.
-		var small = new Understanding(new SignalClassifier(topics()), providerOf(model), new ModelProperties("jev", Duration.ofMillis(800), 0.7, 2,
-				new ModelProperties.Jev("http://x", "jev-latest", "k")), guilds, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+		var props = new ModelProperties("jev", "none", Duration.ofMillis(800), 0.7, 2, 0.05, new ModelProperties.DailyLimits(3000, 1000, 300),
+				new ModelProperties.Jev("http://x", "jev-latest", "k"),
+				new ModelProperties.Claude("claude-haiku-5-5", null, "https://api.anthropic.com", Duration.ofSeconds(10)),
+				new ModelProperties.OpenAi("gpt-6-luna", null, "https://api.openai.com", "none"), new ModelProperties.Features(true, true, true, true));
+		var small = new Understanding(new SignalClassifier(topics()), providerOf(model), props, guilds,
+				new ModelGate(props, new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 		for (int i = 0; i < 5; i++) {
 			small.understand(g.guildId, UNCLEAR, false);
 		}

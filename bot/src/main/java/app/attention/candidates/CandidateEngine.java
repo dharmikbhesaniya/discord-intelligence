@@ -48,6 +48,19 @@ public class CandidateEngine {
 				case CUSTOM_KIND -> add(found, t.userId(), Reason.CUSTOM_KIND, t.label());
 			}
 		}
+		// P68: interests the AI matched by meaning. Only for members not already matched to that same interest by its words.
+		for (String key : in.meaning()) {
+			RuleIndex.Interest interest = index.interests.get(key);
+			if (interest == null) {
+				continue;
+			}
+			for (long user : interest.users()) {
+				boolean byWords = found.getOrDefault(user, List.of()).stream().anyMatch(m -> interest.label().equals(m.detail()));
+				if (!byWords) {
+					add(found, user, Reason.MEANING, interest.label());
+				}
+			}
+		}
 		Set<Integer> rulesToCheck = new java.util.TreeSet<>(index.structuralRules);
 		rulesToCheck.addAll(rulePhrases.keySet());
 		rulesToCheck.addAll(ruleTopics);
@@ -107,6 +120,17 @@ public class CandidateEngine {
 		List<Candidate> selected = eligible.subList(0, Math.min(CAP, eligible.size()));
 		List<Candidate> overflow = eligible.subList(selected.size(), eligible.size());
 		return new CandidateResult(List.copyOf(selected), List.copyOf(overflow), excluded, denied, noAccess);
+	}
+
+	/** What members of this server follow and a message could be about (P68), most-followed first. Never says who. */
+	public record FollowedInterest(String key, String label, List<String> hints, int followers) {
+	}
+
+	public List<FollowedInterest> interests(long guildId) {
+		return indexes.get(guildId).interests.values().stream()
+				.map(i -> new FollowedInterest(i.key(), i.label(), List.copyOf(i.hints()), i.users().size()))
+				.sorted(Comparator.comparingInt(FollowedInterest::followers).reversed().thenComparing(FollowedInterest::key))
+				.toList();
 	}
 
 	/** Every part of the rule that is set must match (V-RULE-06). Threads count as their parent channel. */

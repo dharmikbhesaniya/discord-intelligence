@@ -264,11 +264,12 @@ class MemberDashboardService {
 				}
 			}
 		}
-		CustomRule draft = ruleDrafts.proposeFromDescription(guildId, req.description(), visibleByName);
+		RuleDraftService.Draft drafted = ruleDrafts.draft(guildId, req.description(), visibleByName);
+		CustomRule draft = drafted.rule();
 		Set<Long> allowed = new LinkedHashSet<>();
 		draft.channels().stream().filter(member.visibleChannelIds()::contains).forEach(allowed::add);
 		return toRuleDto(new CustomRule(null, draft.name(), draft.phrases(), draft.allPhrases(),
-				draft.topics(), draft.eventTypes(), allowed, draft.action()));
+				draft.topics(), draft.eventTypes(), allowed, draft.action()), drafted.byAi());
 	}
 
 	void removeRule(WebSession session, long guildId, String rawRuleId) {
@@ -382,9 +383,13 @@ class MemberDashboardService {
 	}
 
 	private static CustomRuleDto toRuleDto(CustomRule r) {
+		return toRuleDto(r, false);
+	}
+
+	private static CustomRuleDto toRuleDto(CustomRule r, boolean aiDrafted) {
 		return new CustomRuleDto(r.id() == null ? null : r.id().toString(), r.name(), r.phrases(), r.allPhrases(),
 				List.copyOf(r.topics()), List.copyOf(r.eventTypes()),
-				r.channels().stream().map(String::valueOf).sorted().toList(), r.action().name(), r.describe());
+				r.channels().stream().map(String::valueOf).sorted().toList(), r.action().name(), r.describe(), aiDrafted);
 	}
 
 	private static List<OptionDto> eventTypeOptions() {

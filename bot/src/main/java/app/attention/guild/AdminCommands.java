@@ -48,26 +48,62 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	/** V-CFG-02: channel types that can be message sources. */
 	static final Set<ChannelType> SOURCE_TYPES = EnumSet.of(ChannelType.TEXT, ChannelType.NEWS, ChannelType.FORUM, ChannelType.MEDIA);
 
-	static final String MODEL_NOTICE = """
-			**Turn on the AI model for this server?**
-			When the built-in rules aren't sure what a message is about, its text can be sent to **TypeSafe Jev**, an external 			AI service, to classify it (type, urgency, whether it asks for action).
-			• Sent: the message text only, with mentions, emails and anything that looks like a secret removed, at most 1,000 characters.
-			• Never sent: who wrote it, who might be notified, member names or ids.
-			• TypeSafe states it does not train on customer requests. Zero data retention is only offered on enterprise plans; 			check their terms before enabling this for private channels.
-			• The model never decides who can see what, and the bot works normally without it.""";
+	/** The AI notice, naming only the models this bot is set up with, so admins know whose terms to check (P69). */
+	static String notice(boolean jev, String writerName) {
+		StringBuilder b = new StringBuilder("""
+				**Turn on AI help for this server?**
+				The bot always runs on its own rules. AI is asked only where the rules are unsure, with daily limits on every call.""");
+		if (jev) {
+			b.append("\n• **TypeSafe Jev** makes the judgment calls: what kind of message it is and how urgent (when the rules aren't sure), "
+					+ "whether it's about a topic or kind of message members follow even without its exact words, and close calls — a message "
+					+ "right at the line between a DM now and the daily digest.");
+		}
+		if (writerName != null) {
+			b.append("\n• **").append(writerName).append("** only writes: a rule draft when a member describes an alert in their own words, "
+					+ "and a one-line summary of long messages in DMs and the digest.");
+		}
+		b.append("\n• Sent: message text with mentions, emails and anything that looks like a secret removed (at most 1,000 characters)");
+		if (jev) {
+			b.append("; the names and example words of followed topics and kinds and, for close calls, why a member would hear about it "
+					+ "(e.g. \"the topic payments\"), never who");
+		}
+		if (writerName != null) {
+			b.append("; a member's own description when they ask for a draft");
+		}
+		b.append(".\n• Never sent: who wrote a message, who might be notified, member names or ids.");
+		b.append(jev ? "\n• AI never decides who can see what. Jev can move a message that was already close to the DM line by one step, never "
+				+ "past quiet hours, limits or a member's delivery mode, and never takes back an outage alert or a direct mention."
+				: "\n• AI never decides who can see what or who is notified.");
+		b.append(" Check the terms (data use and retention) of ").append(providers(jev, writerName))
+				.append(" before enabling this for private channels.");
+		return b.toString();
+	}
+
+	private static String providers(boolean jev, String writerName) {
+		String writerVendor = writerName == null ? null : writerName.substring(writerName.indexOf('(') + 1, writerName.indexOf(')'));
+		return jev && writerVendor != null ? "TypeSafe and " + writerVendor : jev ? "TypeSafe" : writerVendor == null ? "the provider" : writerVendor;
+	}
+
+
 
 	private final GuildService guilds;
 	private final ObjectProvider<OptedInCounter> optedIn;
 	private final boolean modelAvailable;
+	private final String modelNotice;
 	private final boolean limitedMode;
 
 	AdminCommands(GuildService guilds, ObjectProvider<OptedInCounter> optedIn,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.provider:rules}") String modelProvider,
-			@org.springframework.beans.factory.annotation.Value("${attention.discord.message-content-intent:true}") boolean contentIntent) {
+			@org.springframework.beans.factory.annotation.Value("${attention.discord.message-content-intent:true}") boolean contentIntent,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.decision:auto}") String decision,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.writer:auto}") String writer,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.jev.api-key:}") String jevKey,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.claude.api-key:}") String claudeKey,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.openai.api-key:}") String openAiKey) {
 		this.limitedMode = !contentIntent;
 		this.guilds = guilds;
 		this.optedIn = optedIn;
-		this.modelAvailable = "jev".equals(modelProvider);
+		this.modelAvailable = AiSetup.configured(decision, writer, jevKey, claudeKey, openAiKey);
+		this.modelNotice = notice(AiSetup.jevOn(decision, jevKey), AiSetup.writerName(writer, claudeKey, openAiKey));
 	}
 
 	@Override
@@ -130,7 +166,7 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 					yield guilds.setAllowModel(guildId, actor, version, false);
 				}
 				// V-CFG-05: explain what leaves the bot, and require an explicit confirmation.
-				event.reply(new MessageCreateBuilder().setContent(MODEL_NOTICE)
+				event.reply(new MessageCreateBuilder().setContent(modelNotice)
 						.setComponents(ActionRow.of(Button.danger(CustomId.of(PREFIX, "modelok", version), "I understand — turn it on"))).build())
 						.setEphemeral(true).queue();
 				yield null;

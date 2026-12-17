@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 103 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 147 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -220,3 +220,39 @@ Each scenario gives the **situation**, the **steps**, the **output** and the **e
   - Unticking the kind (and saving) or removing it stops it matching.
   - Built-in names ("Deadlines") and duplicates are refused; up to 10 kinds per member.
 - **Evidence:** `CustomKindsTests`, `WebDashboardTests.memberAddsFollowsAndRemovesTheirOwnMessageKind`, `AttentionCommandsTests.eventsViewOffersOwnKindsToFollowRemoveAndAdd`.
+
+## UC-33 Jev finds what matters by meaning (P68, P69)
+- **Setup:** the operator adds `TYPESAFE_API_KEY` to `bot/.env`; the admin turns AI on and confirms the notice. The designer follows their own kind *Customer complaints* (word *complaint*).
+- **Situation:** *Two big accounts wrote in today, they are furious about the new pricing page and want to cancel*. None of the kind's words appear.
+- **Output:** in its one call for this message, Jev answers "is this about *Customer complaints*?" with yes ≥ 0.8. The designer gets it in the inbox or digest, not as a DM, with *it's about “Customer complaints” (matched by Jev)*. A member who can't open the channel gets nothing. Jev saw the redacted text and the interest names, never who follows them.
+- **Failure cases:** an unsure answer (yes < 0.8), AI off, no Jev key, a caught-up (backfill) or very short message, or Jev down → only the word rules apply.
+- **Evidence:** `AiHelpTests.aMessageAboutAKindAMemberFollowsReachesThemWithoutItsWords`, `unsureMeaningMatchesAreIgnored`, `meaningMatchesCannotReachMembersWhoCantOpenTheChannel_V_AUTH`, `oneJevCallPerMessageCarriesTheSecondOpinionAndTheInterests`, `noJevCallForShortTextOrCaughtUpMessages`, `labelsSentToJevAreRedacted_V_AI_02`.
+
+## UC-34 A rule from a full sentence (P68, P69)
+- **Situation:** a member types *ping me right away when payments fail in #backend* in **Describe in words** (Discord) or **Draft Rule** (web).
+- **Output:** with AI on, the writer (Claude or ChatGPT) drafts phrases such as *payment failed* and *charge declined*, the kind *Incidents*, the channel #backend and *notify me right away*. Topics, kinds or channels the member couldn't choose are dropped. The reply says *drafted with AI help (check it before saving)*; nothing is saved without **Save**.
+- **Failure cases:** AI off, failing, or not sure the text is about alerts → the rule-based draft, as before.
+- **Evidence:** `AiHelpTests.ruleDraftsByAiKeepOnlyWhatTheMemberCanChoose`, `ruleDraftsFallBackToTheRulesWhenAiFailsOrIsUnsure`.
+
+## UC-35 A long incident report in one line (P68, P69)
+- **Situation:** a 300-character outage report in #incidents.
+- **Output:** each member's DM starts with *✨ In short (AI): Redis outage breaks checkout; on-call rolling back, deploys on hold.* above the quoted message, written by Claude or ChatGPT. The line has no links, mentions or markdown, and is written once for everyone. The digest shows the same line instead of the cut-off text. Members who only get a shared alert (no access) never get a summary.
+- **Evidence:** `AiHelpTests.longMessagesGetOneCleanLineInTheDmWrittenOnce`, `shortMessagesAndSharedAlertsGetNoSummary_P64`, `chatGptCanBeTheWriter`.
+
+## UC-36 An AI service is down (P68, P69)
+- **Situation:** Jev or the writer times out or fails.
+- **Output:** every message is still processed and decided by the rules; DMs go out without a summary; after 10 failures the breaker for that provider stops calling for 30 s.
+- **Evidence:** `AiHelpTests.anAiOutageLosesNothing_F14`, `ModelIntegrationTests.modelOutageLosesNothingAndStaysFast_acceptance5`.
+
+## UC-37 A close call at the DM line (P69)
+- **Setup:** Jev configured and AI on. The designer follows the words *design review* and wants DMs right away.
+- **Situation:** an unclear message about the design review that Jev reads as a deadline. The designer's score lands at 0.80, just under the DM line (0.85).
+- **Output:** everyone else's DMs go out at once. The designer's decision waits in the digest while Jev is asked one question: *someone who follows the word “design review” would get an instant DM; does it need their attention right now?* Yes (≥ 0.8) → the designer gets the DM, which says *Jev judged it needs your attention now*. Just over the line (0.89) with Jev saying it can wait (≤ 0.2) → the daily digest instead.
+- **Failure cases:** Jev fails or isn't sure → the rules' own outcome (a DM stays a DM, a digest item stays in the digest). Quiet hours, the hourly cap, cooldowns, low confidence and the member's delivery mode still apply after Jev. An outage alert, a direct mention or an always-notify rule is never moved down, and isn't even asked about.
+- **Evidence:** `AiHelpTests.justUnderTheDmLineJevCanSayItNeedsAttentionNow`, `justOverTheDmLineJevCanSayItCanWait`, `whenJevCantAnswerACloseCallTheRulesDecide`, `otherMembersDmsAreQueuedBeforeJevIsAskedAboutACloseCall`, `outagesAreNeverSentToJevAsCloseCalls`; `CloseCallTableTests`.
+
+## UC-38 Spending stays capped (P69)
+- **Situation:** a busy day uses up an AI ceiling (for example 300 writer calls).
+- **Output:** that job stops until 00:00 UTC and the rules work alone; the other jobs keep their own ceilings; one warning in the log; `attention.model.calls{result=DAILY_LIMIT}` and `attention.model.tokens` show it in Grafana.
+- **Evidence:** `ModelGateTests.dailyLimitStopsOnlyThatJobUntilTheNextUtcDay`, `aFailedCallStillCountsAgainstTheDailyLimit`, `tokensAreCountedPerProviderAndDirection`.
+

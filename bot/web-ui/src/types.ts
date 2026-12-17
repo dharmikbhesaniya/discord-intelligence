@@ -74,6 +74,8 @@ export interface CustomRule {
   channelIds: string[];
   action: 'NOTIFY' | 'IMPORTANT' | 'NEVER';
   description: string;
+  /** true when the optional AI drafted it from the member's words */
+  aiDrafted?: boolean;
 }
 
 export interface Enrollment {

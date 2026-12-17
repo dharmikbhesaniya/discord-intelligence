@@ -96,6 +96,7 @@ R1–R11: all ✅ through the evidence above. R11 (Discord limits and policy) is
 | Understanding (challenge, 60 tricky phrasings) | tune 26/26; holdout 15/20 when first measured (was 7/20), fresh holdout2 **11/14** | `ChallengeSetTests` |
 | Conversation context (replies/threads, cross-posts, crowd confirmation) | ✅ | `ConversationContextTests` (P66) |
 | Members' own message kinds | ✅ | `CustomKindsTests`, `WebDashboardTests`, `AttentionCommandsTests` (P67) |
+| Optional AI help: Jev decides (second opinion, meaning match, close calls); Claude or ChatGPT writes (rule drafts, summaries); daily ceilings | ✅ (scripted Jev and writer, local fake Jev/OpenAI servers; real-key accuracy and cost not measured yet) | `AiHelpTests`, `CloseCallTableTests`, `JevModelTests`, `OpenAiGatewayTests`, `ModelGateTests`, `ModelPropertiesTests`, `WriterAnswerTests`, `ModelIntegrationTests` (P68, P69) |
 
 ## 7. Not verifiable here (needs you / a live server)
 

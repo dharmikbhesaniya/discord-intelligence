@@ -268,11 +268,11 @@ export function AdminWorkspace({
                 onChange={setAllowDm}
               />
               <SwitchRow
-                label="Optional AI Model Classification (TypeSafe Jev)"
+                label="Optional AI help (Jev + Claude or ChatGPT)"
                 description={
                   ws.modelAvailable
-                    ? 'Only called when built-in rules are uncertain. Redacted text only (max 1,000 chars); never decides channel access.'
-                    : 'Unavailable: this bot host is configured for rules-only mode (ATTENTION_MODEL_PROVIDER=rules).'
+                    ? 'Only where the rules are unsure, with daily limits: Jev judges unclear messages, matches by meaning and settles close calls at the DM line; Claude or ChatGPT writes rule drafts and summaries. Redacted text only (max 1,000 chars); rules stay in charge and AI never decides channel access.'
+                    : 'Unavailable: no AI key is configured on this bot host (set TYPESAFE_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY in bot/.env), or AI is switched off (ATTENTION_DECISION_MODEL=none and ATTENTION_WRITER_MODEL=none).'
                 }
                 checked={allowModel}
                 disabled={!ws.modelAvailable}

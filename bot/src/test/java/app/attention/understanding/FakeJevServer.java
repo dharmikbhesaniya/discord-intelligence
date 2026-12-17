@@ -53,6 +53,23 @@ final class FakeJevServer implements AutoCloseable {
 				 "usage":{"input_tokens":428,"output_tokens":73}}""".formatted(type, confidence, type, confidence, urgencyLevel, actionLevel);
 	}
 
+	/** Only yes/no ("noul") answers, e.g. {@code interest_1 → 0.93}: {@code {"type":"noul","noul":0.93}}. */
+	static String nouls(java.util.Map<String, Double> answers) {
+		return "{\"model\":\"jev-1.16.0\",\"answers\":{" + noulAnswers(answers) + "},\"usage\":{\"input_tokens\":512,\"output_tokens\":9}}";
+	}
+
+	/** The classification answers plus yes/no answers. */
+	static String answerWithNouls(String type, double confidence, double urgencyLevel, double actionLevel, java.util.Map<String, Double> answers) {
+		String classification = answer(type, confidence, urgencyLevel, actionLevel);
+		int answersEnd = classification.lastIndexOf("},") ;
+		return classification.substring(0, answersEnd) + "," + noulAnswers(answers) + classification.substring(answersEnd);
+	}
+
+	private static String noulAnswers(java.util.Map<String, Double> answers) {
+		return answers.entrySet().stream().map(e -> "\"" + e.getKey() + "\":{\"type\":\"noul\",\"noul\":" + e.getValue() + "}")
+				.collect(java.util.stream.Collectors.joining(","));
+	}
+
 	@Override
 	public void close() {
 		server.stop(0);

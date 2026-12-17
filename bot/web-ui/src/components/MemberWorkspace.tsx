@@ -970,7 +970,12 @@ export function MemberWorkspace({
                         setRuleEvents(draft.eventTypes);
                         setRuleChannels(draft.channelIds);
                         setRuleAction(draft.action);
-                        onNotify('info', 'Draft rule populated below. Review and click Save Rule.');
+                        onNotify(
+                          'info',
+                          draft.aiDrafted
+                            ? 'Drafted with AI help and filled in below. Check it, then click Save Rule.'
+                            : 'Draft rule populated below. Review and click Save Rule.',
+                        );
                       })
                     }
                   >

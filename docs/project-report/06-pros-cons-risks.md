@@ -13,10 +13,11 @@
 | **Respects people's time** | Quiet hours, hourly limit, delivery modes, digest, no double pings, one DM per 5 s with combined updates |
 | **Privacy by design** | Encrypted, short-lived text; deleted on delete; `/attention forget`; logs without content; redacted text for the optional AI |
 | **Works without AI** | Rules decide; the AI is optional, admin-approved, time-limited and fail-safe |
+| **AI only where it helps, Jev in charge of judgments (P68, P69)** | With keys and the admin's OK, Jev gives a second opinion when rules are unsure, finds messages *about* what members follow even without its words, and settles close calls at the DM line; Claude or ChatGPT drafts rules from full sentences and summarizes long messages. Every answer is checked; the deterministic table still decides; daily ceilings cap spend |
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 273 automated tests on a real database; contract cross-checked in two languages; 103-case manual plan |
+| **Well tested** | 346 automated tests on a real database; contract cross-checked in two languages; 147-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -24,10 +25,12 @@
 |---|---|---|
 | **Members must opt in** | Value only for people who set it up | Short setup; *Alert me like this* to learn by example |
 | **DMs only** | Notifications arrive as DMs, not as native Discord notifications | Native track (B) would fix this; digest reduces DM volume |
-| **Rule-based language understanding** | Understands words and patterns, not meaning. Held-out urgency is 33/40; new tricky phrasings are right about 79 % of the time (fresh holdout2 11/14) | Optional AI model; members' feedback; own rules; re-tune on real messages from the server |
+| **Rule-based language understanding** | Without AI it understands words and patterns, not meaning. Held-out urgency is 33/40; new tricky phrasings are right about 79 % of the time (fresh holdout2 11/14) | Optional Claude help (P68: second opinion, meaning match); members' feedback; own rules; re-tune on real messages from the server |
 | **Crowd confirmation needs replies or threads** | People who confirm with a plain message in the channel (not a reply) aren't counted | Encourage replies or threads for incidents; the suspected incident is still in the inbox |
 | **Cross-posts merge identical text** | Two genuinely separate events with identical wording (6+ words) within an hour count as one | Rare in practice; the second one is in the inbox |
-| **"Describe in words" is a keyword parser** | Long or subtle sentences may produce a rough draft | The draft is always shown for editing; quotes give exact phrases |
+| **"Describe in words" without AI is a keyword parser** | Long or subtle sentences may produce a rough draft | With AI on, Claude or ChatGPT drafts it (P68, P69); the draft is always shown for editing; quotes give exact phrases |
+| **AI help is unmeasured on real traffic** | How much Jev and the writer improve accuracy is not yet measured; they can be wrong. Jev adds up to the 3 s timeout to an uncertain message, and a close-call member's DM waits for one more Jev call (others don't wait); a summary adds up to 3 s to a long-message DM | Rules stay in charge; a meaning match never DMs on its own; Jev moves a close call one step at most and never takes back an outage or mention; drafts are reviewed; budget, timeout, breaker and daily ceilings; measure with keys on the golden and challenge sets |
+| **AI costs money and depends on vendors** | Jev is $0.042 per million input tokens (output free; half price until 2026-12-31); Claude Haiku 5.5 and gpt-6-luna are $0.10 / $0.50 per million input / output tokens, roughly $0.0001–0.0002 per call here; three vendors (TypeSafe, Anthropic or OpenAI) | Daily ceilings (3000 + 1000 Jev, 300 writer) cap worst-case spend at about $0.40/day (estimate); one Jev call per message for understanding; no AI for backfill; admin opt-in per server; switches per job; `ATTENTION_DECISION_MODEL=none` / `ATTENTION_WRITER_MODEL=none` turn the roles off |
 | **A topic, channel or followed kind alone doesn't interrupt** | Calm matching messages go to the inbox or digest, which can surprise users | By design (quiet); always keywords and *notify* rules force a DM; explained in **Why?** |
 | **Same incident within 15 minutes is merged** | A second, different problem in the same channel shortly after may not DM again | Escalation still re-notifies; inbox shows it |
 | **Synthetic tuning data** | Real-world accuracy unknown | Re-measure on a real server; feedback loop |
@@ -54,13 +57,17 @@
 | R4 | Single process assumption | Accepted for V1 |
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
-| R7 | AI vendor data retention terms (zero retention is enterprise-only) | Open |
-| R8 | Live permission behaviour on real servers | In progress: [103 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
+| R8 | Live permission behaviour on real servers | In progress: [147 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Reset it** in the Developer Portal |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
 | R12 | Web sessions can't be revoked on the server: signing out clears the cookie, but a copied cookie stays valid until it expires (7 days) | Accepted for now; follow-up: server-side session list or shorter lifetime (`WEB_SESSION_TTL_HOURS`) |
 | R13 | The web dashboard is public on port 8080 | Run behind HTTPS with `WEB_SECURE_COOKIES=true`; OAuth redirect URL must match exactly; health and metrics are on private port 8081 |
+| R15 | The Anthropic SDK (P68) added 18 runtime libraries that haven't been vulnerability-scanned yet | Open: run the OSV scan before the next release |
+| R16 | AI answers are probabilistic: a wrong meaning match, close call or summary | Meaning matches only reach the inbox/digest and say *matched by Jev*; a close call moves one step at most, says *Jev judged…*, and is never applied against an outage, a mention, quiet hours, caps or delivery mode; summaries are labelled AI and shown above the original text; drafts are reviewed |
+| R18 | Close-call edges (P69 review, deferred): Jev's close call runs on the message's lane thread (up to 3 s before the next message in that lane); a digest built during the ~3 s hold can list an item Jev then moves to a DM; if the second transaction fails, held members stay in the digest; plain-typed "@name" in a member's own label isn't redacted | Accepted for now; candidates for the next pass: settle close calls on their own executor, skip held rows in the digest, let the sweeper settle stale held rows, redact "@word" in labels |
+| R17 | Daily AI ceilings are counted in memory: a restart starts the day's count again, and one busy server can use a day's shared ceiling | Accepted: restarts are rare and the per-server per-minute budget still applies; the ceiling is the operator's spending limit working as intended (P69) |
 | R14 | A bot instance ran on 2026-12-14–16 with dev sign-in on, connected to the live server and listening on all network interfaces | **Closed 2026-12-16:** the process was stopped; the code now refuses this combination at startup; `bot/.env` has `WEB_DEV_LOGIN_ENABLED=false` |
 
 ## 6.5 Bot versus native
@@ -79,5 +86,5 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 103 live scenarios;
+- run the 147 live scenarios (including the AI cases A-01…A-12 if AI will be used);
 - re-measure accuracy on real messages.

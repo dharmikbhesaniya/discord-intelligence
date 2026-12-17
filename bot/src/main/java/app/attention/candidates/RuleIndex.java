@@ -29,6 +29,10 @@ final class RuleIndex {
 	record CompiledRule(long userId, app.attention.profile.CustomRule rule) {
 	}
 
+	/** Something members follow that a message can also match by meaning (P68): a topic or one of their own kinds. */
+	record Interest(String key, String label, java.util.List<String> hints, Set<Long> users) {
+	}
+
 	final Set<Long> members;
 	final PhraseMatcher<Target> phrases = new PhraseMatcher<>();
 	final Map<Long, Set<Long>> highChannels = new HashMap<>();
@@ -37,6 +41,8 @@ final class RuleIndex {
 	final java.util.List<CompiledRule> rules = new java.util.ArrayList<>();
 	/** Rules with no words or topics (only kind of message / channel): checked on every message. */
 	final java.util.List<Integer> structuralRules = new java.util.ArrayList<>();
+	/** Keyed "topic:" + topic id or "kind:" + lowercase kind name → who follows it. */
+	final Map<String, Interest> interests = new java.util.TreeMap<>();
 
 	private RuleIndex(Set<Long> members) {
 		this.members = Set.copyOf(members);
@@ -56,6 +62,7 @@ final class RuleIndex {
 			for (String topic : p.topics()) {
 				for (String term : topicTerms.apply(topic)) {
 					index.phrases.add(term, new Target(user, Kind.TOPIC, topic));
+					index.follow("topic:" + topic, topic, term, user);
 				}
 			}
 			for (String topic : p.mutedTopics()) {
@@ -70,7 +77,10 @@ final class RuleIndex {
 					.computeIfAbsent(channel, c -> new HashSet<>()).add(user));
 			for (var kind : p.customKinds()) {
 				if (kind.following()) {
-					kind.phrases().forEach(phrase -> index.phrases.add(phrase, new Target(user, Kind.CUSTOM_KIND, kind.name())));
+					kind.phrases().forEach(phrase -> {
+						index.phrases.add(phrase, new Target(user, Kind.CUSTOM_KIND, kind.name()));
+						index.follow("kind:" + kind.name().toLowerCase(java.util.Locale.ROOT), kind.name(), phrase, user);
+					});
 				}
 			}
 			for (var rule : p.rules()) {
@@ -88,5 +98,14 @@ final class RuleIndex {
 			}
 		});
 		return index;
+	}
+
+	/** Records that {@code user} follows an interest; keeps up to six example words for it. */
+	private void follow(String key, String label, String hint, long user) {
+		Interest i = interests.computeIfAbsent(key, k -> new Interest(k, label, new java.util.ArrayList<>(), new HashSet<>()));
+		i.users().add(user);
+		if (i.hints().size() < 6 && !i.hints().contains(hint)) {
+			i.hints().add(hint);
+		}
 	}
 }

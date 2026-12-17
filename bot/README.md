@@ -14,7 +14,7 @@ Tells each opted-in member about the messages that matter **to them**, in the ch
 | **M5 — Decide & deliver** | **done, 182 tests passing**: rule-based understanding (E01 baseline), event clusters, event-type candidates, the decision table from the contract (Java reproduces all 39 golden cases), priority lanes + sweeper, transactional outbox, dispatcher with send-time checks, rate limits, retries and dead-letter, DMs with a preview, a link and "why you're seeing this". Persona demo: the outage reaches backend + DevOps in < 2 s, nobody else. Corpus: 92.4% of need-to-know reached, 10/10 pushes correct |
 | **M6 — Lifecycle** | **done, 201 tests passing**: daily digest at each member's local time, `/attention inbox` (paged), `/attention why <message link>`, signed **Useful / Not useful / Why?** buttons on every DM, "Not useful" → reason → *suggested* settings change applied only on **Apply**, edits re-evaluated (unsent DM replaced, "Updated:" only on escalation), deletes cancel pending DMs at once, `/attention forget` also removes decisions/deliveries/feedback, removed servers purged after retention, old messages expire. Acceptance gates 1–4, 6, 7 covered by tests |
 | **M7 — Optional AI model** | **done, 219 tests passing (1 skipped: real-Jev comparison, needs a key)**: provider-neutral model interface, TypeSafe Jev client (contract confirmed on docs.typesafe.ai), used only when the server admin enables it **and** rules are unsure; redacted input (no ids, secrets, emails; ≤ 1,000 chars), schema/range checks, 800 ms timeout, circuit breaker, per-server budget, called outside the DB transaction; model outage → rules, nothing lost (gate 5) |
-| **M8 — Hardening & accuracy** | **done, 289 tests passing**: load 100/s + 300/s burst (p95 decision 5 ms, first DM ≤ 328 ms, 0 lost), 1-hour soak (363k messages, memory flat), 190-member fan-out in 6.5 s, queued urgent DMs combined into one during incident storms (P59), chaos tests, Prometheus metrics + 8 alert rules, security review, SBOM + vulnerability scan (no known issues), non-root container. Accuracy work on a separate development set; gate 8 beats a keyword bot (precision 0.902 vs 0.515, urgent recall 0.936 vs 0.795); limited mode + *Track this*. Plan audit: [implementation-audit.md](../docs/plan/implementation-audit.md) |
+| **M8 — Hardening & accuracy** | **done, 346 tests passing**: load 100/s + 300/s burst (p95 decision 5 ms, first DM ≤ 328 ms, 0 lost), 1-hour soak (363k messages, memory flat), 190-member fan-out in 6.5 s, queued urgent DMs combined into one during incident storms (P59), chaos tests, Prometheus metrics + 8 alert rules, security review, SBOM + vulnerability scan (no known issues), non-root container. Accuracy work on a separate development set; gate 8 beats a keyword bot (precision 0.902 vs 0.515, urgent recall 0.936 vs 0.795); limited mode + *Track this*. Plan audit: [implementation-audit.md](../docs/plan/implementation-audit.md) |
 | **M9 — Submission** | package ready: [docs/submission.md](docs/submission.md); live testing on Discord: [docs/live-testing.md](docs/live-testing.md); demo video needs your live server |
 
 ## Layout
@@ -104,10 +104,14 @@ curl localhost:8081/actuator/health/readiness
      account post `Production Redis is down, checkout API returning 500 errors` in an included channel you can see.
      You get a DM within a couple of seconds: what happened, where, a short preview, **Open message**, and
      *Why you're seeing this*. Members who can't see the channel, or don't match, get nothing.
-   - **Optional AI model (M7):** start the bot with `ATTENTION_MODEL_PROVIDER=jev` and `TYPESAFE_API_KEY=...`; then
-     `/admin setup` shows **AI model…**, which explains what is sent and needs confirmation. Without both, the bot
-     uses its rules only. Compare rules vs. Jev on the synthetic golden cases:
-     `TYPESAFE_API_KEY=... ./mvnw test -Dtest=JevComparisonTests`.
+   - **Optional AI help (M7, P68, P69):** AI is asked only where the rules are unsure, with daily limits. Put keys in
+     `bot/.env` (never in chat) and restart: `TYPESAFE_API_KEY` for **Jev**, the only model that makes judgment calls
+     (what kind of message and how urgent when the rules are unsure; match by meaning to followed topics and own kinds;
+     close calls right at the DM line), and `ANTHROPIC_API_KEY` (Claude, `claude-haiku-5-5`) **or** `OPENAI_API_KEY`
+     (ChatGPT, `gpt-6-luna`) for the **writer**, which only drafts rules from *Describe in words* and writes one-line
+     summaries of long messages. Without a Jev key the rules decide alone; the writer never decides. Then
+     `/admin setup` shows **AI model…**, which explains what is sent and needs confirmation. Compare rules vs. Jev on
+     the synthetic golden cases: `TYPESAFE_API_KEY=... ./mvnw test -Dtest=JevComparisonTests`.
    - **Lifecycle (M6):** press **Not useful** on a DM → pick a reason → you're offered a change (e.g. "Mute the topic
      redis"); nothing changes unless you press **Apply**. `/attention inbox` lists the last 7 days; `/attention why`
      with a message link explains any decision. Calm-but-relevant messages arrive in one daily digest at your time.
@@ -121,7 +125,15 @@ If the token is wrong the bot stops with "The provided token is invalid!". If th
 | `DISCORD_BOT_TOKEN` | — | required unless `ATTENTION_DISCORD_ENABLED=false` |
 | `CONTENT_KEY` | — | required; `openssl rand -base64 32`; keep it stable |
 | `ATTENTION_MESSAGE_CONTENT_INTENT` | `true` | `false` = **limited mode** (no privileged intent): only messages that mention the bot or are shared with *Apps → Track this* are read |
-| `ATTENTION_MODEL_PROVIDER` / `TYPESAFE_API_KEY` | `rules` | `jev` enables the optional AI model (admins still opt in per server) |
+| `TYPESAFE_API_KEY` / `ATTENTION_JEV_MODEL` | — / `jev-1.16.0` | Jev, the decision model (admins still opt in per server) |
+| `ATTENTION_DECISION_MODEL` | `auto` | `auto` (Jev when its key is set) or `none` (rules decide alone) |
+| `ATTENTION_WRITER_MODEL` | `auto` | `auto` (Claude if `ANTHROPIC_API_KEY`, else ChatGPT if `OPENAI_API_KEY`), `claude`, `openai` or `none` |
+| `ANTHROPIC_API_KEY` / `ATTENTION_CLAUDE_MODEL` | — / `claude-haiku-5-5` | writer option 1 |
+| `OPENAI_API_KEY` / `ATTENTION_OPENAI_MODEL` / `ATTENTION_OPENAI_REASONING_EFFORT` | — / `gpt-6-luna` / `none` | writer option 2 (`low` for bigger OpenAI models) |
+| `ATTENTION_JEV_DAILY_LIMIT` / `ATTENTION_CLOSE_CALL_DAILY_LIMIT` / `ATTENTION_WRITER_DAILY_LIMIT` | `3000` / `1000` / `300` | daily call ceilings across all servers (reset 00:00 UTC); then rules alone |
+| `ATTENTION_MODEL_TIMEOUT` / `ATTENTION_MODEL_CALLS_PER_MINUTE` | `3s` / `60` | per AI call; per server and AI job |
+| `ATTENTION_AI_CLOSE_CALL_BAND` | `0.05` | how close to the DM line (0.85) counts as a close call |
+| `ATTENTION_AI_MEANING_MATCH` / `ATTENTION_AI_CLOSE_CALLS` / `ATTENTION_AI_RULE_DRAFTS` / `ATTENTION_AI_SUMMARIES` | `true` | switch single AI jobs off |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | local Compose | PostgreSQL connection |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `WEB_REDIRECT_URI` | from the bot / — / `http://localhost:8080/oauth2/callback` | Discord sign-in for the web dashboard (add the redirect URL under OAuth2 → Redirects) |
 | `WEB_SECURE_COOKIES` | `false` | `true` when the dashboard is served over HTTPS |

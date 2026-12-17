@@ -73,9 +73,14 @@ public class AttentionEngine {
 	/** @return number of decisions written (0 if already processed, not a new message, or no candidates) */
 	public int process(JournaledMessage m) {
 		Instant started = Instant.now();
-		// Understanding may call an external model (≤ timeout), so it runs before the transaction, never inside it.
-		EventSignals signals = "DELETE".equals(m.op()) ? null
-				: understanding.understand(m.guildId(), m.text() == null ? "" : m.text(), !m.mentionedUsers().isEmpty());
+		// Understanding may call Jev (≤ timeout), so it runs before the transaction, never inside it. One call at most: the
+		// second opinion when the rules are unsure, and "is it about X?" for what members follow (P69).
+		Understanding.Understood understood = "DELETE".equals(m.op()) ? null
+				: understanding.understand(m.guildId(), m.text() == null ? "" : m.text(), !m.mentionedUsers().isEmpty(), interests(m), m.backfill());
+		EventSignals signals = understood == null ? null : understood.signals();
+		java.util.Set<String> meaning = understood == null ? java.util.Set.of() : understood.meaning();
+		// P69: members whose score lands right at the DM line are held in the digest until Jev judges them, after commit.
+		List<Pending> pending = understood != null && !m.backfill() && understanding.closeCallsAvailable(m.guildId()) ? new ArrayList<>() : null;
 		Integer n = tx.execute(status -> {
 			if ("DELETE".equals(m.op())) {
 				journal.markProcessed(m.eventId(), null, null);              // pending DMs are cancelled by MessageDeleted
@@ -93,7 +98,7 @@ public class AttentionEngine {
 			}
 			ClusterService.Assignment[] clusterRef = { assigned };
 			CandidateResult result = candidates.candidates(new CandidateInput(m.guildId(), m.channelId(), m.threadId(), m.authorId(),
-					matchText, m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType()));
+					matchText, m.mentionedUsers(), m.mentionedRoles(), m.mentionsEveryone(), s.eventType(), meaning));
 			// Members whose rules matched but who can't open the channel (V-AUTH-02..04): counted so live checks can tell
 			// "blocked by permissions" apart from "nothing matched".
 			meters.counter("attention.candidates.no_access").increment(result.denied());
@@ -116,13 +121,13 @@ public class AttentionEngine {
 				if (inConversation.contains(c.userId())) {
 					continue;                                                // they reported it; no need to tell them
 				}
-				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), null);
+				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), null, pending);
 			}
 			for (Candidate c : result.overflow()) {
 				if (inConversation.contains(c.userId())) {
 					continue;
 				}
-				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()), null);
+				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()), null, null);
 			}
 			// P64: members whose own rules matched but who can't open the channel hear about it only if an admin shared
 			// this channel's urgent alerts with one of their roles — and then only as a summary.
@@ -132,20 +137,26 @@ public class AttentionEngine {
 					for (Candidate c : result.noAccess()) {
 						Optional<Long> role = access.roleIds(m.guildId(), c.userId()).stream().filter(shared::contains).sorted().findFirst();
 						if (role.isPresent()) {
-							written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), role.get());
+							written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), role.get(), null);
 						}
 					}
 				}
 			}
 			return written;
 		});
+		if (pending != null && !pending.isEmpty()) {
+			settleCloseCalls(m, pending);
+		}
 		meters.timer("attention.pipeline.decide").record(Duration.between(started, Instant.now()));
 		return n == null ? 0 : n;
 	}
 
-	/** @param sharedRole non-null for a member without access reached through admin-approved sharing (P64) */
+	/**
+	 * @param sharedRole non-null for a member without access reached through admin-approved sharing (P64)
+	 * @param pending    where close calls are collected (P69); null when Jev may not judge them for this message
+	 */
 	private int decideFor(JournaledMessage m, EventSignals s, ClusterService.Assignment cluster, Candidate c, boolean overflow,
-			boolean alreadyNotified, Long sharedRole) {
+			boolean alreadyNotified, Long sharedRole, List<Pending> pending) {
 		Optional<Enrollment> enrollment = enrollments.find(m.guildId(), c.userId());
 		if (enrollment.isEmpty()) {
 			return 0;
@@ -156,6 +167,7 @@ public class AttentionEngine {
 			relevance = Math.max(relevance, switch (match.reason()) {
 				case MENTIONED, CUSTOM_NOTIFY -> 1.0;
 				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH, CUSTOM_RULE, CUSTOM_KIND -> 0.8;
+				case MEANING -> 0.7;                                          // AI-judged, so a little below a word match (P68)
 				case EVERYONE_MENTIONED -> 0.3;
 				default -> 0;
 			});
@@ -190,6 +202,11 @@ public class AttentionEngine {
 		DecisionResult r = table.decide(in);
 		Outcome outcome = r.outcome();
 		List<String> reasons = new ArrayList<>(r.reasons());
+		// P69: a close call waits in the digest (never lost) while Jev is asked, after this transaction commits.
+		boolean hold = pending != null && !alreadyNotified && table.closeCall(in, understanding.closeCallBand());
+		if (hold) {
+			outcome = Outcome.DIGEST;
+		}
 		if (overflow && (outcome == Outcome.IMMEDIATE || outcome == Outcome.DIGEST)) {
 			outcome = Outcome.INBOX;                                           // V-AUTH-06
 			reasons.add("CANDIDATE_OVERFLOW");
@@ -218,6 +235,10 @@ public class AttentionEngine {
 			reasons.add("SHARED_ALERT:" + sharedRole);
 		}
 		c.matches().forEach(match -> reasons.add(match.toString()));
+		List<String> extras = List.copyOf(reasons.subList(r.reasons().size(), reasons.size()));
+		if (hold) {
+			reasons.add("AI_CLOSE_CALL_PENDING");
+		}
 		Map<String, Object> components = new LinkedHashMap<>();
 		components.put("R", relevance);
 		components.put("U", s.urgency());
@@ -229,10 +250,15 @@ public class AttentionEngine {
 				insert into decision (event_id, guild_id, user_id, cluster_id, outcome, score, components, reason_codes, policy_version, model_version)
 				values (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?) on conflict (event_id, user_id) do nothing returning decision_id""")
 				.params(m.eventId(), m.guildId(), c.userId(), cluster.clusterId(), outcome.name(), r.score(),
-						json.writeValueAsString(components), reasons.toArray(String[]::new), table.policyVersion(), s.source())
+						json.writeValueAsString(components), reasons.toArray(String[]::new), table.policyVersion(), modelVersion(s, c.has(Reason.MEANING)))
 				.query(UUID.class).optional().orElse(null);
 		if (decisionId == null) {
 			return 0;
+		}
+		if (hold) {
+			pending.add(new Pending(decisionId, c.userId(), closeCallLabel(c), in, extras, components, cluster.clusterId(), e.hourlyCap(),
+					critical || always(c) ? 0 : 1));
+			return 1;
 		}
 		meters.counter("attention.decisions", "outcome", outcome.name()).increment();
 		if (outcome == Outcome.IMMEDIATE) {
@@ -240,6 +266,97 @@ public class AttentionEngine {
 					sharedRole != null ? "SHARED" : update ? "UPDATE" : "DM");
 		}
 		return 1;
+	}
+
+	/** Which model shaped this decision: Jev's second opinion, or a rule-based one Jev judged ("…+jev", a meaning match). */
+	private static String modelVersion(EventSignals s, boolean jevMatched) {
+		return jevMatched && !s.source().startsWith("model:") ? s.source() + "+jev" : s.source();
+	}
+
+	/** Jev's "now" probability at or above this moves a close call up to a DM; at or below the other, down to the digest. */
+	static final double CLOSE_CALL_NOW = 0.8, CLOSE_CALL_LATER = 0.2;
+
+	/** A member held in the digest while Jev judges their close call (P69). */
+	private record Pending(UUID decisionId, long userId, String label, DecisionInput in, List<String> extras, Map<String, Object> components,
+			UUID clusterId, int hourlyCap, int priority) {
+	}
+
+	/**
+	 * P69: one Jev call for this message's close calls (outside any transaction), then each held member is decided again
+	 * with Jev's answer — cooldown and hourly cap re-read, quiet hours and delivery mode still applied — and gets the DM if
+	 * that's the outcome. No answer (Jev failed, over a limit, beyond 5 labels) means the rules' own outcome.
+	 */
+	private void settleCloseCalls(JournaledMessage m, List<Pending> pending) {
+		Map<String, Double> now = understanding.closeCalls(m.guildId(), m.text(), pending.stream().map(Pending::label).toList());
+		tx.executeWithoutResult(status -> {
+			// An edit or delete that arrived meanwhile decides again on its own; this revision's held members stay in the digest.
+			boolean superseded = jdbc.sql("select exists (select 1 from source_event where message_id = ? and revision > ?)")
+					.params(m.messageId(), m.revision()).query(Boolean.class).single();
+			for (Pending p : pending) {
+				Double yes = superseded ? null : now.get(p.label());
+				DecisionTable.Nudge nudge = yes == null ? DecisionTable.Nudge.NONE
+						: yes >= CLOSE_CALL_NOW ? DecisionTable.Nudge.UP : yes <= CLOSE_CALL_LATER ? DecisionTable.Nudge.DOWN : DecisionTable.Nudge.NONE;
+				DecisionInput in = withLimits(p.in(), cooldownActive(m.guildId(), p.userId(), p.clusterId()),
+						hourlyCapReached(m.guildId(), p.userId(), p.hourlyCap()));
+				DecisionResult r = table.decide(in, nudge, understanding.closeCallBand());
+				Outcome outcome = superseded ? Outcome.DIGEST : r.outcome();
+				List<String> reasons = new ArrayList<>(r.reasons());
+				reasons.addAll(p.extras());
+				Map<String, Object> components = new LinkedHashMap<>(p.components());
+				if (yes != null) {
+					components.put("AI_now", yes);
+				}
+				// Jev's answer was used: a rule-based decision says so ("rules+jev"), so "Why?" doesn't claim no AI was involved.
+				int updated = jdbc.sql("""
+						update decision set outcome = ?, score = ?, reason_codes = ?, components = ?::jsonb,
+						       model_version = case when ? and model_version not like 'model:%' and model_version not like '%+jev'
+						                            then model_version || '+jev' else model_version end
+						where decision_id = ? and 'AI_CLOSE_CALL_PENDING' = any(reason_codes)""")
+						.params(outcome.name(), r.score(), reasons.toArray(String[]::new), json.writeValueAsString(components), yes != null,
+								p.decisionId())
+						.update();
+				if (updated == 0) {
+					continue;
+				}
+				meters.counter("attention.decisions", "outcome", outcome.name()).increment();
+				if (outcome == Outcome.IMMEDIATE) {
+					delivery.enqueue(p.decisionId(), m.eventId(), m.guildId(), p.userId(), p.priority(), "DM");
+				}
+			}
+		});
+	}
+
+	private static DecisionInput withLimits(DecisionInput in, boolean cooldownActive, boolean hourlyCapReached) {
+		return new DecisionInput(in.eventType(), in.urgency(), in.actionability(), in.confidence(), in.relevance(), in.explicit(), in.ageMinutes(),
+				in.backfill(), in.escalation(), in.enrollment(), in.canView(), in.ruleNever(), in.ruleAlways(), in.nativelyPinged(),
+				in.skipNativePings(), in.inQuietHours(), cooldownActive, hourlyCapReached, in.deliveryMode());
+	}
+
+	/** Why this member would hear about the message, in words Jev can judge; never who they are. */
+	static String closeCallLabel(Candidate c) {
+		// Strongest match; equal strengths are settled by the fixed order of reasons, so the label (and Jev's answer) is stable.
+		Candidate.Match top = c.matches().stream().min(java.util.Comparator.comparingDouble((Candidate.Match x) -> -x.reason().strength)
+				.thenComparingInt(x -> x.reason().ordinal())).orElseThrow();
+		String d = top.detail() == null ? "" : top.detail();
+		return switch (top.reason()) {
+			case ALWAYS_KEYWORD, KEYWORD -> "the word “" + d + "”";
+			case CUSTOM_NOTIFY, CUSTOM_RULE -> "their alert “" + d + "”";
+			case TOPIC -> "the topic “" + d + "”";
+			case CUSTOM_KIND, MEANING -> "“" + d + "”";
+			case EVENT_TYPE -> "“" + app.attention.profile.EventTypes.LABELS.getOrDefault(d, d) + "”";
+			case MENTIONED -> "messages that mention them";
+			case ROLE_MENTIONED -> "messages that mention a role they have";
+			case CHANNEL_HIGH -> "everything important in this channel";
+			case EVERYONE_MENTIONED -> "@everyone announcements";
+		};
+	}
+
+	/** What members of this server follow (topics, their own kinds), most-followed first; only when Jev may be asked. */
+	private List<Understanding.Interest> interests(JournaledMessage m) {
+		if ("DELETE".equals(m.op()) || m.backfill() || !understanding.decisionsAvailable(m.guildId())) {
+			return List.of();
+		}
+		return candidates.interests(m.guildId()).stream().map(i -> new Understanding.Interest(i.key(), i.label(), i.hints())).toList();
 	}
 
 	/** The first report's understanding, raised to full urgency because several people confirmed it. */

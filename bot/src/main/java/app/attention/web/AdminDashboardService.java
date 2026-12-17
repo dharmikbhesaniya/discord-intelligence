@@ -23,10 +23,35 @@ import org.springframework.stereotype.Service;
 @Service
 class AdminDashboardService {
 
-	static final String MODEL_NOTICE = """
-			When built-in rules are uncertain about a message, redacted text (mentions, emails, and secret-like values stripped; max 1,000 characters) can be sent to TypeSafe Jev for classification.
-			Author IDs, member names, and recipient lists are never sent.
-			The AI model never decides channel access or visibility, and the bot operates normally with rules only.""";
+	/** The AI notice, naming only the models this bot is set up with, so admins know whose terms to check (P69). */
+	static String notice(boolean jev, String writerName) {
+		StringBuilder b = new StringBuilder("The bot always runs on its own rules. AI is asked only where the rules are unsure, with daily limits on every call.");
+		if (jev) {
+			b.append(" TypeSafe Jev makes the judgment calls: what kind of message it is and how urgent when the rules aren't sure, whether it's "
+					+ "about a topic or kind members follow even without its exact words, and close calls right at the line between a DM now and "
+					+ "the daily digest.");
+		}
+		if (writerName != null) {
+			b.append(" ").append(writerName).append(" only writes: rule drafts from a member's own description and one-line summaries of long "
+					+ "messages in DMs and the digest.");
+		}
+		b.append("\nSent: message text with mentions, emails and secret-like values removed (max 1,000 characters)");
+		if (jev) {
+			b.append("; names and example words of followed topics and kinds and, for close calls, why a member would hear about it, never who");
+		}
+		if (writerName != null) {
+			b.append("; a member's description when they ask for a draft");
+		}
+		b.append(".\nNever sent: author IDs, member names, or recipient lists. Check the providers' terms (data use and retention) before "
+				+ "enabling this for private channels.\n");
+		b.append(jev ? "AI never decides channel access or visibility. Jev can move a message already close to the DM line by one step, never "
+				+ "past quiet hours, limits or delivery modes, and never takes back an outage alert or a direct mention."
+				: "AI never decides channel access, visibility or who is notified.");
+		b.append(" The bot operates normally with rules only.");
+		return b.toString();
+	}
+
+
 
 	private final WebAccessGuard guard;
 	private final GuildService guilds;
@@ -34,9 +59,17 @@ class AdminDashboardService {
 	private final TopicCatalog topics;
 	private final AuditLog audit;
 	private final DiscordDirectory directory;
+	private final String modelNotice;
 
 	AdminDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
-			TopicCatalog topics, AuditLog audit, DiscordDirectory directory) {
+			TopicCatalog topics, AuditLog audit, DiscordDirectory directory,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.decision:auto}") String decision,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.writer:auto}") String writer,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.jev.api-key:}") String jevKey,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.claude.api-key:}") String claudeKey,
+			@org.springframework.beans.factory.annotation.Value("${attention.model.openai.api-key:}") String openAiKey) {
+		this.modelNotice = notice(app.attention.guild.AiSetup.jevOn(decision, jevKey),
+				app.attention.guild.AiSetup.writerName(writer, claudeKey, openAiKey));
 		this.guard = guard;
 		this.guilds = guilds;
 		this.optedInCounter = optedInCounter;
@@ -148,7 +181,7 @@ class AdminDashboardService {
 				.map(a -> new AuditEntryDto(a.id(), String.valueOf(a.actorId()), a.action(), a.details(), a.at().toString()))
 				.toList();
 		return new AdminWorkspaceResponse(
-				String.valueOf(guildId), guildName, runtime.limitedMode(), runtime.modelAvailable(), MODEL_NOTICE,
+				String.valueOf(guildId), guildName, runtime.limitedMode(), runtime.modelAvailable(), modelNotice,
 				optedInCounter.countOptedIn(guildId), runtime.gatewayPingMs(), runtime.guildCount(), runtime.uptimeSeconds(),
 				new AdminPolicyDto(policy.version(), policy.intelligenceEnabled(), policy.allowDm(), policy.allowModel(),
 						policy.allChannels(), policy.excludePrivate(), policy.contentTtlHours(), policy.retentionDays(),

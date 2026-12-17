@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 289 tests: every flow, web API, validation check and gate |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 346 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (103 cases) | Discord's real permissions, every setting, buttons |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (147 cases, incl. AI cases A-01…A-08) | Discord's real permissions, every setting, buttons, AI help |
 
 ## 8.5 Routine tasks
 
@@ -49,6 +49,9 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Rotate the bot token | Developer Portal → Bot → **Reset Token** → update `bot/.env` → `docker compose --profile app up -d bot` |
 | Upgrade | `git pull`, rebuild the jar, `docker compose --profile app up -d --build bot`; migrations run automatically |
 | Vulnerability scan | `docker run --rm -v "$PWD/target/classes/META-INF/sbom:/src:ro" ghcr.io/google/osv-scanner:latest scan source -L /src/application.cdx.json` |
-| Turn on the AI model | set `ATTENTION_MODEL_PROVIDER=jev` and `TYPESAFE_API_KEY`, restart; each server admin confirms in `/admin setup` |
+| Turn on AI help (P68, P69) | put `TYPESAFE_API_KEY` (Jev: decisions) and `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (writer: drafts and summaries) in `bot/.env` (keep `ATTENTION_DECISION_MODEL=auto`, `ATTENTION_WRITER_MODEL=auto`, or pick `claude` / `openai`), then restart (`docker compose --profile app --profile observability up -d bot`); each server admin turns AI on in `/admin setup` or the web dashboard and confirms the notice |
+| Turn AI off | `ATTENTION_DECISION_MODEL=none` and/or `ATTENTION_WRITER_MODEL=none`, or one of `ATTENTION_AI_MEANING_MATCH` / `ATTENTION_AI_CLOSE_CALLS` / `ATTENTION_AI_RULE_DRAFTS` / `ATTENTION_AI_SUMMARIES=false`; or the admin turns it off per server |
+| Cap AI spending | `ATTENTION_JEV_DAILY_LIMIT` (3000), `ATTENTION_CLOSE_CALL_DAILY_LIMIT` (1000), `ATTENTION_WRITER_DAILY_LIMIT` (300) calls per day across all servers; reset 00:00 UTC; then rules alone |
+| Watch AI use and spend | Prometheus `attention_model_calls_total{feature,result}` (features `understand`, `close_call`, `summary`, `rule_draft`; results OK, FAILED, BUDGET, BREAKER_OPEN, DAILY_LIMIT), `attention_model_tokens_total{provider,direction}` and `attention_model_breaker_open{provider}` |
 | Limited mode | `ATTENTION_MESSAGE_CONTENT_INTENT=false`, and turn the intent off in the portal |
 | Local UI preview (no Discord) | run with `--spring.profiles.active=demo --attention.discord.enabled=false --attention.web.dev-login-enabled=true`; sign in as `1001` (Owner), `1002` (Member), or `1003` (New Member) |

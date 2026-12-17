@@ -45,14 +45,14 @@ class RulesCommands implements SubcommandContributor, ComponentHandler {
 	private final ProfileService profiles;
 	private final EnrollmentService enrollments;
 	private final TopicCatalog topics;
-	private final RuleProposer proposer;
+	private final RuleDraftService ruleDrafts;
 	private final RuleDrafts drafts;
 
-	RulesCommands(ProfileService profiles, EnrollmentService enrollments, TopicCatalog topics, RuleDrafts drafts) {
+	RulesCommands(ProfileService profiles, EnrollmentService enrollments, TopicCatalog topics, RuleDraftService ruleDrafts, RuleDrafts drafts) {
 		this.profiles = profiles;
 		this.enrollments = enrollments;
 		this.topics = topics;
-		this.proposer = new RuleProposer(topics);
+		this.ruleDrafts = ruleDrafts;
 		this.drafts = drafts;
 	}
 
@@ -154,21 +154,31 @@ class RulesCommands implements SubcommandContributor, ComponentHandler {
 			}
 			case "describemodal" -> {
 				String words = event.getValue("what").getAsString();
-				CustomRule draft = proposer.fromDescription(g, words, channelsByName(event.getGuild(), event.getMember()));
+				if (ruleDrafts.aiAvailable(g)) {
+					event.deferReply(true).queue();                      // the AI may take a few seconds; Discord wants an answer in 3
+				}
+				RuleDraftService.Draft draft;
 				try {
-					draft.validate();
+					draft = ruleDrafts.draft(g, words, channelsByName(event.getGuild(), event.getMember()));
 				}
 				catch (UserError e) {
 					throw new UserError("I couldn't find anything to match in that. Put the exact words in quotes, e.g. "
 							+ "*alert me when someone says \"build failed\" in #qa*, or use **Add a rule**.");
 				}
-				String key = drafts.put(g, u, draft);
-				event.reply(new MessageCreateBuilder()
-						.setContent("Here's the rule I understood:\n> " + draft.describe() + "\nSave it as it is, or **Edit** to adjust it first.")
+				String key = drafts.put(g, u, draft.rule());
+				var reply = new MessageCreateBuilder()
+						.setContent((draft.byAi() ? "Here's the rule I drafted with AI help (check it before saving):\n> "
+								: "Here's the rule I understood:\n> ") + draft.rule().describe() + "\nSave it as it is, or **Edit** to adjust it first.")
 						.setComponents(ActionRow.of(Button.success(CustomId.of(RuleForm.PREFIX, "save", key), "Save"),
 								Button.primary(CustomId.of(RuleForm.PREFIX, "edit", key), "Edit…"),
 								Button.secondary(CustomId.of(RuleForm.PREFIX, "cancel", key), "Cancel")))
-						.build()).setEphemeral(true).queue();
+						.build();
+				if (event.isAcknowledged()) {
+					event.getHook().sendMessage(reply).setEphemeral(true).queue();
+				}
+				else {
+					event.reply(reply).setEphemeral(true).queue();
+				}
 			}
 			default -> throw new UserError("This form is no longer valid. Run `/attention rules` again.");
 		}

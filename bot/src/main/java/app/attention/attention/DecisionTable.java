@@ -20,7 +20,25 @@ public class DecisionTable {
 		this.p = policy;
 	}
 
+	/** P69: Jev's answer on a close call — one step up (DM now) or down (it can wait for the digest), or no change. */
+	public enum Nudge { NONE, UP, DOWN }
+
 	public DecisionResult decide(DecisionInput in) {
+		return decide(in, Nudge.NONE, 0);
+	}
+
+	/**
+	 * A close call: the score is within {@code band} of the DM line and Jev's answer could change the outcome (a nudge
+	 * that is then undone by quiet hours, a cap or the delivery mode doesn't count, and nothing is ever moved down for an
+	 * outage, a direct mention or an always-notify rule).
+	 */
+	public boolean closeCall(DecisionInput in, double band) {
+		Outcome base = decide(in, Nudge.NONE, band).outcome();
+		return decide(in, Nudge.UP, band).outcome() != base || decide(in, Nudge.DOWN, band).outcome() != base;
+	}
+
+	/** The table with Jev's close-call answer applied after the base outcome and before the downgrades (P69). */
+	public DecisionResult decide(DecisionInput in, Nudge nudge, double band) {
 		List<String> reasons = new ArrayList<>();
 		BigDecimal u = dec(in.urgency()), a = dec(in.actionability()), c = dec(in.confidence()), r = dec(in.relevance()),
 				x = dec(in.explicit());
@@ -76,6 +94,20 @@ public class DecisionTable {
 				outcome = Outcome.INBOX;
 				reasons.add("RELEVANCE_FLOOR_INBOX");
 			}
+		}
+
+		// Part 1c — close call (P69): Jev's answer moves a score-based outcome near the DM line by one step. Never down for
+		// an outage, a direct mention or an always-notify rule: missing those costs more than one extra DM (as V-AI-06).
+		BigDecimal margin = BigDecimal.valueOf(band);
+		if (nudge == Nudge.UP && outcome == Outcome.DIGEST && reasons.contains("SCORE_DIGEST")
+				&& score.compareTo(p.immediate.subtract(margin)) >= 0) {
+			outcome = Outcome.IMMEDIATE;
+			reasons.add("AI_CLOSE_CALL_UP");
+		}
+		else if (nudge == Nudge.DOWN && outcome == Outcome.IMMEDIATE && reasons.contains("SCORE_IMMEDIATE") && !forced && !critical
+				&& !in.nativelyPinged() && score.compareTo(p.immediate.add(margin)) < 0) {
+			outcome = Outcome.DIGEST;
+			reasons.add("AI_CLOSE_CALL_DOWN");
 		}
 
 		// Part 2 — downgrades, in order, only while IMMEDIATE

@@ -14,6 +14,8 @@ public enum Reason {
 	CHANNEL_HIGH(0.8),
 	/** A word of one of the member's own kinds of message (P67). */
 	CUSTOM_KIND(0.8),
+	/** The optional AI found the message is about a topic or own kind the member follows, without its words (P68). */
+	MEANING(0.7),
 	EVENT_TYPE(0.6),
 	EVERYONE_MENTIONED(0.3);
 

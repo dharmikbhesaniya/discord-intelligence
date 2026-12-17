@@ -14,6 +14,7 @@ import app.attention.delivery.DmSender;
 import app.attention.enrollment.Enrollment;
 import app.attention.enrollment.EnrollmentService;
 import app.attention.guild.GuildService;
+import app.attention.understanding.AiAssist;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,10 +36,12 @@ public class DigestService {
 	private final InboxService inbox;
 	private final GuildService guilds;
 	private final DmSender sender;
+	private final AiAssist ai;
 	private final boolean enabled;
 
 	DigestService(EnrollmentService enrollments, DecisionQueries decisions, InboxService inbox, GuildService guilds, DmSender sender,
-			@Value("${attention.digest.enabled:true}") boolean enabled) {
+			AiAssist ai, @Value("${attention.digest.enabled:true}") boolean enabled) {
+		this.ai = ai;
 		this.enrollments = enrollments;
 		this.decisions = decisions;
 		this.inbox = inbox;
@@ -75,7 +78,9 @@ public class DigestService {
 		List<String> lines = new ArrayList<>();
 		for (DecisionView d : due) {
 			handled.add(d.decisionId());                                     // hidden items are dropped, not retried
-			inbox.visibleItem(d).ifPresent(item -> lines.add(InboxService.line(item)));
+			// P68: long messages get a one-line AI summary (only the lines that will be shown)
+			inbox.visibleItem(d).ifPresent(item -> lines.add(InboxService.line(item,
+					lines.size() < MAX_LINES ? ai.summarize(e.guildId(), item.message().text()).orElse(null) : null)));
 		}
 		if (lines.isEmpty() || !e.dmAvailable()) {
 			decisions.markDigested(handled);

@@ -72,6 +72,12 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- Optional Claude helper (P68): used only when ATTENTION_MODEL_PROVIDER=claude and an admin allows it. -->
+		<dependency>
+			<groupId>com.anthropic</groupId>
+			<artifactId>anthropic-java</artifactId>
+			<version>3.16.0</version>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

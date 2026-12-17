@@ -52,7 +52,8 @@ final class DashboardDtos {
 			List<String> eventTypes,
 			List<String> channelIds,
 			String action,
-			String description) {
+			String description,
+			boolean aiDrafted) {
 	}
 
 	record EnrollmentDto(

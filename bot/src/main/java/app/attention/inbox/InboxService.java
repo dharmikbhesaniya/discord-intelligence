@@ -79,8 +79,16 @@ public class InboxService {
 	}
 
 	static String line(Item i) {
+		return line(i, null);
+	}
+
+	/** @param summary one plain line written by the optional AI for a long message (P68), shown instead of the cut-off text */
+	static String line(Item i, String summary) {
 		String text = i.message().text() == null ? "(text no longer stored)" : i.message().text().replace('\n', ' ');
-		if (text.length() > 90) {
+		if (summary != null && !summary.isBlank()) {
+			text = "✨ " + summary;
+		}
+		else if (text.length() > 90) {
 			text = text.substring(0, 89).stripTrailing() + "…";
 		}
 		String where = "<#" + (i.message().threadId() != null ? i.message().threadId() : i.message().channelId()) + ">";

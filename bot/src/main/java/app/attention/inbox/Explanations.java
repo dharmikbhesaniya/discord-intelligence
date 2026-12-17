@@ -28,7 +28,10 @@ final class Explanations {
 			Map.entry("RELEVANCE_FLOOR_INBOX", "it matched your own settings, so it's kept in your inbox"),
 			Map.entry("RELEVANCE_FLOOR_DIGEST", "it strongly matched your settings, so it's in your digest"),
 			Map.entry("CANDIDATE_OVERFLOW", "very many members matched, so it went to your inbox"),
-			Map.entry("EDIT_ALREADY_NOTIFIED", "you were already notified before this edit"));
+			Map.entry("EDIT_ALREADY_NOTIFIED", "you were already notified before this edit"),
+			Map.entry("AI_CLOSE_CALL_UP", "it was close to the line for a DM, and Jev (the AI that judges close calls) said it needs your attention now"),
+			Map.entry("AI_CLOSE_CALL_DOWN", "it was close to the line for a DM, and Jev (the AI that judges close calls) said it can wait for your digest"),
+			Map.entry("AI_CLOSE_CALL_PENDING", "it was close to the line for a DM, so it waited in your digest while Jev was asked"));
 
 	static final Map<String, String> OUTCOME = Map.of("IMMEDIATE", "notified right away", "DIGEST", "added to your daily digest",
 			"INBOX", "kept in your inbox", "SUPPRESS", "not shown");
@@ -54,6 +57,7 @@ final class Explanations {
 				case "CUSTOM_NOTIFY" -> matched.add("your rule **" + detail + "** (notify right away)");
 				case "CUSTOM_RULE" -> matched.add("your rule **" + detail + "**");
 				case "CUSTOM_KIND" -> matched.add("your own kind of message **" + detail + "**");
+				case "MEANING" -> matched.add("it's about **" + detail + "**, which you follow (matched by meaning by Jev, an AI)");
 				case "CORROBORATED" -> because.add(detail + " different people reported the same problem within 30 minutes, so it was treated as a confirmed incident");
 				case "SHARED_ALERT" -> because.add("your server's admins share urgent alerts from this channel with a role you have");
 				default -> {
@@ -75,6 +79,19 @@ final class Explanations {
 				.formatted(OUTCOME.getOrDefault(d.outcome(), d.outcome()), EventTypes.LABELS.getOrDefault(d.eventType(), d.eventType()),
 						matched.isEmpty() ? "nothing specific" : String.join(", ", matched), String.join("; ", because),
 						d.score().toPlainString(), c.get("R"), c.get("U"), c.get("A"), c.get("X"), c.get("C"), d.policyVersion(),
-						d.modelVersion().equals("rules") ? "rule-based, no AI model" : d.modelVersion());
+						modelNote(d.modelVersion()));
+	}
+
+	/** The footer's word on AI: none, Jev's judgment on a rule-based decision (meaning match, close call), or its second opinion. */
+	static String modelNote(String version) {
+		boolean jevJudged = version.endsWith("+jev");
+		String base = jevJudged ? version.substring(0, version.length() - "+jev".length()) : version;
+		if (base.startsWith("model:")) {
+			return base.replace("model:", "AI second opinion: ");
+		}
+		if (jevJudged) {
+			return "rule-based, with a judgment by Jev (AI)";
+		}
+		return base.equals("rules") ? "rule-based, no AI model" : base;
 	}
 }

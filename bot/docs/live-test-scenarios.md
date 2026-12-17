@@ -321,6 +321,25 @@ B on the baseline settings (watches **api**, follows **Incidents & outages**). U
 | I-11 | B got a DM for M-CRIT | create a **thread** on it and post `fixed, rolled back` | nothing; then post `down again, 500s for everyone` in the thread → **DM** (it reopened) | |
 | I-12 | — | the same M-CRIT text in two channels within a minute | **one** DM (cross-post) | |
 
+## 10. AI help: Jev decides, Claude or ChatGPT writes (P68, P69)
+
+Setup: put `TYPESAFE_API_KEY` and `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` for A-11) in `bot/.env`, restart the bot, then as the admin turn AI on in `/admin setup` (or the web dashboard) and confirm the notice. B on the baseline settings, delivery mode **Immediate**, plus an own kind **Customer complaints** with the word `complaint` and the keyword `design review`. A-08 runs with AI **off**.
+
+| ID | Setup | A posts / B does | Expected for B | Result |
+|---|---|---|---|---|
+| A-01 | — | A: `the checkout thing is acting weird again` | B's **Why?** on the item (if any) names *AI second opinion: jev-1.16.0* | |
+| A-02 | — | A: `Two big accounts wrote in today, they are furious about the new pricing page and want to cancel` | item in B's inbox or digest, **not** a DM; reason *it's about “Customer complaints” (matched by Jev)* | |
+| A-03 | — | A: `lol this pricing meme is great` | **nothing** (chatter isn't matched by meaning) | |
+| A-04 | B can't open #restricted-1 | A in #restricted-1: the A-02 message | **nothing** (access checks still apply) | |
+| A-05 | — | B: `/attention rules` → **Describe in words…** → `ping me right away when payments fail` | draft *drafted with AI help (check it before saving)*, with variants such as "payment failed"; Save works; Cancel saves nothing | |
+| A-06 | — | B on the web dashboard: **Draft Rule** with the A-05 text | notice *Drafted with AI help…*; the form is filled; nothing saved until **Save Rule** | |
+| A-07 | — | A: a 300-character outage report naming the API (e.g. the long Redis outage text from the tests) | DM with **✨ In short (AI):** one plain line above the quoted message; no links or mentions in that line | |
+| A-08 | AI **off** for the server | A-02, A-05 and A-07 again | no AI reason, no *drafted with AI*, no *In short*; everything else as before | |
+| A-09 | — | A: `design review deadline moved to today, please send final mockups within the hour` | if B's score lands just under the DM line and Jev says *now*: a DM ending *Jev judged it needs your attention now*; otherwise a digest item whose **Why?** says it was close to the line for a DM. Check `attention_model_calls_total{feature="close_call"}` rose by at most 1 | |
+| A-10 | B has quiet hours covering now | A-09 again | **no DM** during quiet hours, whatever Jev says (digest item) | |
+| A-11 | writer = ChatGPT (`ATTENTION_WRITER_MODEL=openai`, `OPENAI_API_KEY` set, restart) | A-05 and A-07 again | same behaviour as with Claude: AI draft and **✨ In short (AI):** line | |
+| A-12 | `ATTENTION_WRITER_DAILY_LIMIT=1`, restart | A-07 twice with different long texts | the first DM has **In short**, the second doesn't; log shows *AI daily limit reached for WRITER*; `attention_model_calls_total{result="DAILY_LIMIT"}` = 1 | |
+
 ## Results log
 
 | Date | Bot version / commit | Tester | Sections run | Passed | Failed (IDs) | Notes |

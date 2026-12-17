@@ -22,14 +22,37 @@ attention:
   pipeline:
     async: true
   model:
-    provider: ${ATTENTION_MODEL_PROVIDER:rules}   # rules (default) | jev — admins must also turn it on per server
-    timeout: 800ms
+    # Optional AI help; rules always run and stay in charge. Admins must also turn AI on per server.
+    # Jev (TypeSafe) makes the judgment calls the rules are unsure about; Claude or ChatGPT only writes summaries and drafts.
+    decision: ${ATTENTION_DECISION_MODEL:auto}    # auto (Jev when TYPESAFE_API_KEY is set) | jev | none
+    writer: ${ATTENTION_WRITER_MODEL:auto}        # auto (Claude if ANTHROPIC_API_KEY, else ChatGPT if OPENAI_API_KEY) | claude | openai | none
+    timeout: ${ATTENTION_MODEL_TIMEOUT:3s}
     min-rule-confidence: 0.7
-    calls-per-minute-per-guild: 60
+    calls-per-minute-per-guild: ${ATTENTION_MODEL_CALLS_PER_MINUTE:60}   # per server, per AI job
+    close-call-band: ${ATTENTION_AI_CLOSE_CALL_BAND:0.05}
+    daily-limits:                                  # across all servers; reset 00:00 UTC; then rules alone until tomorrow
+      jev: ${ATTENTION_JEV_DAILY_LIMIT:3000}
+      close-calls: ${ATTENTION_CLOSE_CALL_DAILY_LIMIT:1000}
+      writer: ${ATTENTION_WRITER_DAILY_LIMIT:300}
     jev:
       base-url: https://api.typesafe.ai
-      model: jev-latest
+      model: ${ATTENTION_JEV_MODEL:jev-1.16.0}
       api-key: ${TYPESAFE_API_KEY:}
+    claude:
+      model: ${ATTENTION_CLAUDE_MODEL:claude-haiku-5-5}
+      api-key: ${ANTHROPIC_API_KEY:}
+      base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com}
+      draft-timeout: 10s
+    openai:
+      model: ${ATTENTION_OPENAI_MODEL:gpt-6-luna}
+      api-key: ${OPENAI_API_KEY:}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      reasoning-effort: ${ATTENTION_OPENAI_REASONING_EFFORT:none}
+    features:
+      meaning-match: ${ATTENTION_AI_MEANING_MATCH:true}
+      close-calls: ${ATTENTION_AI_CLOSE_CALLS:true}
+      rule-drafts: ${ATTENTION_AI_RULE_DRAFTS:true}
+      summaries: ${ATTENTION_AI_SUMMARIES:true}
   delivery:
     dispatcher-enabled: true
     global-per-second: 30

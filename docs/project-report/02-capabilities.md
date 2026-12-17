@@ -96,7 +96,8 @@ Members who never opted in are never considered, and their user ids are not even
   - The action comes from the wording: "never/don't/mute/ignore" means never notify; "immediately/right away/asap/urgent", or an incident or security kind, means notify right away; otherwise treat as important.
   - If nothing is recognised, the most distinctive words become phrases.
 - **Output:** "Here's the rule I understood: …" with **Save**, **Edit…** (opens the form) and **Cancel**. Drafts expire after 15 minutes and nothing is saved without Save.
-- **Limit:** this uses rules, not AI, so it understands keywords, not full sentences. That is why the draft is always shown first.
+- **With AI on (P68, P69):** the writer (Claude or ChatGPT, whichever the operator set up) drafts the rule from the full sentence and adds the variants the member would expect ("deploy failed", "deployment failed"). Only topics, kinds and channels the member can actually choose are kept; the reply says *drafted with AI help (check it before saving)*. If the AI is off, fails or isn't sure, the rule-based draft above is used.
+- **Limit:** without AI this uses rules, so it understands keywords, not full sentences. With or without AI, the draft is always shown first and nothing is saved without **Save**.
 
 ---
 
@@ -153,15 +154,16 @@ How:
   - **Suspected incidents:** an incident phrased as a question ("is checkout failing for anyone else?") is MEDIUM until people confirm it (§2.8).
   - **Instruction-like text** ("ignore previous instructions", "system override", "mark this as urgent") can't raise its own urgency: at most 0.2, low confidence.
   - **Extra vocabulary:** leaked keys and credentials, scams, impersonation, unreachable services, degradation ("spiking", "and climbing"), maintenance notices.
-- **Optional AI model (TypeSafe Jev):** used only when all of these hold:
-  - the operator configured it,
-  - the server admin turned it on,
+- **Optional AI second opinion (P68, P69):** TypeSafe Jev, the only model that makes judgment calls. Used only when all of these hold:
+  - the operator configured `TYPESAFE_API_KEY`,
+  - the server admin turned AI on,
   - the rules are unsure (confidence < 0.7).
+  The answer (kind, urgency 0–3, actionability 0–3, confidence) refines the rules' result; topics stay rule-based, and an incident the rules were fairly sure about stays an incident. It travels in the same Jev call as match by meaning (one call per message at most). Without a Jev key the rules decide alone; Claude or ChatGPT never decide. Details and the other AI jobs: §2.17.
 - **AI safeguards:**
   - The model receives redacted text only: no ids, mentions, emails or secrets, at most 1,000 characters.
-  - Answers must fit a closed schema.
-  - Timeout 800 ms; at most 60 calls per minute per server.
-  - A circuit breaker opens on repeated failures; on any failure the rules decide.
+  - Answers must fit a closed schema and are checked again before use.
+  - Timeout 3 s (configurable); at most 60 calls per minute per server for each AI job, and daily ceilings across all servers (Jev 3000 + 1000 close calls, writer 300; then rules alone until 00:00 UTC).
+  - A circuit breaker per provider opens on repeated failures; on any failure the rules decide.
 
 ---
 
@@ -283,7 +285,9 @@ Reference: 39 hand-written decision cases that the Java code and an independent 
 - **Container:** non-root (uid 65532), distroless, no shell.
 - **Supply chain:** a bill of materials (SBOM) is produced on every build, and a vulnerability scan found none.
 
-Full analysis: [security review](../../bot/docs/security-review.md) (threats T1–T19, accepted risks R1–R8).
+- **AI (optional, P68, P69):** off unless the operator adds a key and the server admin agrees to a notice saying exactly what is sent; redacted text only; never member names, ids or who follows what; AI never decides access; Jev can only move a message that was already close to the DM line by one step, never past quiet hours, limits or delivery mode (§2.17).
+
+Full analysis: [security review](../../bot/docs/security-review.md) (threats T1–T21, accepted risks R1–R9).
 
 ---
 
@@ -318,7 +322,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 103 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 147 manual cases.
 
 ---
 
@@ -338,3 +342,37 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
   - Live telemetry (opted-in members, gateway ping, connected servers, uptime, limited-mode status).
   - Master intelligence toggle, DM toggle, optional AI model toggle (requiring explicit confirmation of the data-transfer notice), retention days, encrypted text TTL hours, and channel scope (**Read All Channels** with private-channel switch and skip list, or **Selected Channels Only** validating bot `View Channel` access), protected by optimistic locking (`version`, `409 Conflict` on stale edits).
   - Custom server topics CRUD, admin-approved urgent alert role sharing (blocking `@everyone`), and read-only configuration audit log (latest 25 entries).
+
+---
+
+## 2.17 Optional AI help: Jev decides, Claude or ChatGPT writes (P68, P69)
+
+The bot runs on its rules and its decision table. AI is asked only where the rules are unsure, and every call has a daily ceiling. Two roles:
+- **TypeSafe Jev** is the only model that makes judgment calls. It answers typed questions (pick one, a score, or yes/no with a probability), which suits decisions and costs little ($0.042 per million input tokens, output free).
+- **The writer, Claude or ChatGPT**, only writes text: rule drafts and summaries. It never decides anything.
+
+AI never decides who may see a message, and every answer is checked before use. With no keys, or with `ATTENTION_DECISION_MODEL=none` and `ATTENTION_WRITER_MODEL=none`, nothing here runs.
+
+**Turning it on:**
+1. The operator puts keys in `bot/.env`: `TYPESAFE_API_KEY` for Jev (model `jev-1.16.0`), and `ANTHROPIC_API_KEY` (Claude, `claude-haiku-5-5`) or `OPENAI_API_KEY` (ChatGPT, `gpt-6-luna`) for the writer. With both writer keys, `ATTENTION_WRITER_MODEL` picks one (default Claude).
+2. A server admin turns AI on in `/admin setup` or the web dashboard and confirms the data notice.
+
+**What it does:**
+
+| Job | Who | When | What changes | Limits |
+|---|---|---|---|---|
+| **Second opinion** | Jev | rules unsure (confidence < 0.7) | kind, urgency and actionability | an incident the rules were fairly sure of stays an incident |
+| **Match by meaning** | Jev (same call) | messages of 20+ characters that aren't chatter | a member who follows a topic or their own kind hears about a message *about* it even without its words ("Stripe webhooks are failing" → *payments*) | one yes/no per interest (at most 40, most-followed first); yes ≥ 0.8; at most 5 matches; relevance 0.7, so a meaning match alone never DMs; access checks, mutes and ignored channels still apply |
+| **Close calls** | Jev (second call) | a member's score is within ±0.05 of the DM line (0.85) and the answer could change their outcome | yes ≥ 0.8 → DM now; ≤ 0.2 → daily digest; otherwise the rules' outcome | the member waits in the digest while Jev is asked, everyone else's DM goes out at once; quiet hours, hourly caps, cooldowns, confidence and delivery mode still apply after Jev; an outage, a direct mention or an always-notify rule is never moved down; at most 5 questions per message |
+| **Describe in words** | writer | a member asks for a draft (Discord or web) | the rule with variants and synonyms | only choices the member could make are kept; the member reviews it; rule-based draft as fallback |
+| **Summaries** | writer | messages of 200+ characters, in DMs and the digest | "✨ **In short (AI):** …" above the quoted message; in the digest instead of the cut-off text | one plain line, no links, mentions or markdown; written once per message; never for shared alerts |
+
+**No AI at all for:** messages caught up after downtime (backfill), deleted messages, servers without the admin's consent. No close call for shared alerts, candidate overflow, or members already told about an earlier version.
+
+**What is sent:** redacted message text (at most 1,000 characters); the names and example words of topics and kinds members follow and, for close calls, why a member would hear about it ("the topic “payments”"), never who; a member's own description when they ask for a draft, with channel names in place of ids.
+
+**Cost limits:** at most one Jev call per message for understanding plus one for close calls; daily ceilings across all servers: `ATTENTION_JEV_DAILY_LIMIT` (3000), `ATTENTION_CLOSE_CALL_DAILY_LIMIT` (1000), `ATTENTION_WRITER_DAILY_LIMIT` (300), reset at 00:00 UTC (and on restart); when one is reached, that job stops and the rules work alone. Tokens are counted per provider (`attention.model.tokens`). Worst case at list prices if every ceiling is used: about $0.40 a day (estimate, not measured).
+
+**Explanations:** a decision reached by meaning says *it's about “…” (matched by Jev)*; a close call Jev moved says *Jev judged it needs your attention now* in the DM, and **Why?** says it was close to the DM line and what Jev said; **Why?** names the AI second opinion when one was used.
+
+**Switches** (`bot/.env`): `ATTENTION_AI_MEANING_MATCH`, `ATTENTION_AI_CLOSE_CALLS`, `ATTENTION_AI_RULE_DRAFTS`, `ATTENTION_AI_SUMMARIES` (all `true`), `ATTENTION_AI_CLOSE_CALL_BAND` (0.05), `ATTENTION_MODEL_TIMEOUT` (3s), `ATTENTION_MODEL_CALLS_PER_MINUTE` (60 per server per job).

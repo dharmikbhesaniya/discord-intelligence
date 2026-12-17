@@ -46,4 +46,10 @@ class DmComposerTests {
 		assertThat(text).as("member text can't add its own link or ping").doesNotContain("[docs](https://evil.example)").contains("@\u200bhere");
 		assertThat(text.lines().filter(l -> l.startsWith("> ")).allMatch(l -> l.endsWith("(<" + url + ">)"))).isTrue();
 	}
+
+	@Test
+	void aDmJevMovedUpSaysSoFirst_P69() {
+		assertThat(DmComposer.explain(java.util.List.of("SCORE_DIGEST", "AI_CLOSE_CALL_UP", "KEYWORD:design review", "MEANING:Customer complaints")))
+				.isEqualTo("Jev judged it needs your attention now, keyword “design review”, it's about “Customer complaints” (matched by Jev)");
+	}
 }

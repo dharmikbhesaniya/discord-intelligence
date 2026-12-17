@@ -31,4 +31,10 @@ final class Redactor {
 		s = EMAIL.matcher(s).replaceAll("[email]");
 		return s.length() <= MAX_CHARS ? s : s.substring(0, MAX_CHARS);
 	}
+
+	/** Members' own short words (labels, hints): redacted, on one line, at most {@code max} characters. */
+	static String clip(String s, int max) {
+		String one = redact(s).replaceAll("\\s+", " ").strip();
+		return one.length() <= max ? one : one.substring(0, max);
+	}
 }

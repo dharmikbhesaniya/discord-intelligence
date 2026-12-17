@@ -26,14 +26,21 @@ final class DmComposer {
 	 */
 	static String compose(String eventType, String guildName, long channelId, Long threadId, String text, List<String> reasons,
 			String jumpUrl) {
+		return compose(eventType, guildName, channelId, threadId, text, reasons, jumpUrl, null);
+	}
+
+	/** @param summary one plain line written by the optional AI for a long message (P68), or null */
+	static String compose(String eventType, String guildName, long channelId, Long threadId, String text, List<String> reasons,
+			String jumpUrl, String summary) {
 		String label = EventTypes.LABELS.getOrDefault(eventType, "Message");
 		String where = "<#" + (threadId != null ? threadId : channelId) + ">";
 		String preview = text == null || text.isBlank() ? "_(the message text is no longer stored)_"
 				: jumpUrl == null ? quote(truncate(text)) : quotedLink(truncate(text), jumpUrl);
 		String headline = jumpUrl == null ? "**" + label + "**" : "**[" + label + "](<" + jumpUrl + ">)**";
 		String why = explain(reasons);
-		return "%s %s in %s · %s\n%s\n-# Why you're seeing this: %s"
-				.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, preview, why);
+		String inShort = summary == null || summary.isBlank() ? "" : "✨ **In short (AI):** " + summary + "\n";
+		return "%s %s in %s · %s\n%s%s\n-# Why you're seeing this: %s"
+				.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort, preview, why);
 	}
 
 	/** Each quoted line is a link to the message; brackets are replaced so member text can't break or fake the link. */
@@ -105,6 +112,8 @@ final class DmComposer {
 				case "CUSTOM_NOTIFY", "CUSTOM_RULE" -> "your rule “" + detail + "”";
 				case "CORROBORATED" -> detail + " people reported this in the last 30 minutes";
 				case "CUSTOM_KIND" -> "you follow “" + detail + "”";
+				case "MEANING" -> "it's about “" + detail + "” (matched by Jev)";
+				case "AI_CLOSE_CALL_UP" -> "Jev judged it needs your attention now";
 				default -> null;
 			};
 			if (p != null && !parts.contains(p)) {

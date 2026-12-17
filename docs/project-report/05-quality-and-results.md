@@ -2,11 +2,13 @@
 
 All numbers are from real runs. The date of each measurement is given.
 
-## 5.1 Automated tests (2026-12-16)
+## 5.1 Automated tests (2026-12-17)
 
-- **289 tests, 0 failures, 1 skipped.** The skipped one compares against the real AI model and needs an API key. (Earlier runs: 283 and 276 earlier on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
+- **346 tests, 0 failures, 1 skipped.** The skipped one compares against the real TypeSafe Jev model and needs an API key. (Earlier runs: 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
+- **AI roles (P69):** Jev decides, Claude or ChatGPT writes. New or reworked tests: `AiHelpTests` (19, pipeline with a scripted Jev and writer: consent, second opinion, meaning match and its limits, one Jev call per message, no call for short or caught-up messages, redacted labels, five close-call cases, drafts, summaries, ChatGPT as writer, an AI outage), `CloseCallTableTests` (5), `JevModelTests` (10, against a local fake Jev: only the needed questions, yes/no answers, partial answers, close calls, tokens), `OpenAiGatewayTests` (5, against a local fake OpenAI server: request shape, tokens, cut-off/refused/empty answers, HTTP errors, timeout), `ModelGateTests` (5, daily ceilings, token counts, a used-up ceiling never sticks the breaker, unexpected errors never escape), `ModelPropertiesTests` (5), `WriterAnswerTests` (4), `CloseCallExplanationTests` (2), `AiNoticeTests` (1). `AiHelpTests` has 20 and `OpenAiGatewayTests` 7 after the review (a stalled answer body times out; a bad base URL is "unavailable", not a crash; a meaning match is credited to Jev in **Why?**). No test calls a real service. **Accuracy, latency and cost with real Jev, Claude or ChatGPT are not measured yet** (no keys).
+- **AI help (P68, as first built; reworked in P69 above):** 18 new tests: 7 answer-checking tests and 11 pipeline tests with a scripted Claude: consent, second opinion, invalid answers, meaning match (and its confidence and access limits), AI rule drafts and their fallback, summaries (cleaned, written once, never for shared alerts), and an AI outage. No test calls the real service. **Accuracy with real Claude is not measured yet** (needs a key; see §5.3).
 - **Database:** the tests run on a real PostgreSQL database (Testcontainers). Only Discord is replaced, at the edges.
-- **Mutation-checked:** key safety controls were checked by deliberately breaking them and confirming that a test fails. Examples: the urgent-only rule for shared alerts, combining queued DMs, access re-checks, encryption.
+- **Mutation-checked:** key safety controls were checked by deliberately breaking them and confirming that a test fails. Examples: the urgent-only rule for shared alerts, combining queued DMs, access re-checks, encryption. AI (2026-12-17, P69): accepting meaning answers below 0.8, sending caught-up messages to Jev, sending unredacted labels, and letting a close call move a mention down each make a test fail. AI (2026-12-16): removing the admin-consent check, ignoring meaning matches, or not checking AI-drafted topics each makes a test fail. Removing the "no summary for shared alerts" guard does not: the shared-alert DM has no place for a summary, so the guard only saves a call.
 - **Contract checker:** passes (schemas, policy, 39 golden decision cases reproduced in Python, 1,000-message corpus).
 - **Promtool:** validates the Prometheus config and the 8 alert rules, and unit-tests the bot-down alert (2026-12-16, management port 8081).
 - **Web (2026-12-16):** the committed website bundle is byte-identical to a fresh build of `bot/web-ui`; `npm audit` finds 0 vulnerabilities (runtime and build dependencies).
@@ -19,7 +21,7 @@ All numbers are from real runs. The date of each measurement is given.
 | Application flows F1–F16 | 16/16 implemented and tested |
 | Validation checks (76) | **74 implemented and tested**; 2 deliberately deferred (regex rules, person rules) |
 | Acceptance gates 1–10 | 10/10 |
-| Review findings P1–P64 | all addressed (the few product decisions still open are listed in [chapter 6](06-pros-cons-risks.md)) |
+| Review findings P1–P69 | all addressed (the few product decisions still open, and the AI checks that need real keys, are listed in [chapter 6](06-pros-cons-risks.md)) |
 
 Item-by-item evidence: [implementation audit](../plan/implementation-audit.md).
 
@@ -77,7 +79,7 @@ Details: [benchmark report](../../bot/docs/benchmark-report.md).
 | Errors / warnings in logs | none |
 | Prometheus | scraping; 8 rules loaded; none firing |
 
-Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 103 manual scenarios, own rules, server topics and sharing.
+Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 147 manual scenarios (including the AI cases A-01…A-12), own rules, server topics and sharing.
 
 ## 5.6 Security checks (2026-12-06)
 

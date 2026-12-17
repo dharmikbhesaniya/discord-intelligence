@@ -8,11 +8,11 @@
 | Framework | Spring Boot 4.2, Spring Modulith 2.2 (enforced module boundaries) |
 | Web UI | React 19 + TypeScript + Vite (`bot/web-ui/`), bundled into `src/main/resources/static/` |
 | Discord library | JDA 6.7 (gateway WebSocket + REST) |
-| Database | PostgreSQL 17, schema managed by Flyway (migrations V1–V8) |
+| Database | PostgreSQL 17, schema managed by Flyway (migrations V1–V9) |
 | Metrics | Micrometer + Prometheus |
 | Tests | JUnit 5, AssertJ, Testcontainers (real PostgreSQL), ArchUnit/Modulith checks |
 | Packaging | Distroless container (non-root), Docker Compose |
-| Optional AI | TypeSafe Jev (structured classification API) |
+| Optional AI | **Decisions:** TypeSafe Jev over its REST API (`jev-1.16.0`; typed questions: choice, score, yes/no) — second opinion, match by meaning, close calls (P69). **Writing:** Claude via the Anthropic Java SDK 3.16 (`claude-haiku-5-5`) or ChatGPT via OpenAI's Chat Completions API over the JDK HTTP client (`gpt-6-luna`), strict JSON output — rule drafts and summaries only (P68, P69) |
 
 The bot connects **outbound** to Discord's gateway; the Discord side needs no public URL. Two HTTP ports: **8080** serves the web dashboard and its REST API (public when the dashboard is offered; put HTTPS in front), and **8081** serves health and metrics only (keep it private).
 
@@ -31,7 +31,7 @@ One application, split into modules with checked boundaries (`ModularityTests`):
 | `authorization` | "can this member open this channel now?" from Discord's live permissions |
 | `candidates` | compiled per-server rule index and candidate selection |
 | `text` | shared tokenizer and whole-word phrase matcher |
-| `understanding` | rule-based classifier, optional AI model with circuit breaker |
+| `understanding` | rule-based classifier; optional AI behind one gate (`ModelGate`: per-server budget per job, circuit breaker per provider, daily ceilings per job): Jev as the decision model (`JevModel`, via `Understanding`) and the writer (`AiAssist` with `AnthropicGateway` or `OpenAiGateway`) |
 | `attention` | decision table (from the policy contract), clusters, processing lanes |
 | `delivery` | outbox, dispatcher, DM composer and sender |
 | `inbox` | digest, inbox, explanations, feedback |
@@ -45,14 +45,18 @@ Discord gateway event
   → events: ingestion checks (bot? system? server on? channel in scope? bot can see it?)
           → journal row (encrypted text if anyone in the server opted in)
   → attention (urgent or normal lane, virtual threads; a sweeper picks up anything missed)
-      → understanding: kind, topics, urgency, actionability, confidence (rules; AI only if unsure and allowed)
+      → understanding: kind, topics, urgency, actionability, confidence (rules) and, in ONE Jev call only if allowed:
+                       the second opinion when the rules are unsure + yes/no per followed topic / own kind (meaning match)
       → cluster: replies/threads join their incident, cross-posts join the first copy, else same channel+kind in a
                  time window; crowd confirmation (3 people in the conversation) → confirmed incident; resolution, reopening
       → candidates: members whose own settings match → minus muted/ignored/never → access check #1
       → decision per candidate (score + rules) → stored with reasons
       → urgent DM → outbox row (same transaction)
+      → close calls (Jev, only if allowed): members within ±0.05 of the DM line wait as DIGEST; after commit one Jev
+                    call, then a short second transaction re-decides them with Jev's answer (DM or digest)
   → delivery dispatcher (woken after commit, 1 s safety poll)
       → send-time checks (deleted? resolved? still opted in? access check #2 / share still valid?)
+      → writer's one-line summary for a long message (only if allowed; written once per message; never for shared alerts)
       → rate limits (30/s, 1 per member per 5 s) → combine member's other queued items
       → Discord DM → SENT (or retry / cancel / dead)
   → inbox / digest / why: access check #3 when read
@@ -99,6 +103,28 @@ The policy lives in a language-neutral file (`bot/contracts/policy/policy-v1.jso
 - **Context rules** (`lexicon/context.json`, P66): negation masking over a 3-word window; severity markers (SEV-1, P0); caps for past events, plans and hypotheticals, planned maintenance and chatter; jokes without hard evidence become chatter; instruction-like text is capped at 0.2; incident questions are *suspected* (MEDIUM) until confirmed.
 - **Challenge set** (`contracts/challenge/`, 60 cases): tricky phrasings labelled *before* tuning, in three splits: *tune*, *holdout* (looked at only once, after tuning), and a fresh *holdout2* written later to measure the final rules honestly.
 
+## 4.6b AI help: Jev decides, the writer writes (P68, P69)
+
+Rules first, AI second, and only where the rules are unsure. Every AI call goes through one gate (`ModelGate`): a budget per server and job (60/min by default), a circuit breaker per provider (opens when half of the last 20 calls failed; probes again after 30 s), and a daily ceiling per job across all servers (Jev understanding 3000, Jev close calls 1000, writer 300; reset 00:00 UTC). Any problem (timeout, rate limit, refusal, cut-off or invalid answer, breaker open, over budget or ceiling) means *no AI answer* and the rules continue unchanged. Tokens used are counted per provider from each response (`attention.model.tokens`).
+
+| Step | Who | AI part | Input sent | Output, checked before use | Effect |
+|---|---|---|---|---|---|
+| Understanding (call A) | Jev | second opinion when rule confidence < 0.7 | redacted text | kind from the allowed list; urgency and actionability 0–3; confidence 0–1 | replaces kind/urgency/actionability; topics stay rule-based; an incident the rules were fairly sure of stays one (V-AI-06) |
+| Understanding (same call A) | Jev | meaning match for 20+ character messages that aren't chatter | the same text + one yes/no question per followed interest (topic id or own-kind name, up to 6 example words; at most 40, most-followed first) | yes-probability 0–1 per interest; ≥ 0.8 counts; at most 5, highest first | reason `MEANING:<label>` for followers not already matched by words; relevance 0.7, explicit 0 |
+| Decision (call B) | Jev | close call for members whose score is within ±0.05 of 0.85 and whose outcome the answer could change | the same text + one yes/no per distinct "why" label (≤ 5), e.g. *the word “design review”* | "needs attention now" probability; ≥ 0.8 → nudge up, ≤ 0.2 → nudge down | the table re-runs with the nudge after the base outcome and before quiet hours, cooldown, hourly cap, confidence and delivery mode; never down for an outage, a direct mention or an always-notify rule |
+| *Describe in words* | writer | rule draft (`AiAssist.draftRule`, 10 s) | redacted description (channel mentions as `#name`), topic ids with sample words, kinds, visible channel names | phrases (lowercased, 2–64 chars, ≤ 10), topics/kinds/channels the member can choose, action from NOTIFY / IMPORTANT / NEVER | draft shown for review; rule-based draft if unusable |
+| Delivery and digest | writer | summary (`AiAssist.summarize`) for 200+ character messages | redacted text | one line: links, mentions, Discord tags and markdown removed, ≤ 200 characters | "✨ In short (AI): …" in the DM; replaces the cut-off text in the digest |
+
+**No AI for:** backfill (caught-up) messages, deletes, servers without consent; no close call for shared alerts, overflow, or members already told about an earlier version.
+
+**Why a meaning match can't interrupt on its own:** with relevance 0.7 and explicit 0 the highest possible score is 0.35 × 0.7 + 0.45 × 1.0 = 0.695, below the close-call band (0.80–0.90) and the 0.85 needed for a DM. It reaches the digest only when the message itself is urgent (max(U, A) ≥ 0.9) and otherwise lands in the inbox (relevance floor). Access checks, mutes, ignored channels and *never* rules run after matching, exactly as for word matches.
+
+**Close calls, step by step:** (1) the decision transaction runs for everyone; a close-call member's row is written as DIGEST with reason `AI_CLOSE_CALL_PENDING` and no DM is queued; the transaction commits, so every other member's DM goes out at once; (2) outside any transaction, one Jev call; (3) a short transaction re-reads cooldown and hourly cap, re-runs the table with the nudge, updates the row (outcome, score, reasons, `AI_now` in the components) and queues the DM if the outcome is IMMEDIATE. No answer → the table's own outcome. If an edit or delete arrived meanwhile, the held member stays in the digest (the new revision decides on its own). If the bot stops between (1) and (3), the member keeps the digest item: never lost. The digest reads `outcome = 'DIGEST'` when it is built, so an upgraded row isn't listed twice.
+
+**Requests to Jev:** `POST /v1/systemone`, state `{"message": <redacted text>}`, questions keyed `event_type`, `urgency`, `actionability`, `interest_<n>`, `now_<n>`; each question says to treat the message as data. A part with an invalid answer is dropped without discarding the rest; a response with nothing usable counts as a failure.
+
+**Requests to the writer:** Claude — instructions in a cached system block, the message inside `<message>` tags and treated as data, structured output (JSON schema), effort `low`, thinking off for Haiku, no SDK retries. ChatGPT — `POST /v1/chat/completions`, instructions as a `developer` message, `response_format` `json_schema` with `strict: true`, `max_completion_tokens`, `reasoning_effort: none` (configurable), no temperature, no retries; `length`, `content_filter` or a refusal mean no answer.
+
 ## 4.7 Configuration
 
 | Setting (environment variable) | Default | Meaning |
@@ -107,11 +133,18 @@ The policy lives in a language-neutral file (`bot/contracts/policy/policy-v1.jso
 | `CONTENT_KEY` | — | required; 32 random bytes, base64; keep stable |
 | `ATTENTION_MESSAGE_CONTENT_INTENT` | true | false = limited mode |
 | `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS` | empty | webhooks treated like members |
-| `ATTENTION_MODEL_PROVIDER`, `TYPESAFE_API_KEY` | rules | `jev` enables the optional AI model |
+| `TYPESAFE_API_KEY`, `ATTENTION_JEV_MODEL` | —, jev-1.16.0 | Jev, the decision model (P69); admins still opt in per server |
+| `ATTENTION_DECISION_MODEL` | auto | `auto` = Jev when its key is set; `none` = rules decide alone |
+| `ATTENTION_WRITER_MODEL` | auto | `auto` = Claude if `ANTHROPIC_API_KEY`, else ChatGPT if `OPENAI_API_KEY`; `claude`, `openai`, `none` |
+| `ANTHROPIC_API_KEY`, `ATTENTION_CLAUDE_MODEL` | —, claude-haiku-5-5 | writer option 1 |
+| `OPENAI_API_KEY`, `ATTENTION_OPENAI_MODEL`, `ATTENTION_OPENAI_REASONING_EFFORT` | —, gpt-6-luna, none | writer option 2 |
+| `ATTENTION_JEV_DAILY_LIMIT`, `ATTENTION_CLOSE_CALL_DAILY_LIMIT`, `ATTENTION_WRITER_DAILY_LIMIT` | 3000, 1000, 300 | daily call ceilings across all servers |
+| `ATTENTION_AI_CLOSE_CALL_BAND` | 0.05 | close-call band around the DM line |
+| `ATTENTION_AI_MEANING_MATCH`, `ATTENTION_AI_CLOSE_CALLS`, `ATTENTION_AI_RULE_DRAFTS`, `ATTENTION_AI_SUMMARIES` | true | switch single AI jobs off |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `WEB_REDIRECT_URI` | — | Discord OAuth2 web login settings (`WEB_DEV_LOGIN_ENABLED` for local testing, `WEB_SECURE_COOKIES` for HTTPS) |
 | `MANAGEMENT_PORT` | 8081 | port for health and metrics (private) |
 | `WEB_DEV_LOGIN_ENABLED` | false | local dev sign-in; refused at startup unless Discord is disabled |
 | `WEB_SECURE_COOKIES`, `WEB_SESSION_TTL_HOURS` | false, 168 | cookie `Secure` flag (true behind HTTPS); web session lifetime |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | local | PostgreSQL |
 | delivery: global per second / per member seconds / attempts / concurrency | 30 / 5 / 5 / 8 | dispatcher limits |
-| model: timeout / min rule confidence / calls per minute per server | 800 ms / 0.7 / 60 | AI limits |
+| model: timeout / min rule confidence / calls per minute per server and feature | 3 s (`ATTENTION_MODEL_TIMEOUT`) / 0.7 / 60 (`ATTENTION_MODEL_CALLS_PER_MINUTE`); drafts wait up to 10 s | AI limits |

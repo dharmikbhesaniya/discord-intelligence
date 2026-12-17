@@ -25,8 +25,8 @@ class JevComparisonTests {
 
 	@Test
 	void compareRulesAndJevOnGoldenCases() throws Exception {
-		JevModel jev = new JevModel(new ModelProperties.Jev("https://api.typesafe.ai", "jev-latest", System.getenv("TYPESAFE_API_KEY")),
-				Duration.ofSeconds(5));
+		JevModel jev = new JevModel(new ModelProperties.Jev("https://api.typesafe.ai", "jev-1.16.0", System.getenv("TYPESAFE_API_KEY")),
+				Duration.ofSeconds(5), new ModelUsage(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 		SignalClassifier rules = new SignalClassifier(ModelIntegrationTests.topics());
 		JsonNode cases = JsonMapper.builder().build().readTree(Path.of("contracts/golden/understanding-cases.json").toFile()).get("cases");
 		int n = 0, rType = 0, jType = 0, rUrg = 0, jUrg = 0, rAct = 0, jAct = 0, failures = 0;
