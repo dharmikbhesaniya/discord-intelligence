@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 346 automated tests on a real database; contract cross-checked in two languages; 147-case manual plan |
+| **Well tested** | 347 automated tests on a real database; contract cross-checked in two languages; 220-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [147 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [220 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Reset it** in the Developer Portal |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -68,6 +68,7 @@
 | R16 | AI answers are probabilistic: a wrong meaning match, close call or summary | Meaning matches only reach the inbox/digest and say *matched by Jev*; a close call moves one step at most, says *Jev judged…*, and is never applied against an outage, a mention, quiet hours, caps or delivery mode; summaries are labelled AI and shown above the original text; drafts are reviewed |
 | R18 | Close-call edges (P69 review, deferred): Jev's close call runs on the message's lane thread (up to 3 s before the next message in that lane); a digest built during the ~3 s hold can list an item Jev then moves to a DM; if the second transaction fails, held members stay in the digest; plain-typed "@name" in a member's own label isn't redacted | Accepted for now; candidates for the next pass: settle close calls on their own executor, skip held rows in the digest, let the sweeper settle stale held rows, redact "@word" in labels |
 | R17 | Daily AI ceilings are counted in memory: a restart starts the day's count again, and one busy server can use a day's shared ceiling | Accepted: restarts are rare and the per-server per-minute budget still applies; the ceiling is the operator's spending limit working as intended (P69) |
+| R19 | One refused DM (the member's DM privacy setting) used to silence the member in that server for good: nothing cleared *DMs unavailable* (bug P70) | **Fixed 2026-12-17:** `/attention resume`, `/attention setup` and the web's **I turned DMs back on** clear it; test `refusedDmsComeBackAfterResumeOrSetup_P70`; live cases U-75, U-76, W-21 |
 | R14 | A bot instance ran on 2026-12-14–16 with dev sign-in on, connected to the live server and listening on all network interfaces | **Closed 2026-12-16:** the process was stopped; the code now refuses this combination at startup; `bot/.env` has `WEB_DEV_LOGIN_ENABLED=false` |
 
 ## 6.5 Bot versus native
@@ -86,5 +87,5 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 147 live scenarios (including the AI cases A-01…A-12 if AI will be used);
+- run the 220 live scenarios (including the AI cases A-01…A-22 if AI will be used);
 - re-measure accuracy on real messages.

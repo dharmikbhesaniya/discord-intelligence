@@ -74,7 +74,7 @@ public class EnrollmentService implements OptedInCounter {
 				insert into member_enrollment (guild_id, user_id, status, consent_version, delivery_mode)
 				values (?, ?, 'OPTED_IN', ?, ?)
 				on conflict (guild_id, user_id) do update set status = 'OPTED_IN', consent_version = excluded.consent_version,
-				    delivery_mode = excluded.delivery_mode, updated_at = now()""")
+				    delivery_mode = excluded.delivery_mode, dm_available = true, updated_at = now()""")
 				.params(guildId, userId, CONSENT_VERSION, mode.name()).update();
 		profiles.setTopics(guildId, userId, topics, profiles.profile(guildId, userId).mutedTopics());
 		profiles.setEventTypes(guildId, userId, eventTypes);
@@ -93,6 +93,8 @@ public class EnrollmentService implements OptedInCounter {
 	public void resume(long guildId, long userId) {
 		requireEnrolled(guildId, userId);
 		setStatus(guildId, userId, "OPTED_IN", "MEMBER_RESUMED");
+		// P70: resuming is how a member says "try DMs again" after turning them back on in Discord.
+		jdbc.sql("update member_enrollment set dm_available = true where guild_id = ? and user_id = ?").params(guildId, userId).update();
 	}
 
 	/** Member left the server: stop processing for them; data kept until retention or /attention forget. */
@@ -142,7 +144,7 @@ public class EnrollmentService implements OptedInCounter {
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("schedule", true));
 	}
 
-	/** V-DLV-04: Discord refused a DM (privacy settings); stop trying until the member interacts again. */
+	/** V-DLV-04: Discord refused a DM (privacy settings); stop trying until the member resumes or opts in again (P70). */
 	@Transactional
 	public void markDmUnavailable(long guildId, long userId) {
 		jdbc.sql("update member_enrollment set dm_available = false, updated_at = now() where guild_id = ? and user_id = ?")

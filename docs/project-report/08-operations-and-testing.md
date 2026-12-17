@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 346 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 347 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (147 cases, incl. AI cases A-01…A-08) | Discord's real permissions, every setting, buttons, AI help |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (220 cases, incl. AI cases A-01…A-22 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 

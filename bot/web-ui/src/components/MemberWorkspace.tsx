@@ -315,7 +315,23 @@ export function MemberWorkspace({
             <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
               <strong>Discord could not deliver a DM to your account.</strong> Enable “Allow direct messages from
-              server members” for this server in Discord, then interact with the bot or resume alerts.
+              server members” for this server in Discord, then click below (or run <code>/attention resume</code>).
+              <div style={{ marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() =>
+                    handleAction(async () => {
+                      await api.resume(guildId);
+                      onNotify('success', 'DMs will be tried again.');
+                      await loadWorkspace();
+                    })
+                  }
+                >
+                  I turned DMs back on
+                </button>
+              </div>
             </div>
           </div>
         )}

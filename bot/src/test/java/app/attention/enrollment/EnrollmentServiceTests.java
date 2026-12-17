@@ -111,6 +111,22 @@ class EnrollmentServiceTests {
 		assertThat(enrollments.countOptedIn(GUILD)).isEqualTo(1);
 	}
 
+	/** P70: one refused DM (Discord 50007) must not silence a member for good; resuming or opting in again clears it. */
+	@Test
+	void refusedDmsComeBackAfterResumeOrSetup_P70() {
+		enableGuild();
+		optInBackend();
+		enrollments.markDmUnavailable(GUILD, BACKEND);
+		assertThat(enrollments.find(GUILD, BACKEND).orElseThrow().dmAvailable()).isFalse();
+
+		enrollments.resume(GUILD, BACKEND);
+		assertThat(enrollments.find(GUILD, BACKEND).orElseThrow().dmAvailable()).as("resume clears it").isTrue();
+
+		enrollments.markDmUnavailable(GUILD, BACKEND);
+		optInBackend();
+		assertThat(enrollments.find(GUILD, BACKEND).orElseThrow().dmAvailable()).as("/attention setup again clears it").isTrue();
+	}
+
 	@Test
 	void memberWhoLeftIsNotEnrolled() {
 		enableGuild();

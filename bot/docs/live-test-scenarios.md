@@ -98,6 +98,7 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | P-35 | a forum channel inside `restricted`, B without `team-a` | a new forum post | **no DM** | |
 | P-36 | an **announcement** channel B can see | the announcement channel | **DM** | |
 | P-37 | a **voice channel's text chat** that B can see (*Read all channels* mode) | the voice channel chat | **DM**. In *selected channels* mode voice chats can't be picked and are never read | |
+| P-38 | a **media channel** B can see (if the server has one) | a new media post whose text is M-CRIT | **DM** (media channels are read like forums) | |
 
 ### 1.5 Timing and membership changes
 
@@ -131,6 +132,14 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | S-08 | `/admin status` | — | shows intelligence on, the channel scope you chose and the number of opted-in members | |
 | S-09 | `/admin setup` → **Retention…**, keep message text **1 h** | — | saved; the setup message shows *1 h*. Text older than 1 h is deleted (check after an hour: `/attention why` on an old message says the text is no longer stored) | |
 | S-10 | as a member **without** Manage Server, try `/admin setup` | — | refused: *You need the Manage Server permission* | |
+| S-11 | invite the bot to a **new** test server and don't run `/admin setup` there | M-CRIT there | **nothing**. `/admin status` says intelligence **off**, and B's `/attention setup` there is refused: *An admin hasn't turned the bot on in this server yet* | |
+| S-12 | A opens `/admin setup`; another admin takes Manage Server away from A; A clicks any button on the open setup message | — | refused: *You need the Manage Server permission*. The permission is checked on every click, not only when the command opens. Give it back afterwards | |
+| S-13 | A and a second admin both open `/admin setup`; the second admin clicks **Turn DMs off**; then A clicks a button on A's older message | — | A is refused: *These settings were changed by someone else in the meantime. Run `/admin setup` again.* Nothing is overwritten. Turn DMs back on | |
+| S-14 | **Read selected channels only**, then pick a channel the bot's role can't view | — | not saved: *I can't see #… — give the bot View Channel there first* | |
+| S-15 | **Retention…**, keep other records **400** days | — | refused: *Retention must be between 0 and 365 days.* | |
+| S-16 | as in S-10, with `/admin topics` and `/admin share` | — | both refused: *You need the Manage Server permission* | |
+| S-17 | `/admin topics action:add or update name:api words:endpoint` | — | refused: *`api` is already a built-in topic.* `/admin topics action:list` lists only the server's own topics | |
+| S-18 | kick the bot from the server; post M-CRIT; then re-invite the bot (same invite link) within the retention period | — | while it's out: **nothing**, and the operator SQL `select status, removed_at from guild` shows `REMOVED`. After the re-invite: `ACTIVE` again, `/admin status` shows the earlier settings and opted-in count, and M-CRIT `#2` gives B a **DM**. The bot gets a new role, so add it back to `restricted` before section 1 | |
 
 ---
 
@@ -147,6 +156,8 @@ Go back to B's baseline before each subsection.
 | U-03 | B runs `/attention forget` → **Delete everything** | M-CRIT `#3` | **nothing**. B's settings, rules, decisions and feedback are deleted, and `/attention profile` asks B to opt in | |
 | U-04 | B runs `/attention setup` again (baseline settings) | M-CRIT `#4` | **DM** | |
 | U-05 | — | B posts M-CRIT | **B gets nothing about B's own message**; A gets a DM if A's settings match | |
+| U-06 | C (never opted in) runs `/attention profile` | — | *You haven't opted in yet. Run `/attention setup` first.* | |
+| U-07 | C runs `/attention setup` and clicks **Save and opt in** without picking a topic | — | refused: *Pick at least one topic first…*. C stays not opted in (needed for P-43) | |
 
 ### 3.2 Topics
 
@@ -157,6 +168,7 @@ Go back to B's baseline before each subsection.
 | U-12 | unmute api, watch **kubernetes** only, and turn off *Incidents & outages* in `/attention events` | `Kubernetes cluster upgrade failed, pods crash looping #1` | **no DM**; inbox or digest with *topic kubernetes*. A topic alone doesn't interrupt; turn *Incidents & outages* back on and repost (`#2`): now **DM** | |
 | U-13 | A runs `/admin topics action:add or update name:qa words:staging, test env`; B picks **qa** in `/attention topics` (the last two menus) | `staging is down, test env not reachable #1` | **DM** or inbox, with reason *topic qa* in **Why?** | |
 | U-14 | A runs `/admin topics action:remove name:qa` | the same message `#2` | no *topic qa* reason; **qa** has disappeared from B's topics | |
+| U-15 | `/attention topics` → **mute api**, keep the always keyword **pagination** | `Reminder: the api pagination change ships tomorrow #1` | **nothing**: a muted topic beats an always keyword. Unmute api afterwards | |
 
 ### 3.3 Keywords
 
@@ -182,6 +194,9 @@ Go back to B's baseline before each subsection.
 | U-41 | same | M-SOCIAL | **nothing** pushed: chatter never interrupts | |
 | U-42 | `/attention events` → **Add your own kind…**: name `Customer complaints`, words `refund, chargeback` | `a customer asked about a refund for their order #1` | **no DM**; in the inbox, **Why?** says *your own kind of message “Customer complaints”* | |
 | U-43 | same kind | `chargeback spike right now, customers can't pay, this is urgent #1` | **DM** (*you follow “Customer complaints”*); after unticking the kind in `/attention events`: **nothing** | |
+| U-44 | baseline (B doesn't follow *Security alerts*) | `Security notice: a test API token was leaked in a public repo. Rotate your tokens today #1` | **no DM**; in the digest, **Why?** says *topic api*. Then tick **Security alerts** in `/attention events` and repost (`#2`): **DM**, and **Why?** adds *you follow Security alerts* | |
+| U-45 | B follows **Security alerts** | `Watch out for a phishing DM pretending to be a moderator asking for your 2FA codes #1` | **no DM**; in the inbox with *you follow Security alerts*. A followed kind on its own pushes only critical alerts, and this message matches none of B's topics. Untick **Security alerts** and repost (`#2`): **nothing** | |
+| U-46 | `/attention events` → **Add your own kind…** named `Deadlines` | — | refused: *“Deadlines” is already a built-in kind of message — tick it instead.* | |
 
 ### 3.6 Delivery mode, quiet hours, limits (`/attention notifications`)
 
@@ -205,6 +220,44 @@ Go back to B's baseline before each subsection.
 | U-60 | baseline | `@B can you review the api change today? #1` (a real mention) | **no bot DM**: Discord already pinged B, and the bot doesn't double-ping | |
 | U-61 | A mentions a role B has | `@team-a the api is down for everyone #1` in a channel B can see | B is considered (**DM**, digest or inbox); **Why?** includes *a role you have was mentioned* | |
 | U-62 | B lacks access to #restricted-1 | A mentions B **in #restricted-1** | **no bot DM** (B can't open the channel) | |
+| U-63 | A has *Mention Everyone* | `@everyone the api is down for everyone, checkout is failing #1` | **DM**; **Why?** includes *@everyone*. Discord pings B as well: the bot doesn't treat @everyone as a direct mention, so it still sends the DM | |
+| U-64 | same | `@everyone reminder: team lunch on Friday #1` | **nothing**, not even in the inbox. @everyone on its own is a weak signal, and the message matches nothing of B's | |
+| U-65 | C posts in a channel B can see, mentioning **A** (opted in) | `@A can you check the api error rate right now? it's urgent #1` | **no DM** for B: a request addressed to someone else doesn't interrupt bystanders. It's in B's digest with *topic api* | |
+
+### 3.8 More delivery cases
+
+| ID | Setup | A posts | Expected for B | Result |
+|---|---|---|---|---|
+| U-70 | straight after U-58 (max **1** per hour, already used) | M-CRIT in #t3 | **DM**: critical alerts ignore the hourly limit | |
+| U-71 | mode **Quiet** | M-KEY `#8` | **no DM**, even for an always keyword; in the inbox with *you chose Quiet mode* | |
+| U-72 | mode **Important only** | M-CRIT `#4` | **DM** | |
+| U-73 | mode **Digest only**, digest time 5 minutes from now | M-KEY `#9`, then A **deletes** it before the digest time | the digest doesn't list it. If it was the only item, no digest DM arrives | |
+| U-74 | mode **Digest only**, digest time 5 minutes from now, B has `team-a` | M-KEY `#10` in #restricted-1, then remove `team-a` from B before the digest time | the digest doesn't list it | |
+| U-75 | B turns **off** *Allow direct messages from server members* for this server (*Privacy Settings*). Do this before section 3.10, or turn it off in every server B shares with the bot | M-CRIT `#5` | **no DM**; the item is in `/attention inbox`; the operator SQL shows `FAILED_DM_CLOSED`; the web dashboard shows *Discord could not deliver a DM to your account* | |
+| U-76 | straight after U-75: B turns DMs back **on** and runs `/attention resume` (or clicks **I turned DMs back on** in the web, W-21) | M-CRIT `#6` | **DM** again, and digests resume. Before the P70 fix, one refused DM silenced B in this server for good | |
+
+### 3.9 Input checks (as B)
+
+| ID | Action | Expected | Result |
+|---|---|---|---|
+| U-80 | `/attention notifications`: quiet hours `tonight` | refused: *Quiet hours must look like 23:00-08:00 (or leave it empty).* | |
+| U-81 | quiet hours `09:00-09:00` | refused: *Quiet hours start and end can't be the same.* | |
+| U-82 | time zone `Mars/Base` | refused: *Unknown time zone 'Mars/Base'. Use a name like Europe/Berlin, Asia/Kolkata or UTC.* | |
+| U-83 | max per hour `50`, then `abc` | refused: *…must be between 1 and 30.*, then *…must be a whole number.* | |
+| U-84 | digest time `25:00` | refused: *Digest time must be a 24-hour time like 17:00.* | |
+| U-85 | `/attention keywords`: watch `a` | refused: *Keywords must be 2–64 characters. Fix: a* | |
+| U-86 | `/attention rules` → **Add a rule**, leave every field empty, submit | refused: *A rule needs at least one condition: words, a topic, a kind of message or a channel.* | |
+
+### 3.10 Two servers
+
+Setup: a second test server **S2** with the bot (intelligence on, **Read all channels**). B is opted in there too, watching only **kubernetes**. Make sure B's DMs are back on after U-75/U-76.
+
+| ID | Action | Expected for B | Result |
+|---|---|---|---|
+| U-90 | B runs `/attention profile` in each server | each shows only that server's settings (**api** here, **kubernetes** in S2) | |
+| U-91 | A posts M-CRIT here | one **DM** that names this server; S2's settings play no part | |
+| U-92 | B runs `/attention pause` in S2; A posts M-CRIT `#…` here | **DM**: pausing one server doesn't pause the other. Resume S2 afterwards | |
+| U-93 | B runs `/attention forget` in S2; A posts M-CRIT `#…` here | **DM**; `/attention profile` here is unchanged | |
 
 ---
 
@@ -223,6 +276,10 @@ Go back to B's baseline before each subsection.
 | R-09 | **Describe in words…** with a channel B **can't** see, e.g. `… in #restricted-1` (B without `team-a`) | — | that channel is **not** in the draft | |
 | R-10 | delete a rule with **Delete a rule…** | the matching message again | rule no longer applies | |
 | R-11 | a rule for words in #restricted-1 while B has no `team-a` (create it while B has the role, then remove it) | A posts the words in #restricted-1 | **nothing**: rules never bypass permissions | |
+| R-12 | **Describe in words…**: `never notify me about "staging"` | — | the draft ends with *→ never notify me* (words like never, don't, mute and ignore give a *never* rule) | |
+| R-13 | right-click M-CALM → **Apps → Alert me like this** | — | the form is prefilled with *Treat as important*, not *Notify me right away*: the example isn't an incident or security alert | |
+| R-14 | right-click a message inside a **thread** of #general → **Alert me like this** | — | the channel in the form is **#general**: a thread counts as its parent | |
+| R-15 | **Describe in words…**, wait 16 minutes, then click **Save** | — | *This draft expired. Run `/attention rules` again.* Nothing is saved | |
 
 ---
 
@@ -237,6 +294,11 @@ Go back to B's baseline before each subsection.
 | L-05 | B was alerted about an outage | A posts `resolved: redis is back, checkout working again` in the same channel, then a new outage there 20 min later | the new outage **alerts again** | |
 | L-06 | stop the bot, A posts M-CRIT `#9`, start the bot within an hour | — | the message is caught up after restart; older than 15 min → inbox/digest instead of a DM | |
 | L-07 | A posts M-SOCIAL | — | **nothing** pushed | |
+| L-08 | B got a DM for M-CRIT in #t9 | within 15 minutes, A posts `Redis still down, checkout API returning 500 errors for everyone #2` in #t9 | **no second DM**; it's in the digest, and **Why?** says *you were notified about the same thing in the last 15 minutes* | |
+| L-09 | B got a DM for M-CRIT | A **deletes** the message | the item disappears from `/attention inbox`; **Why?** on the DM answers *That message is no longer available to you.* | |
+| L-10 | B got a DM for a message | A **pins** that message | **no new DM**: Discord's *pinned a message* notice is a system message, and the bot ignores those | |
+| L-11 | create a channel webhook (*Edit Channel → Integrations → Webhooks*) that is **not** in `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS`, and post M-CRIT through it: `curl -H 'Content-Type: application/json' -d '{"content":"<M-CRIT #10>"}' <webhook URL>` | — | **nothing**; `attention_ingest_events_total{verdict="DROP_BOT"}` goes up by 1. Messages from other bots are dropped the same way | |
+| L-12 | add that webhook's id to `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS`, restart the bot, post again (`#11`) | — | **DM**: allow-listed webhooks are read (monitoring alerts, `live_feed.py`) | |
 
 ---
 
@@ -253,6 +315,11 @@ Go back to B's baseline before each subsection.
 | F-07 | `/attention inbox` | last 7 days, newest first, with links; items from channels B can no longer open are **not listed** | |
 | F-08 | `/attention why <link to a message B can't open>` | *not available to you*, with no details | |
 | F-09 | `/attention profile` | shows all of B's settings, including the number of rules | |
+| F-10 | **Not useful** → *I already knew* | *Thanks — noted. Nothing was changed.* | |
+| F-11 | on an M-CRIT DM: **Not useful** → *Not important enough* | suggestion *Stop following **Incidents & outages*** with **Apply**. Don't apply it | |
+| F-12 | B has more than 8 items in the last 7 days; `/attention inbox` | 8 per page; **Older ▶** and **◀ Newer** page through them | |
+| F-13 | B lost access to the channel of a DM (remove `team-a` after a DM from #restricted-1); click **Why?** on that DM | *That message is no longer available to you.* | |
+| F-14 | after `/attention forget` (U-03), click **Useful** on a DM B got earlier | *This notification no longer exists (it may have expired or been deleted).* | |
 
 ---
 
@@ -267,6 +334,8 @@ Go back to B's baseline before each subsection.
 | X-03 | same | M-CALM in #restricted-1 | B: **nothing** (only urgent alerts are shared) | |
 | X-04 | A: `/admin share action:remove …` | M-CRIT `#3` | B: **nothing** | |
 | X-05 | try `/admin share` with role **@everyone** | — | refused | |
+| X-06 | the X-02 share again, and B has `team-a` **and** `team-b` (B can open #restricted-1) | M-CRIT `#5` in #restricted-1 | B: one **normal DM** with the text and **Open message**, not the summary | |
+| X-07 | `/admin share action:add` with a channel the bot doesn't read (e.g. one in **Channels to skip**) | — | saved, with a warning: *The bot doesn't read #… yet — include it in `/admin setup`…* | |
 
 ### 7.2 Limited mode (no Message Content intent)
 
@@ -274,6 +343,7 @@ Go back to B's baseline before each subsection.
 |---|---|---|---|---|
 | X-10 | Restart the bot with `ATTENTION_MESSAGE_CONTENT_INTENT=false` and turn the intent off in the Developer Portal | A posts M-CRIT | **nothing**: the bot can't read text | |
 | X-11 | same | B right-clicks that message → **Apps → Track this** | members who need it are now told; `/admin status` says *limited* | |
+| X-12 | same | A posts M-CRIT **mentioning the bot** (`@<bot name> Production Redis is down…`) | B: **DM**. Discord still sends the bot the text of messages that mention it | |
 
 ---
 
@@ -301,6 +371,9 @@ Needs `DISCORD_CLIENT_SECRET` in `bot/.env` and the redirect URL (`WEB_REDIRECT_
 | W-16 | — | open `http://localhost:8080/actuator/prometheus` | **not found**: metrics are only on port 8081 (`http://localhost:8081/actuator/prometheus`, this machine only) | |
 | W-17 | B leaves intractify | reload the dashboard | intractify disappears from B's list; its pages refuse access | |
 | W-18 | B opted in | Message Kinds → add `Customer complaints` with `refund, chargeback`; untick it and **Save Message Kinds**; then remove it with the trash icon | it appears as a dashed chip, ticked; after saving it's unticked (kept); after removing it's gone; `/attention events` in Discord shows the same | |
+| W-19 | B opted in | **Pause**, then **Resume**, then **Forget My Data** in the web | same results as U-01…U-03; `/attention profile` in Discord shows the same state each time | |
+| W-20 | A (Manage Server) | Server settings → selected channels → add a channel the bot can't view | refused: *The bot cannot view #…. Grant View Channel there first.* | |
+| W-21 | B, straight after U-75 | open Personal alerts; turn DMs back on in Discord; click **I turned DMs back on** | warning banner *Discord could not deliver a DM to your account*; after the click it's gone and the next M-CRIT gives B a **DM** | |
 
 ## 9. Understanding and conversation context
 
@@ -339,6 +412,35 @@ Setup: put `TYPESAFE_API_KEY` and `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` for A
 | A-10 | B has quiet hours covering now | A-09 again | **no DM** during quiet hours, whatever Jev says (digest item) | |
 | A-11 | writer = ChatGPT (`ATTENTION_WRITER_MODEL=openai`, `OPENAI_API_KEY` set, restart) | A-05 and A-07 again | same behaviour as with Claude: AI draft and **✨ In short (AI):** line | |
 | A-12 | `ATTENTION_WRITER_DAILY_LIMIT=1`, restart | A-07 twice with different long texts | the first DM has **In short**, the second doesn't; log shows *AI daily limit reached for WRITER*; `attention_model_calls_total{result="DAILY_LIMIT"}` = 1 | |
+
+Setup and failure cases. Each needs a change in `bot/.env` and a restart; put the keys back afterwards.
+
+| ID | Setup | A posts / admin does | Expected | Result |
+|---|---|---|---|---|
+| A-13 | all three AI keys **empty** | A opens `/admin setup`, then the web Server settings | no **AI model…** button in Discord; in the web the AI switch is greyed out with *Unavailable: no AI key is configured…* | |
+| A-14 | only `TYPESAFE_API_KEY` set; then Jev + Claude; then only `ANTHROPIC_API_KEY` | A clicks **AI model…** each time | the notice names only the models in use: Jev alone; Jev and *Claude (Anthropic)*; Claude alone, with *AI never decides who can see what or who is notified* | |
+| A-15 | only a writer key (no `TYPESAFE_API_KEY`), AI on | A-01, A-02, then A-05 and A-07 | A-01: **Why?** says *rule-based, no AI model*; A-02: no *matched by Jev*; A-05 and A-07 still use AI (draft, **In short**) | |
+| A-16 | only `TYPESAFE_API_KEY` (no writer key), AI on | A-05 and A-07 | rule-based draft without *drafted with AI help*; DM without **In short**; A-01 and A-02 still use Jev | |
+| A-17 | `TYPESAFE_API_KEY` set to a **wrong** value | A posts A-01's message several times (`#2`, `#3`, …) | the bot starts and every message is still decided by the rules (**Why?**: *rule-based, no AI model*); `attention_model_calls_total{result="FAILED"}` rises; after repeated failures `attention_model_breaker_open` = 1 and the *AttentionModelBreakerOpen* alert fires in Prometheus after 15 minutes | |
+| A-18 | `ATTENTION_DECISION_MODEL=jev` with `TYPESAFE_API_KEY` empty | start the bot | the bot refuses to start: *attention.model.decision must be auto, jev or none ('jev' needs TYPESAFE_API_KEY)…* | |
+| A-19 | AI on | A-07 with `ops@example.com` and a mention of A added to the text | the **In short** line contains neither the email nor the mention | |
+| A-20 | AI on, the X-02 share | X-02 again (`#6`) | the summary DM has no **In short** line: shared alerts never get AI summaries | |
+| A-21 | AI on; note `attention_model_calls_total` first | L-06 (message posted while the bot is stopped) | after the catch-up the counter hasn't moved for that message: messages caught up after downtime never go to AI | |
+| A-22 | `ATTENTION_AI_SUMMARIES=false` | A-05 and A-07 | A-07: no **In short**; A-05: the AI draft still works. Each switch turns off one AI job only | |
+
+## 11. Running the bot (operator checks)
+
+Run these on the machine that hosts the bot, from `bot/`.
+
+| ID | Action | Expected | Result |
+|---|---|---|---|
+| O-01 | `curl -s localhost:8081/actuator/health/readiness` | `{"status":"UP"}` while connected to Discord | |
+| O-02 | after a test session: `docker compose logs bot \| grep -c "Production Redis"` | `0`: logs carry ids and counts, never message text | |
+| O-03 | `docker compose exec postgres psql -U attention -c "select content_enc from source_event order by created_at desc limit 1"` | unreadable bytes, not the message text (encrypted at rest); after the retention time the column is empty | |
+| O-04 | `docker compose restart bot`, wait for O-01, then A posts M-CRIT `#…` | B: **DM** | |
+| O-05 | `docker compose stop postgres`, check `curl -s localhost:8081/actuator/health`, wait 30 s, `docker compose start postgres` | `DOWN` while the database is stopped, `UP` again after it starts, without restarting the bot; then M-CRIT `#…` gives B a **DM** | |
+| O-06 | set a wrong `DISCORD_BOT_TOKEN` and start the bot | it stops at startup with a token error instead of running half-connected (Docker keeps retrying it); put the right token back | |
+| O-07 | `docker compose --profile app --profile observability up -d`, open `http://localhost:9090/targets` and `/rules` | the bot target is **UP**; 8 alert rules are loaded | |
 
 ## Results log
 

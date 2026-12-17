@@ -253,7 +253,7 @@ Reference: 39 hand-written decision cases that the Java code and an independent 
 **Reliability:**
 - Each item is queued at most once (idempotency key). Up to 8 DMs are sent in parallel.
 - Retries at 1, 4, 15 and 60 seconds (5 attempts), then *dead* with an alert.
-- Discord error 50007 (DMs closed) marks the member's DMs unavailable.
+- Discord error 50007 (DMs closed) marks the member's DMs unavailable: later DMs and digests are skipped and the web dashboard shows a warning. `/attention resume`, `/attention setup` or **I turned DMs back on** in the web turns them back on (P70).
 - A crash during sending can repeat one DM (at-least-once; accepted).
 - **Edits before sending** replace the unsent DM.
 
@@ -322,7 +322,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 147 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 220 manual cases.
 
 ---
 
