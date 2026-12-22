@@ -376,3 +376,6 @@ AI never decides who may see a message, and every answer is checked before use. 
 **Explanations:** a decision reached by meaning says *it's about “…” (matched by Jev)*; a close call Jev moved says *Jev judged it needs your attention now* in the DM, and **Why?** says it was close to the DM line and what Jev said; **Why?** names the AI second opinion when one was used.
 
 **Switches** (`bot/.env`): `ATTENTION_AI_MEANING_MATCH`, `ATTENTION_AI_CLOSE_CALLS`, `ATTENTION_AI_RULE_DRAFTS`, `ATTENTION_AI_SUMMARIES` (all `true`), `ATTENTION_AI_CLOSE_CALL_BAND` (0.05), `ATTENTION_MODEL_TIMEOUT` (3s), `ATTENTION_MODEL_CALLS_PER_MINUTE` (60 per server per job).
+
+## Development branch — DEV-01 (2026-12-22; verification pending)
+Queued immediate and combined DMs perform additional eligibility checks after AI summarization and before composition: observed source revision, live outbox/cluster status, active guild scope, consent, DM availability, Quiet mode and recipient access or sharing role. Digest preparation re-reads policy, enrollment, pending decisions and current visible revisions after summary generation. These are staged application changes, not yet release-verified.

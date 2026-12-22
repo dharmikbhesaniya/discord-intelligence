@@ -836,3 +836,6 @@ Privacy-safe screenshots should show a synthetic message token and redacted IDs 
 | P0 open defects, issue IDs, retest status | |
 
 **Pass rule:** In all applicable cases, every recipient has exactly the correct visibility and route, every non-recipient is protected, and every source reason is consistent with actual preferences. One failed recipient means failed test case. No live pilot with unresolved permission/disclosure blockers. Historical 347 tests/220 live scenarios are separate from these new test designs; no new manual test results are asserted.
+
+## 11. Implementation verification tracker (2026-12-22)
+DEV-01: Java regressions authored for mid-summary access/Quiet changes and disabled guild DMs for digests. Contract checker passed; Java build blocked before compilation. All 463 manual specifications remain NOT RUN for this branch. Preserve separate expected and actual outcomes for every recipient. No acceptance gate waived.

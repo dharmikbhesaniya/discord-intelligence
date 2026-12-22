@@ -61,6 +61,15 @@ public class InboxService {
 				.map(m -> new Item(d, m));
 	}
 
+	/** Delivery-only visibility: old revisions remain available in the historical inbox. */
+	public Optional<Item> currentDeliveryItem(DecisionView d, app.attention.guild.GuildPolicy policy) {
+		return visibleItem(d)
+				.filter(i -> i.message().guildId() == d.guildId())
+				.filter(i -> journal.isCurrentRevision(i.message().messageId(), i.message().revision()))
+				.filter(i -> policy.reads(i.message().channelId(),
+						access.sourcePrivate(d.guildId(), i.message().channelId(), i.message().threadId()).orElse(true)));
+	}
+
 	/**
 	 * Whether "Why?" may explain this decision: the member can see the message, or it reached them as an admin-approved
 	 * shared alert (P64) and the message still exists. The explanation never contains message text.

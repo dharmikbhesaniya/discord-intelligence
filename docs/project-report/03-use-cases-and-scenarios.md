@@ -256,3 +256,6 @@ Each scenario gives the **situation**, the **steps**, the **output** and the **e
 - **Output:** that job stops until 00:00 UTC and the rules work alone; the other jobs keep their own ceilings; one warning in the log; `attention.model.calls{result=DAILY_LIMIT}` and `attention.model.tokens` show it in Grafana.
 - **Evidence:** `ModelGateTests.dailyLimitStopsOnlyThatJobUntilTheNextUtcDay`, `aFailedCallStillCountsAgainstTheDailyLimit`, `tokensAreCountedPerProviderAndDirection`.
 
+
+## UC-39 — Permission changes during notification preparation (DEV-01)
+A member who loses access or switches to Quiet while the AI writer prepares a summary should receive neither the original nor the derived text. Other eligible recipients remain independent. A digest must obey the current guild DM policy. Scripted regression cases have been added; execution is pending.

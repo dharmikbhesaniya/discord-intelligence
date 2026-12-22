@@ -73,16 +73,36 @@ public class DigestService {
 	}
 
 	private boolean send(Enrollment e, LocalDate today) {
+		var policy = guilds.activePolicy(e.guildId()).filter(p -> p.intelligenceEnabled() && p.allowDm());
+		if (policy.isEmpty()) return false;
 		List<DecisionView> due = decisions.pendingDigest(e.guildId(), e.userId());
 		List<UUID> handled = new ArrayList<>();
-		List<String> lines = new ArrayList<>();
+		record Prepared(String original, String summary) {}
+		var prepared = new java.util.HashMap<UUID, Prepared>();
 		for (DecisionView d : due) {
-			handled.add(d.decisionId());                                     // hidden items are dropped, not retried
-			// P68: long messages get a one-line AI summary (only the lines that will be shown)
-			inbox.visibleItem(d).ifPresent(item -> lines.add(InboxService.line(item,
-					lines.size() < MAX_LINES ? ai.summarize(e.guildId(), item.message().text()).orElse(null) : null)));
+			handled.add(d.decisionId());
+			if (prepared.size() < MAX_LINES) inbox.currentDeliveryItem(d, policy.get()).ifPresent(item ->
+					prepared.put(d.decisionId(), new Prepared(item.message().text(),
+							ai.summarize(e.guildId(), item.message().text()).orElse(null))));
 		}
-		if (lines.isEmpty() || !e.dmAvailable()) {
+		// Re-read consent, policy and pending decisions after the last potentially slow AI call.
+		var current = enrollments.find(e.guildId(), e.userId())
+				.filter(x -> x.status() == Enrollment.Status.OPTED_IN && x.deliveryMode() != Enrollment.DeliveryMode.QUIET);
+		var currentPolicy = guilds.activePolicy(e.guildId()).filter(p -> p.intelligenceEnabled() && p.allowDm());
+		if (current.isEmpty() || currentPolicy.isEmpty()
+				|| !current.get().timezone().equals(e.timezone()) || !current.get().digestTime().equals(e.digestTime())) return false;
+		List<String> lines = new ArrayList<>();
+		var stillPending = decisions.pendingDigest(e.guildId(), e.userId()).stream()
+				.filter(d -> handled.contains(d.decisionId())).toList();
+		for (DecisionView d : stillPending) {
+			inbox.currentDeliveryItem(d, currentPolicy.get()).ifPresent(item -> {
+				Prepared prior = prepared.get(d.decisionId());
+				String summary = prior != null && java.util.Objects.equals(prior.original(), item.message().text())
+						? prior.summary() : null;
+				lines.add(InboxService.line(item, summary));
+			});
+		}
+		if (lines.isEmpty() || !current.get().dmAvailable()) {
 			decisions.markDigested(handled);
 			enrollments.markDigestSent(e.guildId(), e.userId(), today);
 			return false;

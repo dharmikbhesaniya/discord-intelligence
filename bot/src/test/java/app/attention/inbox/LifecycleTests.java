@@ -129,6 +129,17 @@ class LifecycleTests {
 		assertThat(decisions.pendingDigest(g.guildId, pm)).as("hidden items are dropped").isEmpty();
 	}
 
+	@Test
+	void digestDoesNotSendWhenGuildDisallowsDm() {
+		onlyPmDigests();
+		long msg = post("announcements", "p-backend", RELEASE);
+		assertThat(decision(pm, msg).outcome()).isEqualTo("DIGEST");
+		jdbc.sql("update guild_policy set allow_dm = false where guild_id = ?").param(g.guildId).update();
+		Instant at = LocalDate.now(ZoneOffset.UTC).atTime(16, 5).toInstant(ZoneOffset.UTC);
+		assertThat(digests.runDue(at)).isZero();
+		assertThat(dms.sent).isEmpty();
+	}
+
 	/** Other personas' digests are marked as already sent today, so these tests look at the PM's digest only. */
 	void onlyPmDigests() {
 		jdbc.sql("update member_enrollment set last_digest_on = current_date + 1 where user_id <> ?").param(pm).update();

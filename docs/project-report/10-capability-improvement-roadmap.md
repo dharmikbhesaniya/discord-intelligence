@@ -117,3 +117,11 @@ Human test entry and evidence: [Chapter 11 — Manual testing and recipient vali
 ## 10.10 Boundaries and open decisions
 
 No feature can passively monitor servers that have not authorized the external bot, no impersonation or self-bots, and no new private data source without explicit policy and consent. No native Discord integration is implemented by this roadmap. Person rules, regex, automatic reminders, scheduled-event support, new classifications, retention for derived data and broader adaptive learning need explicit product decisions. This document deliberately excludes infrastructure/deployment work, and does not declare the current code production ready.
+
+## 10.11 Implementation register — 2026-12-22
+Branch: `feature/capability-improvements`. All 31 IDs remain subject to the original acceptance criteria; a code change does not close a DEV item.
+
+| ID | Implementation status | Verification / remaining work |
+|---|---|---|
+| DEV-01 | Partial implementation staged | Contract checker passed; Java regressions not run. Remaining preference/rule re-evaluation, bot visibility, gateway freshness, digest resolution and complete permission-race matrix. |
+| DEV-02–DEV-31 | Pending | See individual requirements above. |

@@ -91,3 +91,6 @@ Not yet run live, waiting on the tester: the button tests (Why, Not useful → A
 ## 5.7 Forward-looking functional test coverage (2026-12-22)
 
 See [Chapter 11](11-manual-functional-testing.md) for 463 planned case specifications, including retained baseline cases, new multi-user/source/regression coverage and future acceptance criteria. These are not executed test counts. No new performance or accuracy metrics were measured in this documentation update.
+
+## DEV-01 verification — 2026-12-22
+Contract checker passed: 6 schemas, 39 decision cases, 40 understanding cases, 1,000 corpus rows. Three new Java regression methods were authored (permission revoked during AI summary, Quiet mode changed during AI summary, guild DMs disabled for digest) but not executed. `./mvnw test` stopped before compilation: Maven 3.10.2 distribution download failed; Docker/PostgreSQL were also unavailable locally. No fresh Java pass count, live Discord result, latency or accuracy claim.

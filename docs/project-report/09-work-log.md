@@ -546,3 +546,15 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** Counted unique case and improvement IDs; checked roadmap-to-QA mappings; no code or config changed, so Java suite and live tests not run. Historical results remain dated and unchanged.
 - **Pros / cons / limits:** Detailed repeatable plan with no deployment work; some cases need synthetic test fixtures, a valid model key, appropriate Discord channel types or future capabilities. Static findings require reproduction; no production readiness claim.
 - **Status:** Committed `f48f0f5` on `docs/capability-improvements-manual-testing`; branch and exact content of both chapters verified after push. Open: run applicable tests and implement fixes with regression evidence.
+
+## W-31 — DEV-01 delivery authorization (implementation started)
+- **Date:** 2026-12-22.
+- **Request:** Implement all 31 improvement items in a new branch, test each, update the report each time; exclude infrastructure.
+- **Situation:** Slow AI summaries, combined items and digest preparation could leave an earlier eligibility snapshot in use.
+- **Use case:** Opted-in members receive only currently eligible notices; permission or preference changes should prevent pending disclosure.
+- **Steps taken:** Added newest revision check to JournalReader; source privacy API and JDA/demo/test implementations; live claim/cluster, source scope and Quiet checks in Dispatcher; refreshed primary and companions after enrichment; guarded retry state; revalidated digest policy, recipient, pending decisions and source visibility in DigestService/InboxService; added three scripted regressions; updated report.
+- **Output:** New cancellation codes SOURCE_SUPERSEDED, SOURCE_OUT_OF_SCOPE, QUIET_MODE; refreshed summary text or fallback; digest does not send if guild DMs disabled. Historical inbox unchanged.
+- **Scenarios covered (intended):** Revocation during summary, Quiet mode during summary, disabled guild DMs, edited/deleted messages, companion filtering, policy exclusions. Only authored regression specs, not confirmed runtime results.
+- **Verification:** Contract checker ALL CHECKS PASSED (6 schemas, 39 decision cases, 40 understanding cases, 1,000 corpus rows); Maven wrapper failed fetching 3.10.2 before compilation. Three new Java cases unexecuted; no live Discord test.
+- **Pros / cons / limits:** Less stale authorization exposure; more DB/cache checks; no atomic Discord send guarantee. Non-Quiet preference changes, more race tests, stale gateway/bot access, digest cluster resolution and full regression remain open.
+- **Status:** Implementation started, partial; included in the DEV-01 commit on feature/capability-improvements. Exact commit reference recorded in the subsequent entry; no release approval.

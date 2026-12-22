@@ -17,6 +17,11 @@ public interface MemberAccess {
 	/** Role ids of a member, for role-mention candidates. Empty when the member is unknown. */
 	Set<Long> roleIds(long guildId, long userId);
 
+	/** Current source privacy; unknown cannot establish public visibility. */
+	default java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
+		return java.util.Optional.empty();
+	}
+
 	/** A channel's name for summaries shown to members who can't open it (shared alerts, P64). */
 	default java.util.Optional<String> channelName(long guildId, long channelId) {
 		return java.util.Optional.empty();

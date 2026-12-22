@@ -162,7 +162,19 @@ public class Dispatcher implements SmartLifecycle {
 			return Optional.empty();
 		}
 		JournaledMessage m = msg.get();
-		if (c.clusterResolved() && !"UPDATE".equals(c.kind())) {
+		if (!journal.isCurrentRevision(m.messageId(), m.revision())) {
+			finish(c, "CANCELLED", "SOURCE_SUPERSEDED");
+			return Optional.empty();
+		}
+		// Check the live claim and cluster again: both can change while the writer is running.
+		Optional<Boolean> resolved = jdbc.sql("""
+				select coalesce(cl.state = 'RESOLVED', false)
+				from delivery_outbox o join decision d using (decision_id)
+				left join event_cluster cl on cl.cluster_id = d.cluster_id
+				where o.delivery_id = ? and o.status = 'SENDING'""")
+				.param(c.deliveryId()).query(Boolean.class).optional();
+		if (resolved.isEmpty()) return Optional.empty();
+		if (resolved.get() && !"UPDATE".equals(c.kind())) {
 			finish(c, "CANCELLED", "RESOLVED_BEFORE_SEND");                  // V-DEC-10: don't alert about something already fixed
 			return Optional.empty();
 		}
@@ -171,9 +183,18 @@ public class Dispatcher implements SmartLifecycle {
 			finish(c, "CANCELLED", "DM_NOT_ALLOWED");
 			return Optional.empty();
 		}
+		if (m.guildId() != c.guildId() || !policy.get().reads(m.channelId(),
+				access.sourcePrivate(c.guildId(), m.channelId(), m.threadId()).orElse(true))) {
+			finish(c, "CANCELLED", "SOURCE_OUT_OF_SCOPE");
+			return Optional.empty();
+		}
 		Optional<Enrollment> e = enrollments.find(c.guildId(), c.userId());
 		if (e.isEmpty() || e.get().status() != Enrollment.Status.OPTED_IN) {
 			finish(c, "CANCELLED", "NOT_OPTED_IN");
+			return Optional.empty();
+		}
+		if (e.get().deliveryMode() == Enrollment.DeliveryMode.QUIET) {
+			finish(c, "CANCELLED", "QUIET_MODE");
 			return Optional.empty();
 		}
 		if (!e.get().dmAvailable()) {
@@ -204,6 +225,7 @@ public class Dispatcher implements SmartLifecycle {
 		// P68: one-line AI summary of a long message, before any rate-limit slot is held (cached per text, so a retry or the
 		// next member reuses it). Never for shared alerts: those members can't open the message, so they get no text.
 		String summary = "SHARED".equals(c.kind()) ? null : ai.summarize(c.guildId(), m.text()).orElse(null);
+		if (sendable(c).isEmpty()) return;
 		Instant slot = reservePerUserSlot(c.userId());
 		if (slot == null) {
 			reschedule(c, Duration.ofSeconds(props.perUserSeconds()), false);
@@ -233,6 +255,31 @@ public class Dispatcher implements SmartLifecycle {
 				}
 			}
 			String guildName = guilds.name(c.guildId()).orElse("your server");
+			// Recheck every included item after enrichment/claiming, immediately before composition.
+			for (int i = companions.size() - 1; i >= 0; i--) {
+				Optional<JournaledMessage> fresh = sendable(companions.get(i));
+				if (fresh.isEmpty()) {
+					companions.remove(i);
+					companionMessages.remove(i);
+					items.remove(i);
+				}
+				else {
+					Claim other = companions.get(i);
+					JournaledMessage current = fresh.get();
+					boolean sharedItem = "SHARED".equals(other.kind());
+					companionMessages.set(i, current);
+					items.set(i, new DmComposer.Item(other.eventType(), current.channelId(), current.threadId(),
+							sharedItem ? null : current.text(), sharedItem ? null : current.jumpUrl(), "UPDATE".equals(other.kind())));
+				}
+			}
+			Optional<JournaledMessage> fresh = sendable(c);
+			if (fresh.isEmpty()) {
+				release(claimed);
+				lastSentTo.remove(c.userId(), slot);
+				return;
+			}
+			if (!java.util.Objects.equals(m.text(), fresh.get().text())) summary = null;
+			m = fresh.get();
 			boolean shared = "SHARED".equals(c.kind());
 			String text = shared
 					? DmComposer.composeShared(c.eventType(), guildName,
@@ -245,6 +292,7 @@ public class Dispatcher implements SmartLifecycle {
 		}
 		catch (RuntimeException ex) {
 			release(claimed);
+			lastSentTo.remove(c.userId(), slot);
 			throw ex;
 		}
 		if (!(result instanceof DmSender.SendResult.Sent)) {
@@ -325,7 +373,7 @@ public class Dispatcher implements SmartLifecycle {
 	}
 
 	private void finish(Claim c, String status, String reason) {
-		jdbc.sql("update delivery_outbox set status = ?, last_error = ? where delivery_id = ?").params(status, reason, c.deliveryId()).update();
+		jdbc.sql("update delivery_outbox set status = ?, last_error = ? where delivery_id = ? and status = 'SENDING'").params(status, reason, c.deliveryId()).update();
 		meters.counter("attention.deliveries", "status", status).increment();
 	}
 
@@ -333,7 +381,7 @@ public class Dispatcher implements SmartLifecycle {
 		long jitterMs = ThreadLocalRandom.current().nextLong(0, Math.max(1, delay.toMillis() / 4));
 		jdbc.sql("""
 				update delivery_outbox set status = 'PENDING', next_attempt_at = now() + make_interval(secs => ?),
-				    attempts = attempts - ? where delivery_id = ?""")
+				    attempts = attempts - ? where delivery_id = ? and status = 'SENDING'""")
 				.params((delay.toMillis() + jitterMs) / 1000.0, countAttempt ? 0 : 1, c.deliveryId()).update();
 	}
 

@@ -60,3 +60,6 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 ## 8. New application-only manual functional test plan (2026-12-22)
 
 Use [Chapter 11](11-manual-functional-testing.md) for recipient-specific execution, test guilds, profiles, expected routes, regression targets and evidence recording. It retains the existing functional cases and excludes infrastructure/operator-only checks. No new live results are recorded by this documentation change.
+
+## DEV-01 test gate
+Run `cd bot && ./mvnw test` with Java 21, Maven dependencies and Docker/Testcontainers available. Run `python3 tools/check_contracts.py` from bot/. Execute Chapter 11's delivery and digest permission-race cases using synthetic content and separate accounts. Do not mark DEV-01 closed before verifying all relevant cases and remaining requirements. No deployment work.

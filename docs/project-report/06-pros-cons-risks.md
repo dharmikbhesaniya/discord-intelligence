@@ -94,3 +94,6 @@ The external bot is ready for a **pilot on a server with consenting members**. B
 ## 6.7 Capability improvement follow-up (2026-12-22)
 
 [Chapter 10](10-capability-improvement-roadmap.md) defines 31 prioritized application-only improvement items. Static-review risks (authorization timing, private-thread source scope, contextual resolution, digest and AI handling) require reproduction and regression tests before being described as confirmed or resolved. Infrastructure/deployment is deliberately excluded from this phase.
+
+## DEV-01 remaining limitations
+The additional checks narrow, but cannot eliminate, the race between the last observed Discord permission and external DM acceptance. JDA observes gateway state, not an atomic authorization/send transaction. Remaining work includes current non-Quiet modes/quiet hours and personal-rule changes, bot visibility and stale gateway handling, digest incident resolution, concurrency boundaries, richer race tests, and full regression/live verification. Do not treat the change as a completed privacy guarantee.
