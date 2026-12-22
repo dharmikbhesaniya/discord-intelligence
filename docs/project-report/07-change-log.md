@@ -64,6 +64,7 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V8 | server topics, alert sharing, shared DM kind |
 | V9 | members' own message kinds (`attention_rule` kind CUSTOM_KIND) |
 | V10 | server-side web sessions (`web_session`, DEV-05) |
+| V11 | incident identity: `event_cluster.entities`, `deniers`, `resolved_at` (DEV-09) |
 
 
 ## Capability development and manual QA planning (2026-12-22)
@@ -82,3 +83,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-22 | `70a6bc4` | **DEV-06** wider AI redaction (typed @handles, phone numbers, more key and token shapes, private keys, links cut to their host; dates and times kept); AI summaries cached only as long as the server keeps text and dropped on delete or purge; AI off stops cached summaries; live cases A-23, A-24 | 376 |
 | 2026-12-22 | `a1bde11` | **DEV-07** secret-handling audit (git history, settings, logs, startup failures, endpoints): nothing found; guard tests added; policy checklist brought up to date (Jev + Claude/ChatGPT, DEV-06 redaction, own secrets, no self-bots) with the token-reset item; test-server rules on consent and synthetic secrets. Token check: **not yet reset** | 379 |
 | 2026-12-22 | `e4a60f4` | **DEV-08** an incident is resolved only by a plain, present statement (not negated, asked, planned, hoped, quoted, or alongside still-broken evidence); a resolved incident reopens only on a new incident report, not on small talk; live cases I-14, I-15 | 407 |
+| 2026-12-22 | `5753ea0` | **DEV-09** two outages in one channel stay two incidents (told apart by the names they mention); denials don't count as confirmations; edits and older caught-up reports don't reopen a fixed incident (V11); found P71; live cases I-16, I-17 | 414 |

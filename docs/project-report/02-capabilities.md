@@ -200,6 +200,7 @@ How:
    - **Resolved incidents:** a reply or thread message resolves its incident only when it says plainly, and now, that the problem is over ("fixed, rolled back", "all clear", "no longer down"). Not when it is negated ("not fixed"), a question ("is it fixed?"), a plan or hope ("should be fixed tomorrow", "hopefully back up soon"), quoted ("> all clear"), or when the message also says it is still broken ("still down", "rollback failed"). A resolved incident reopens — and alerts again — only on fresh evidence (a new incident report such as "down again, 500s for everyone"), not on small talk like "thanks team" (DEV-08).
    - **More than 200 candidates:** the rest get it in their inbox.
 8. **Conversation context (P66),** decided while grouping messages into incidents (clusters):
+   - **Separate incidents stay separate (DEV-09):** a new incident or security report in a channel joins an open incident there only if they name the same thing ("redis", "checkout", "orders"…; generic words like *down, errors, api, production* don't count). Two outages at once — Redis and the payment gateway, or *orders-api* and *billing-api* — are two incidents, each with its own alerts and its own fix. A report that names nothing ("everything is down!!") joins the latest open incident. An edit stays with its incident.
    - **Replies and threads join the incident they answer** (within 6 hours), unless they report a new incident of another kind.
      - Effect: chatter like "same here" doesn't count as something new.
      - Effect: "fixed, rolled back" posted in the incident's thread resolves that incident and cancels its queued DMs.
@@ -208,6 +209,7 @@ How:
    - **Crowd confirmation:** when 3 different people in the conversation (the first report plus replies and thread messages) report a not-yet-urgent incident within 30 minutes, it becomes a confirmed incident at full urgency.
      - The conversation is one place only (DEV-03): a channel with the public threads started from its messages, or a single other thread. A cross-posted copy in another channel still counts as the same event, but its words, topics and repliers never feed this conversation.
      - Members are matched against the first report's words too, so topic followers are found.
+     - Replies that deny it ("works for me", "fine here", "can't reproduce") don't count, and one person counts once (DEV-09).
      - People already in the conversation aren't pushed.
      - The DM and **Why?** say "3 people reported this in the last 30 minutes".
 9. **Every decision is stored** with its score, components and reason codes, so **Why?** can explain it later.
@@ -326,7 +328,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 230 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 232 manual cases.
 
 ---
 
@@ -401,3 +403,6 @@ Before anything goes to an AI service the bot now also removes typed `@handles`,
 
 ## DEV-08: an incident is resolved only when someone really says so (2026-12-22)
 Before, any message in an incident's conversation containing *fixed, resolved, recovered, back up, back to normal, all clear* or *rolled back* closed it — including "not fixed", "is it fixed?", "should be fixed tomorrow", "we are not back to normal" and quoted old messages — which cancelled alerts still waiting to go out. And after a fix, any reply (even "thanks team") reopened the incident as an escalation. Now resolution needs a plain, present statement, and reopening needs a new incident report.
+
+## DEV-09: telling incidents apart (2026-12-22)
+Before, every incident or security alert in a channel within an hour joined one incident: a second, unrelated outage could be swallowed as "already notified", and fixing the first closed it too. Now incidents are told apart by the specific names they mention. Also: denials no longer count as people confirming a suspected incident, an edit of the original report after the fix doesn't reopen it, and neither does an older report caught up after downtime.
