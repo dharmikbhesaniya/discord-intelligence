@@ -2,7 +2,7 @@
 
 **What this is:** the full written account of the project: what we are building and why, everything it can do, how it works, how well it works (measured), its pros, cons and risks, and every update made to the application. It is meant for reviewers, stakeholders and new team members, and is the source for any presentation or submission.
 
-**Status (2026-12-11):** the external bot is built, tested (269 automated tests, 0 failures) and running live on a Discord test server. The native Discord feature exists as a design only.
+**Status (2026-12-22):** the external bot is implemented and has recorded live Discord testing. The latest reported full suite (2026-12-17) is 347 tests, zero failures and one skipped; not all manual scenarios have been executed. The native Discord feature exists as a design only. Chapters 10–11 are forward-looking application-development and QA plans, not implementation or test results.
 
 ## Chapters
 
@@ -17,6 +17,8 @@
 | 7 | [Change log](07-change-log.md) | every application update, milestone by milestone |
 | 8 | [Operations and testing](08-operations-and-testing.md) | how to run, configure, monitor and test it |
 | 9 | [Work log](09-work-log.md) | every work session: request, situation, steps, output, verification |
+| 10 | [Product development and capability improvement roadmap](10-capability-improvement-roadmap.md) | 31 prioritized application-level improvement items and acceptance criteria; infrastructure excluded |
+| 11 | [Manual functional testing](11-manual-functional-testing.md) | 463 test specifications spanning current, regression and future cases; multi-user/three-guild setup and evidence register |
 
 ## How this report is kept up to date
 

@@ -534,3 +534,15 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** the numbers above from this run. **Not verified:** on a live Discord server (A-05, A-07, A-11), and only one sample per case.
 - **Pros / cons / limits:** works as designed. The summary took 2.8 s against a 3 s timeout; slower answers would be skipped (the DM is still sent, without the summary line). Cost of this run: about 2,200 tokens, well under one cent.
 - **Status:** nothing to commit except this entry. Open: a working Jev key; consider a longer timeout for summaries.
+
+
+### W-30 · 2026-12-22 · Application capability roadmap and manual functional QA
+- **Request:** Write two report documents: development and capabilities to improve (not infrastructure/deployment), and comprehensive manual scenarios across event, channel, category, role, permission, multiple users and servers. Put them in a new branch.
+- **Situation:** The external bot is implemented; the December 17 full-suite and existing 220-case manual checklist are historical evidence, and several open/possible application issues remain. Latest baseline main is `15dfd1f`; real Jev authentication remains an open prerequisite.
+- **Use case:** Developers can prioritize application work; QA can execute reproducible, recipient-specific checks and record evidence for the project report.
+- **Steps taken:** Added Chapters 10 and 11, mapped DEV-01…31 to QA tests, preserved 212 functional cases from the existing checklist while excluding the operator/metrics-only checks; included three guilds and up to seven personas, real message routes, golden classification vectors, source and regression coverage. Updated report index, related report links and change log.
+- **Output:** 31 proposed improvement items; 463 identified test specifications (212 retained, 45 multi-recipient, 40 golden, 18 source, 140 regression, 8 future); per-account expected DM/digest/inbox/suppress/denied, result and evidence templates. None is presented as newly passed.
+- **Scenarios covered:** Category and member overrides, conflicting roles, thread membership, permissions changing during delivery, sharing, per-guild enrollment/rules, all built-in kinds, notification modes, lifecycle, context/negation/resolution, web/Discord parity, optional AI/fallback, privacy and future-source boundaries; scenario design only.
+- **Verification:** Counted unique case and improvement IDs; checked roadmap-to-QA mappings; no code or config changed, so Java suite and live tests not run. Historical results remain dated and unchanged.
+- **Pros / cons / limits:** Detailed repeatable plan with no deployment work; some cases need synthetic test fixtures, a valid model key, appropriate Discord channel types or future capabilities. Static findings require reproduction; no production readiness claim.
+- **Status:** Documentation on `docs/capability-improvements-manual-testing`; this documentation commit is recorded in branch history. Open: run applicable tests and implement fixes with regression evidence.

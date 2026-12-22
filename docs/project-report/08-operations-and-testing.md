@@ -55,3 +55,8 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Watch AI use and spend | Prometheus `attention_model_calls_total{feature,result}` (features `understand`, `close_call`, `summary`, `rule_draft`; results OK, FAILED, BUDGET, BREAKER_OPEN, DAILY_LIMIT), `attention_model_tokens_total{provider,direction}` and `attention_model_breaker_open{provider}` |
 | Limited mode | `ATTENTION_MESSAGE_CONTENT_INTENT=false`, and turn the intent off in the portal |
 | Local UI preview (no Discord) | run with `--spring.profiles.active=demo --attention.discord.enabled=false --attention.web.dev-login-enabled=true`; sign in as `1001` (Owner), `1002` (Member), or `1003` (New Member) |
+
+
+## 8. New application-only manual functional test plan (2026-12-22)
+
+Use [Chapter 11](11-manual-functional-testing.md) for recipient-specific execution, test guilds, profiles, expected routes, regression targets and evidence recording. It retains the existing functional cases and excludes infrastructure/operator-only checks. No new live results are recorded by this documentation change.

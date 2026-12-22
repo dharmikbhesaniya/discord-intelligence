@@ -89,3 +89,8 @@ The external bot is ready for a **pilot on a server with consenting members**. B
 - finish the policy checklist;
 - run the 220 live scenarios (including the AI cases A-01…A-22 if AI will be used);
 - re-measure accuracy on real messages.
+
+
+## 6.7 Capability improvement follow-up (2026-12-22)
+
+[Chapter 10](10-capability-improvement-roadmap.md) defines 31 prioritized application-only improvement items. Static-review risks (authorization timing, private-thread source scope, contextual resolution, digest and AI handling) require reproduction and regression tests before being described as confirmed or resolved. Infrastructure/deployment is deliberately excluded from this phase.

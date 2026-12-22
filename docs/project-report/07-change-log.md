@@ -63,3 +63,10 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V7 | channel scope (selected / all) |
 | V8 | server topics, alert sharing, shared DM kind |
 | V9 | members' own message kinds (`attention_rule` kind CUSTOM_KIND) |
+
+
+## Capability development and manual QA planning (2026-12-22)
+
+| Date | Commit | Change | Tests |
+|---|---|---|---|
+| 2026-12-22 | This documentation commit | Chapters 10–11: 31 prioritized application improvements, 463 manual test specifications (including previously documented functional scenarios), multi-user and three-guild recipient matrix, regression, evidence and acceptance gates. Infrastructure and deployment excluded. | Documentation only; no new live or automated test execution |

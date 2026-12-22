@@ -86,3 +86,8 @@ Not yet run live, waiting on the tester: the button tests (Why, Not useful → A
 - Software bill of materials (SBOM): 99 components. Vulnerability scan (OSV): **no known vulnerabilities**.
 - Licences: mostly Apache-2.0. One LGPL-2.1 library (trove4j, used by JDA) is fine for running as a service.
 - Container: distroless, non-root (uid 65532), no shell.
+
+
+## 5.7 Forward-looking functional test coverage (2026-12-22)
+
+See [Chapter 11](11-manual-functional-testing.md) for 463 planned case specifications, including retained baseline cases, new multi-user/source/regression coverage and future acceptance criteria. These are not executed test counts. No new performance or accuracy metrics were measured in this documentation update.
