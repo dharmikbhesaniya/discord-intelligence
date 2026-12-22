@@ -638,3 +638,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** full `./mvnw test` → **376 tests, 0 failures, 1 skipped**; `ModularityTests` pass; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** with a real AI service (A-19, A-23, A-24; R-AI-01…08).
 - **Pros / cons / limits:** pattern-based redaction covers common shapes, not every possible secret or a name typed without "@". Shortening retention doesn't shorten already-cached entries. A cross-posted message is summarized once per copy (key includes the message). Vendor data terms (R7) still open.
 - **Status:** committed `70a6bc4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live A-19, A-23, A-24 and R-AI-01…08; vendor terms (R7).
+
+### W-38 · 2026-12-22 · DEV-07: secret handling and policy
+- **Request:** "start working on DEV-07".
+- **Situation:** DEV-07 asks that secrets are never stored or printed, that the bot token exposed in chat is reset, that public disclosures match what the bot does (including which AI services get data), and that tests use synthetic content and consenting accounts. The policy checklist still described only TypeSafe Jev and the pre-DEV-06 redaction.
+- **Use case:** the owner can show, before wider testing, that no secret is leaking and what still blocks a real server.
+- **Steps taken:**
+  - Scanned the full git history for 10 secret shapes, printing only file and commit: 3 hits, none real (two synthetic DEV-06 test values, one Google Research URL in `docs/library/references.md`). `.gitignore` covers `.env*` and `live-feed.local.json`.
+  - Checked every settings object holding a secret (Discord token, OAuth client secret, `CONTENT_KEY`, AI keys): all mask it. Added guards: `SecurityPropertiesTests` (key never printed; bad key fails startup without echoing it) and `LogHygieneTests.noEndpointThatCouldPrintSecretsIsExposed_DEV07` (only health, info, prometheus). My first test claimed `SecurityProperties` leaked the key; that was wrong (it already had a masking `toString`, which I had missed), and the test was corrected.
+  - Compared, by SHA-256 only, the token in `bot/.env` with token-shaped strings in this project's saved chat transcript: **the current token is the exposed one — not reset.**
+  - Docs: `bot/docs/policy-checklist.md` §A (third-party AI row now names Jev and Claude/ChatGPT and the DEV-06 redaction; new rows on our own secrets and no self-bots), §B (token reset item with today's check; consenting accounts and servers); `bot/docs/live-testing.md` rules (consenting accounts; never a real secret in a test message); chapters 05, 06 (R10 status, DEV-07 status), 08 (gate), 10; change log; test counts 376 → 379.
+- **Output:** a recorded audit with no finding, a current policy checklist, and one clear blocker owned by the owner.
+- **Scenarios covered:** secrets in history, in printed settings, in logs, in startup failures, in exposed endpoints; token still exposed.
+- **Verification:** full `./mvnw test` → **379 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not verifiable by me: the token reset itself, vendor terms, consent records.
+- **Pros / cons / limits:** the code side is confirmed and guarded. DEV-07 stays open until the owner resets the token, reviews the AI vendors' terms (R7) and records consenting accounts and servers.
+- **Status:** not committed. Blocked on the owner (R10, R7).

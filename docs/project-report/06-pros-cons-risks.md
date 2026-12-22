@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 376 automated tests on a real database; contract cross-checked in two languages; 228-case manual plan |
+| **Well tested** | 379 automated tests on a real database; contract cross-checked in two languages; 228-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -60,7 +60,7 @@
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
 | R8 | Live permission behaviour on real servers | In progress: [228 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
-| R10 | The test bot token was posted in chat during testing | **Reset it** in the Developer Portal |
+| R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
 | R12 | ~~Web sessions can't be revoked on the server~~ | **Fixed 2026-12-22 (DEV-05):** sessions are stored on the server by a hash of a random cookie token; sign-out and expiry end them for every copy of the cookie |
 | R13 | The web dashboard is public on port 8080 | Run behind HTTPS with `WEB_SECURE_COOKIES=true`; OAuth redirect URL must match exactly; health and metrics are on private port 8081 |
@@ -112,3 +112,6 @@ There is no "sign out everywhere" button yet (each browser signs out on its own;
 
 ## DEV-06 remaining limitations
 Redaction is pattern-based: it removes the common shapes of identities and secrets, not every possible one (an unusual token format or a name typed without "@" still goes through). If an admin shortens the text retention, summaries already cached keep their earlier expiry (at most the old retention). The vendors' data terms (R7) still need the owner's review before AI is used on real servers.
+
+## DEV-07 status
+No secret-handling bug was found (git history, settings objects, logs, startup failures, exposed endpoints). DEV-07 can't be closed by code: it waits on the owner to reset the bot token (R10), review the AI vendors' data terms (R7) and record consenting test accounts and servers (policy checklist §B).

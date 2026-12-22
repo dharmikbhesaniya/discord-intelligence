@@ -120,6 +120,8 @@ Record each session (date, app, commit, result) in a table at the end of this fi
 ## 7. Rules for the test server
 
 - Synthetic messages only; no real personal data in the test server.
+- Only consenting test accounts take part; the bot is installed only in servers whose owners agreed (DEV-07).
+- Never use a real secret in a test message, even to check redaction: use made-up values (the redaction tests do).
 - Tokens, `CONTENT_KEY` and webhook URLs are secrets: never commit or paste them. `live-feed.local.json` is git-ignored.
 - Keep the feed at ≤ 1 message per second per channel. The script defaults to one message every 3 s.
 - Delete webhooks you no longer use (*Integrations → Webhooks*).

@@ -65,4 +65,14 @@ class LogHygieneTests {
 		assertThat(dms.sent).as("the flow really ran").isNotEmpty();
 		assertThat(output.getAll()).doesNotContain("zebra-quartz-7731", IntegrationTest.TEST_CONTENT_KEY);
 	}
+
+	@org.springframework.beans.factory.annotation.Autowired org.springframework.core.env.Environment env;
+
+	/** DEV-07: endpoints that can dump configuration (and so secrets) are never exposed. */
+	@Test
+	void noEndpointThatCouldPrintSecretsIsExposed_DEV07() {
+		String exposed = env.getProperty("management.endpoints.web.exposure.include", "");
+		assertThat(java.util.List.of(exposed.split("\\s*,\\s*"))).containsExactlyInAnyOrder("health", "info", "prometheus")
+				.doesNotContain("env", "configprops", "heapdump", "threaddump", "loggers", "*");
+	}
 }
