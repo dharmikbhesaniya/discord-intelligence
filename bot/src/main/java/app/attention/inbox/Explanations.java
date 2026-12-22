@@ -42,7 +42,7 @@ final class Explanations {
 	static String explain(DecisionView d) {
 		List<String> matched = new ArrayList<>();
 		List<String> because = new ArrayList<>();
-		for (String r : d.reasons()) {
+		for (String r : app.attention.candidates.SharedAlerts.safeReasons(d.reasons())) {   // DEV-04, also for older rows
 			String[] kv = r.split(":", 2);
 			String detail = kv.length > 1 ? kv[1] : "";
 			switch (kv[0]) {
@@ -54,6 +54,7 @@ final class Explanations {
 				case "CHANNEL_HIGH" -> matched.add("a channel you marked important");
 				case "EVENT_TYPE" -> matched.add("you follow **" + EventTypes.LABELS.getOrDefault(detail, detail) + "**");
 				case "EVERYONE_MENTIONED" -> matched.add("@everyone");
+				case "OWN_SETTINGS" -> matched.add("one of your own settings");
 				case "CUSTOM_NOTIFY" -> matched.add("your rule **" + detail + "** (notify right away)");
 				case "CUSTOM_RULE" -> matched.add("your rule **" + detail + "**");
 				case "CUSTOM_KIND" -> matched.add("your own kind of message **" + detail + "**");

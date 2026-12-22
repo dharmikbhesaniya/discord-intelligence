@@ -13,6 +13,8 @@ public class SwitchableAccess implements MemberAccess {
 	private final Set<Long> revoked = new HashSet<>();
 	/** Load tests: synthetic members not in the fixture can see everything. */
 	public volatile boolean allowUnknownMembers = false;
+	/** Threads known to be public (DEV-04); every other thread is private or unknown. */
+	public final Set<Long> publicThreads = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 	public SwitchableAccess(FixtureGuild fixture) {
 		this.fixture = fixture;
@@ -24,6 +26,7 @@ public class SwitchableAccess implements MemberAccess {
 
 	public synchronized void reset() {
 		revoked.clear();
+		publicThreads.clear();
 		allowUnknownMembers = false;
 	}
 
@@ -39,6 +42,11 @@ public class SwitchableAccess implements MemberAccess {
 	@Override
 	public java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
 		return fixture.sourcePrivate(guildId, channelId, threadId);
+	}
+
+	@Override
+	public java.util.Optional<Boolean> threadPublic(long guildId, long threadId) {
+		return publicThreads.contains(threadId) ? java.util.Optional.of(true) : java.util.Optional.empty();
 	}
 
 	@Override

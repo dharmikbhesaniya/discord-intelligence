@@ -131,7 +131,9 @@ public class AttentionEngine {
 			}
 			// P64: members whose own rules matched but who can't open the channel hear about it only if an admin shared
 			// this channel's urgent alerts with one of their roles — and then only as a summary.
-			if (!result.noAccess().isEmpty()) {
+			// DEV-04: sharing covers the channel and its public threads, never a private (or unknown) thread inside it.
+			boolean shareable = m.threadId() == null || access.threadPublic(m.guildId(), m.threadId()).orElse(false);
+			if (shareable && !result.noAccess().isEmpty()) {
 				java.util.Set<Long> shared = guilds.shareRoles(m.guildId(), m.channelId());
 				if (!shared.isEmpty()) {
 					for (Candidate c : result.noAccess()) {
@@ -235,6 +237,11 @@ public class AttentionEngine {
 			reasons.add("SHARED_ALERT:" + sharedRole);
 		}
 		c.matches().forEach(match -> reasons.add(match.toString()));
+		if (sharedRole != null) {
+			List<String> safe = app.attention.candidates.SharedAlerts.safeReasons(reasons);        // DEV-04: never name what matched the hidden text
+			reasons.clear();
+			reasons.addAll(safe);
+		}
 		List<String> extras = List.copyOf(reasons.subList(r.reasons().size(), reasons.size()));
 		if (hold) {
 			reasons.add("AI_CLOSE_CALL_PENDING");

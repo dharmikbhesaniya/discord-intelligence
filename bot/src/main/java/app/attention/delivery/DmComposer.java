@@ -87,7 +87,8 @@ final class DmComposer {
 	 * A shared alert (P64) for a member who can't open the channel: kind of message, channel name, topics and why — never
 	 * the message text or a link.
 	 */
-	static String composeShared(String eventType, String guildName, String channelName, List<String> reasons) {
+	static String composeShared(String eventType, String guildName, String channelName, List<String> rawReasons) {
+		List<String> reasons = app.attention.candidates.SharedAlerts.safeReasons(rawReasons);   // DEV-04, also for older rows
 		String label = EventTypes.LABELS.getOrDefault(eventType, "Message");
 		List<String> topics = reasons.stream().filter(r -> r.startsWith("TOPIC:")).map(r -> r.substring(6)).distinct().toList();
 		return "%s **%s** reported in **#%s** · %s%s\n_Shared by your server's admins with a role you have. You can't open this channel, so only a summary is shown._\n-# Why you're seeing this: %s"
@@ -109,6 +110,7 @@ final class DmComposer {
 				case "CHANNEL_HIGH" -> "you marked this channel important";
 				case "EVENT_TYPE" -> "you follow " + EventTypes.LABELS.getOrDefault(detail, detail).toLowerCase();
 				case "EVERYONE_MENTIONED" -> "@everyone was mentioned";
+				case "OWN_SETTINGS" -> "one of your own settings";
 				case "CUSTOM_NOTIFY", "CUSTOM_RULE" -> "your rule “" + detail + "”";
 				case "CORROBORATED" -> detail + " people reported this in the last 30 minutes";
 				case "CUSTOM_KIND" -> "you follow “" + detail + "”";

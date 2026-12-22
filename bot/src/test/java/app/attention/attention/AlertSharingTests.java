@@ -74,6 +74,80 @@ class AlertSharingTests {
 		return id;
 	}
 
+	long postInThread(String channel, long threadId, String text) {
+		long id = nextMessageId++;
+		ingest.onCreate(new IncomingMessage(g.guildId, g.channel(channel), threadId, id, g.member("m-engineer-paused"), false, null, false,
+				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		return id;
+	}
+
+	@Autowired app.attention.inbox.InboxService inbox;
+	@Autowired DecisionQueries decisionQueries;
+
+	app.attention.attention.DecisionView decisionOf(long messageId, long userId) {
+		java.util.UUID id = jdbc.sql("select d.decision_id from decision d join source_event s using (event_id) where s.message_id = ? and d.user_id = ?")
+				.params(messageId, userId).query(java.util.UUID.class).single();
+		return decisionQueries.byId(id).orElseThrow();
+	}
+
+	/** DEV-04: the member's own keyword matched the hidden text; naming it would reveal what the hidden message says. */
+	@Test
+	void sharedDmNeverNamesWordsFromTheHiddenMessage_DEV04() {
+		profiles.setKeywords(g.guildId, pm, List.of("checkout"), List.of());
+		optedInCache.clear();
+		guilds.addShare(g.guildId, 1, g.channel("devops"), pmRole);
+		long msg = post("devops", OUTAGE);
+		assertThat(decisionOf(msg, pm).reasons()).as("matched through a setting, stored without the word")
+				.contains("OWN_SETTINGS").doesNotContain("KEYWORD:checkout");
+		dispatcher.dispatchOnce();
+		var dm = dms.sent.stream().filter(s -> s.userId() == pm).findFirst().orElseThrow().message();
+		assertThat(dm.text().toLowerCase()).contains("incidents & outages").doesNotContain("checkout");
+	}
+
+	/** DEV-04: "Why?" on a shared alert only while the share and the member's role still hold. */
+	@Test
+	void whyStopsExplainingASharedAlertOnceSharingIsRemoved_DEV04() {
+		guilds.addShare(g.guildId, 1, g.channel("devops"), pmRole);
+		long msg = post("devops", OUTAGE);
+		assertThat(inbox.explainable(decisionOf(msg, pm))).isTrue();
+		guilds.removeShare(g.guildId, 1, g.channel("devops"), pmRole);
+		assertThat(inbox.explainable(decisionOf(msg, pm))).as("no explanation after the admin stopped sharing").isFalse();
+	}
+
+	@Autowired app.attention.inbox.FeedbackService feedback;
+
+	/** DEV-04: "Not useful" on a shared alert stored before DEV-04 (with the keyword) never suggests that hidden keyword. */
+	@Test
+	void notUsefulOnASharedAlertNeverSuggestsAHiddenKeyword_DEV04() {
+		guilds.addShare(g.guildId, 1, g.channel("devops"), pmRole);
+		var d = decisionOf(post("devops", OUTAGE), pm);
+		var old = new app.attention.attention.DecisionView(d.decisionId(), d.eventId(), d.guildId(), d.userId(), d.outcome(), d.score(),
+				d.components(), List.of("SCORE_IMMEDIATE", "SHARED_ALERT:" + pmRole, "KEYWORD:checkout"), d.policyVersion(), d.modelVersion(),
+				d.createdAt());
+		var suggestion = feedback.suggest(old, app.attention.inbox.FeedbackService.Reason.NOT_RELEVANT);
+		assertThat(suggestion.map(app.attention.inbox.FeedbackService.Suggestion::description).orElse(""))
+				.doesNotContain("checkout");
+	}
+
+	/** DEV-04: a private thread is narrower than its channel; sharing the channel doesn't share it. */
+	@Test
+	void privateThreadsInASharedChannelAreNotShared_DEV04() {
+		guilds.addShare(g.guildId, 1, g.channel("devops"), pmRole);
+		long privateThread = 9_899_001L;
+		long msg = postInThread("devops", privateThread, OUTAGE);
+		assertThat(decisionsFor(msg, pm)).as("no shared alert from a private (or unknown) thread").isZero();
+	}
+
+	/** DEV-04: a public thread has its channel's audience, so the channel's share covers it. */
+	@Test
+	void publicThreadsInASharedChannelAreShared_DEV04() {
+		guilds.addShare(g.guildId, 1, g.channel("devops"), pmRole);
+		long publicThread = 9_899_002L;
+		access.publicThreads.add(publicThread);
+		long msg = postInThread("devops", publicThread, OUTAGE);
+		assertThat(decisionOf(msg, pm).reasons()).contains("SHARED_ALERT:" + pmRole);
+	}
+
 	long decisionsFor(long messageId, long userId) {
 		return count(jdbc, "select count(*) from decision d join source_event s using (event_id) where s.message_id = ? and d.user_id = ?",
 				messageId, userId);
