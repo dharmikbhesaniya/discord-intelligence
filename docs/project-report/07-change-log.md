@@ -75,4 +75,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 
 | 2026-12-22 | `1e9ac48` | **DEV-02** correct private-thread source classification; four mapper/scope regressions | 354 (verified in W-33) |
 | 2026-12-22 | merge commit | Review of the branch (W-33): full suite, mutation check and load comparison run; report entries brought up to date; live case S-19 (private thread with *Skip private channels*); branch merged into `main` | 354 |
-| 2026-12-22 | not committed | **DEV-03** conversation context stays in one place: when replies confirm an incident, the first report, its topics and the repliers come only from the same channel (and its public message threads) or the same private thread, never from a cross-posted copy elsewhere; live case I-13 | 356 |
+| 2026-12-22 | `75fe82d` | **DEV-03** conversation context stays in one place: when replies confirm an incident, the first report, its topics and the repliers come only from the same channel (and its public message threads) or the same private thread, never from a cross-posted copy elsewhere; live case I-13 | 356 |
