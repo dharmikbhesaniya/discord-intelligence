@@ -36,7 +36,7 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 376 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 379 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
@@ -78,3 +78,6 @@ Automated part done 2026-12-22 (370 passing). Live: W-22 and W-23 in `bot/docs/l
 
 ## DEV-06 test gate
 Automated part done 2026-12-22 (376 passing). Live with a writer key: A-19, A-23 and A-24 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-AI-01…08.
+
+## DEV-07 gate
+Before any server other than the private test server: reset the bot token (R10; checked 2026-12-22, not yet reset), review the AI vendors' terms (R7), and fill in the policy checklist (`bot/docs/policy-checklist.md` §B). Chapter 11's R-SEC-23 stays BLOCKED until then.
