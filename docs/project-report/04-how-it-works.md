@@ -154,3 +154,6 @@ The dispatcher re-reads the journal revision and outbox/cluster state, re-applie
 
 ## DEV-02 implementation note
 MessageMapper privacy classification checks the ThreadChannel's own public/private flag first, then the parent permission; parent ID remains the source-policy key. This avoids interpreting private threads as public solely from their parent. Backfill remains limited to its previous channels; no additional source coverage introduced.
+
+## DEV-03 implementation note
+`ClusterService.assign` builds a `Scope` for the incoming message: the same channel and the public threads started from its messages (a thread whose id is a journaled message in that channel, which Discord only allows for public threads), or, for any other thread, that thread alone. The cluster root, the reporter set and the "reporters before" count are all read within that scope, so `AttentionEngine.confirmedSignals` and the root text appended for matching never come from another channel or a private thread. Cluster membership itself is unchanged: cross-posts still share one cluster, so a member still gets one DM per event. Cross-guild joins were already impossible (every cluster query filters by guild, and the fingerprint includes the guild id).

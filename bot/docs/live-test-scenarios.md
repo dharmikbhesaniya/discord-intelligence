@@ -394,6 +394,7 @@ B on the baseline settings (watches **api**, follows **Incidents & outages**). U
 | I-10 | B got a DM for M-CRIT | another account **replies** to that message: `same here` | **nothing** more (it joins the same incident) | |
 | I-11 | B got a DM for M-CRIT | create a **thread** on it and post `fixed, rolled back` | nothing; then post `down again, 500s for everyone` in the thread → **DM** (it reopened) | |
 | I-12 | — | the same M-CRIT text in two channels within a minute | **one** DM (cross-post) | |
+| I-13 | B can open #general but not #restricted-1; B has the watched keyword `zebra` | in #restricted-1 (A has `team-a`): `is the checkout api failing for anyone else? zebra board affected`, then `is the checkout api failing for anyone else right now?`; then the second text again in #general; then two **other** accounts reply `same here` and `me too` to the #general copy | B: the confirmation is about the #general copy only. **No** reason mentions *zebra* (a private-only word) and nothing matches B through it. Replies in #restricted-1 never count towards *N people reported this* (DEV-03) | |
 
 ## 10. AI help: Jev decides, Claude or ChatGPT writes (P68, P69)
 

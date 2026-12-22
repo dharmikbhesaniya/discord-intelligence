@@ -107,11 +107,12 @@ class ClusterService {
 		boolean reopened = "RESOLVED".equals(c.state()) && !resolves;
 		// Only answers count as confirmations: the first report plus replies and thread messages. Unrelated messages that
 		// merely share a channel (same fingerprint) are not people confirming the same problem.
-		UUID root = root(c.id()).orElse(null);
+		Scope scope = scope(m);
+		UUID root = root(c.id(), scope).orElse(null);
 		boolean answer = "REPLY".equals(via) || "THREAD".equals(via);
-		Set<Long> reporters = answer ? reporters(c.id(), root, m) : Set.of(m.authorId());
+		Set<Long> reporters = answer ? reporters(c.id(), root, m, scope) : Set.of(m.authorId());
 		boolean confirmed = answer && !resolves && EventSignals.SEVERE.contains(c.eventType()) && c.maxUrgency() < URGENT
-				&& reporters.size() >= CONFIRMING_REPORTERS && reportersBefore(c.id(), root, m) < CONFIRMING_REPORTERS;
+				&& reporters.size() >= CONFIRMING_REPORTERS && reportersBefore(c.id(), root, m, scope) < CONFIRMING_REPORTERS;
 		boolean escalation = s.urgency() >= c.maxUrgency() + 0.2 || reopened || confirmed;
 		String state = resolves ? "RESOLVED" : escalation ? "ESCALATED" : c.state();
 		double newMax = confirmed ? 1.0 : s.urgency();
@@ -175,16 +176,42 @@ class ClusterService {
 	}
 
 	/** Distinct people in the conversation (first report, replies, thread messages) within the window, plus this author. */
-	private Set<Long> reporters(UUID clusterId, UUID root, JournaledMessage m) {
-		Set<Long> out = new HashSet<>(jdbc.sql(CONVERSATION_AUTHORS.formatted("distinct author_id"))
-				.params(clusterId, CONFIRMATION_MINUTES, m.eventId(), root).query(Long.class).list());
+	private Set<Long> reporters(UUID clusterId, UUID root, JournaledMessage m, Scope scope) {
+		Set<Long> out = new HashSet<>(jdbc.sql(CONVERSATION_AUTHORS.formatted("distinct author_id") + " and " + scope.sql())
+				.params(params(scope, clusterId, CONFIRMATION_MINUTES, m.eventId(), root)).query(Long.class).list());
 		out.add(m.authorId());
 		return out;
 	}
 
-	private int reportersBefore(UUID clusterId, UUID root, JournaledMessage m) {
-		return jdbc.sql(CONVERSATION_AUTHORS.formatted("count(distinct author_id)"))
-				.params(clusterId, CONFIRMATION_MINUTES, m.eventId(), root).query(Integer.class).single();
+	private int reportersBefore(UUID clusterId, UUID root, JournaledMessage m, Scope scope) {
+		return jdbc.sql(CONVERSATION_AUTHORS.formatted("count(distinct author_id)") + " and " + scope.sql())
+				.params(params(scope, clusterId, CONFIRMATION_MINUTES, m.eventId(), root)).query(Integer.class).single();
+	}
+
+	/**
+	 * DEV-03: where a message's conversation context may come from — only places that everyone who can see the message
+	 * can also see: a channel together with the public threads started from its messages (they share its visibility), or
+	 * any other thread (private, or not started from a message) on its own. A cross-posted copy in another channel still
+	 * joins the cluster (one DM per event) but never lends its words, topics or reporters to this conversation.
+	 */
+	record Scope(String sql, List<Object> args) {
+	}
+
+	private Scope scope(JournaledMessage m) {
+		boolean starterThread = m.threadId() != null && jdbc.sql(
+				"select exists (select 1 from source_event where message_id = ? and channel_id = ? and thread_id is null)")
+				.params(m.threadId(), m.channelId()).query(Boolean.class).single();
+		if (m.threadId() != null && !starterThread) {
+			return new Scope("thread_id = ?", List.of(m.threadId()));
+		}
+		return new Scope("channel_id = ? and (thread_id is null or thread_id in "
+				+ "(select message_id from source_event where channel_id = ? and thread_id is null))", List.of(m.channelId(), m.channelId()));
+	}
+
+	private static Object[] params(Scope scope, Object... first) {
+		List<Object> all = new java.util.ArrayList<>(java.util.Arrays.asList(first));
+		all.addAll(scope.args());
+		return all.toArray();
 	}
 
 	private static final String CONVERSATION_AUTHORS = """
@@ -192,9 +219,10 @@ class ClusterService {
 			where cluster_id = ? and received_at >= now() - make_interval(mins => ?) and event_id <> ?
 			  and (event_id = ? or reply_to_message_id is not null or thread_id is not null)""";
 
-	private Optional<UUID> root(UUID clusterId) {
-		return jdbc.sql("select event_id from source_event where cluster_id = ? order by received_at, revision limit 1")
-				.param(clusterId).query(UUID.class).optional();
+	/** The cluster's first message within this conversation's scope (DEV-03: never one from another channel). */
+	private Optional<UUID> root(UUID clusterId, Scope scope) {
+		return jdbc.sql("select event_id from source_event where cluster_id = ? and " + scope.sql() + " order by received_at, revision limit 1")
+				.params(params(scope, clusterId)).query(UUID.class).optional();
 	}
 
 	private boolean isReply(JournaledMessage m) {
