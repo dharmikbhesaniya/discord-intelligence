@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 379 automated tests on a real database; contract cross-checked in two languages; 228-case manual plan |
+| **Well tested** | 407 automated tests on a real database; contract cross-checked in two languages; 230-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [228 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [230 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 228 live scenarios (including the AI cases A-01…A-24 if AI will be used);
+- run the 230 live scenarios (including the AI cases A-01…A-24 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -115,3 +115,6 @@ Redaction is pattern-based: it removes the common shapes of identities and secre
 
 ## DEV-07 status
 No secret-handling bug was found (git history, settings objects, logs, startup failures, exposed endpoints). DEV-07 can't be closed by code: it waits on the owner to reset the bot token (R10), review the AI vendors' data terms (R7) and record consenting test accounts and servers (policy checklist §B).
+
+## DEV-08 remaining limitations
+Resolution is judged by English word rules, so other languages, sarcasm ("great, fixed again…") and unusual phrasing can still be misread; it errs towards keeping an incident open (alerts still go out) rather than closing it. Which incident a message resolves is still decided by reply, thread or same-channel grouping, and a cross-posted incident still shares one resolved state (DEV-09).

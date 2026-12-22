@@ -197,7 +197,7 @@ How:
 7. **Special cases:**
    - **Requests to others:** a request or task addressed to other people doesn't interrupt bystanders (their actionability is capped at 0.3).
    - **Edits:** an edit that raises urgency by 0.2 or makes the message severe sends one "**Updated:**" DM. Other edits only update the inbox.
-   - **Resolved incidents:** a resolved incident that recurs alerts again.
+   - **Resolved incidents:** a reply or thread message resolves its incident only when it says plainly, and now, that the problem is over ("fixed, rolled back", "all clear", "no longer down"). Not when it is negated ("not fixed"), a question ("is it fixed?"), a plan or hope ("should be fixed tomorrow", "hopefully back up soon"), quoted ("> all clear"), or when the message also says it is still broken ("still down", "rollback failed"). A resolved incident reopens — and alerts again — only on fresh evidence (a new incident report such as "down again, 500s for everyone"), not on small talk like "thanks team" (DEV-08).
    - **More than 200 candidates:** the rest get it in their inbox.
 8. **Conversation context (P66),** decided while grouping messages into incidents (clusters):
    - **Replies and threads join the incident they answer** (within 6 hours), unless they report a new incident of another kind.
@@ -326,7 +326,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 228 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 230 manual cases.
 
 ---
 
@@ -398,3 +398,6 @@ Signing out of the web dashboard now ends the session on the server: a copied or
 
 ## DEV-06: stricter AI redaction and a summary cache that forgets (2026-12-22)
 Before anything goes to an AI service the bot now also removes typed `@handles`, phone numbers, Stripe-style and GitHub fine-grained keys, Google API keys, bearer tokens, private-key blocks and `…_token=`/`client_secret=` values, and cuts every link down to its host (no user, password, path or query). Dates, times, error codes and versions stay, so understanding isn't hurt. AI summaries are no longer kept indefinitely: they last only as long as the server keeps message text, and go at once when the message is deleted or the bot leaves the server. Turning AI off stops every call and every cached summary at once.
+
+## DEV-08: an incident is resolved only when someone really says so (2026-12-22)
+Before, any message in an incident's conversation containing *fixed, resolved, recovered, back up, back to normal, all clear* or *rolled back* closed it — including "not fixed", "is it fixed?", "should be fixed tomorrow", "we are not back to normal" and quoted old messages — which cancelled alerts still waiting to go out. And after a fix, any reply (even "thanks team") reopened the incident as an escalation. Now resolution needs a plain, present statement, and reopening needs a new incident report.
