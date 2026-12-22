@@ -11,7 +11,7 @@ The current product already processes permitted Discord messages, evaluates opte
 ### Evidence baseline
 
 - [Capabilities](02-capabilities.md), [architecture](04-how-it-works.md), [quality](05-quality-and-results.md), [risks](06-pros-cons-risks.md).
-- The repository reports 347 automated tests, zero failures and one skipped (December 17); 220 documented manual scenarios, not all executed. Prior synthetic corpus: notification precision 90.2%, urgent recall 93.6%; fresh context holdout 11/14. These are reported measurements, not results reproduced by this document.
+- The repository reported 347 automated tests (354 after DEV-01 and DEV-02, W-33), zero failures and one skipped (December 17); 220 documented manual scenarios, not all executed. Prior synthetic corpus: notification precision 90.2%, urgent recall 93.6%; fresh context holdout 11/14. These are reported measurements, not results reproduced by this document.
 - December 22 work log: writer integration succeeded in four real OpenAI calls using synthetic content; Jev calls failed authentication (HTTP 401). The rules remain the decision baseline.
 - Do not describe future features as implemented, claim 100% accuracy or equate synthetic performance with actual user outcomes.
 
@@ -123,6 +123,6 @@ Branch: `feature/capability-improvements`. All 31 IDs remain subject to the orig
 
 | ID | Implementation status | Verification / remaining work |
 |---|---|---|
-| DEV-01 | Partial implementation staged | Contract checker passed; Java regressions not run. Remaining preference/rule re-evaluation, bot visibility, gateway freshness, digest resolution and complete permission-race matrix. |
-| DEV-02 | Code change staged; verification pending | Four mapper/policy tests authored; contract checker passed; Java and live tests blocked/not run; permission matrix outstanding. |
+| DEV-01 | Partial implementation, merged to `main` (`feb4c8d`) | Contract checker passed; full suite 354 passing, regressions shown to fail without the fix (W-33). Remaining preference/rule re-evaluation, bot visibility, gateway freshness, digest resolution and complete permission-race matrix. |
+| DEV-02 | Merged to `main` (`1e9ac48`) | Four mapper/policy tests pass in the full suite (W-33); live case S-19 and the permission matrix outstanding. |
 | DEV-03–DEV-31 | Pending | See individual requirements above. |

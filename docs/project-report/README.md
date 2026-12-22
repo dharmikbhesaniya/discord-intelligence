@@ -30,5 +30,5 @@ This report summarises and links to the engineering documents; it doesn't replac
 - Plan and design: [plan README](../plan/README.md), [bot technical blueprint](../plan/bot-technical-blueprint.md), [native technical blueprint](../plan/native-technical-blueprint.md)
 - Plan versus code: [implementation audit](../plan/implementation-audit.md), [review findings P1–P69](../plan/review-findings.md)
 - Engineering: [bot README](../../bot/README.md), [benchmark report](../../bot/docs/benchmark-report.md), [security review](../../bot/docs/security-review.md)
-- Testing: [live testing](../../bot/docs/live-testing.md), [live test scenarios (220 cases)](../../bot/docs/live-test-scenarios.md), [demo script](../../bot/docs/demo-script.md)
+- Testing: [live testing](../../bot/docs/live-testing.md), [live test scenarios (221 cases)](../../bot/docs/live-test-scenarios.md), [demo script](../../bot/docs/demo-script.md)
 - Background research: [chat review](../review/full-chat-review.md), [original report outline](../report/master-index.md)

@@ -322,7 +322,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 220 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 221 manual cases.
 
 ---
 
@@ -377,8 +377,8 @@ AI never decides who may see a message, and every answer is checked before use. 
 
 **Switches** (`bot/.env`): `ATTENTION_AI_MEANING_MATCH`, `ATTENTION_AI_CLOSE_CALLS`, `ATTENTION_AI_RULE_DRAFTS`, `ATTENTION_AI_SUMMARIES` (all `true`), `ATTENTION_AI_CLOSE_CALL_BAND` (0.05), `ATTENTION_MODEL_TIMEOUT` (3s), `ATTENTION_MODEL_CALLS_PER_MINUTE` (60 per server per job).
 
-## Development branch — DEV-01 (2026-12-22; verification pending)
-Queued immediate and combined DMs perform additional eligibility checks after AI summarization and before composition: observed source revision, live outbox/cluster status, active guild scope, consent, DM availability, Quiet mode and recipient access or sharing role. Digest preparation re-reads policy, enrollment, pending decisions and current visible revisions after summary generation. These are staged application changes, not yet release-verified.
+## DEV-01: checks again just before sending (2026-12-22)
+Queued immediate and combined DMs perform additional eligibility checks after AI summarization and before composition: observed source revision, live outbox/cluster status, active guild scope, consent, DM availability, Quiet mode and recipient access or sharing role. Digest preparation re-reads policy, enrollment, pending decisions and current visible revisions after summary generation. Covered by automated tests (354 passing); not yet tried live.
 
-## Development branch — DEV-02 (2026-12-22; verification pending)
+## DEV-02: private threads count as private (2026-12-22)
 Private threads are classified as private independently of their parent visibility. Public threads still inherit parent restrictions. Live create/edit and Track this use the corrected mapper, and all-channel skip-private policy rejects a private thread even beneath a public parent. Explicit selected-channel policy continues to use the parent ID. Recipient thread membership remains a separate check.
