@@ -507,3 +507,30 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** the new test failed first (`[resume clears it]`, `EnrollmentServiceTests` 12 run, 1 failure) and passed after the fix. Full `./mvnw test` → **347 tests, 0 failures, 1 skipped** (the real-Jev comparison, needs a key). `python3 bot/tools/check_contracts.py` → **ALL CHECKS PASSED**. `npm run build` (includes `tsc -b`) → OK. **Not verified live:** U-75, U-76 and W-21 on a real server.
 - **Pros / cons / limits:** small change (one SQL update and one upsert column, plus a button). If a member resumes while DMs are still blocked, the next DM fails once more and the flag goes back to false, which is the correct outcome. Nothing clears the flag automatically: the member has to act. Detecting that Discord accepts DMs again would need a test DM, which we don't send.
 - **Status:** committed `d100bcd` and pushed to `origin/main`. Open: run U-75, U-76 and W-21 on a real server.
+
+### W-28 · 2026-12-22 · First check of the real AI keys
+- **Request:** "I have added [the keys] properly, you can see now all the things."
+- **Situation:** the owner put `TYPESAFE_API_KEY` and `OPENAI_API_KEY` in `bot/.env` (`ANTHROPIC_API_KEY` empty; decision and writer both `auto`, so Jev decides and ChatGPT writes). No real AI call had ever been made.
+- **Use case:** confirm the keys work before turning AI on for a server.
+- **Steps taken:** checked the keys are present and well-formed (values never printed); ran `JevComparisonTests` (40 synthetic golden texts); one direct Jev request to read the error; listed OpenAI models (free); one ChatGPT request in the bot's exact format (developer + user message, strict JSON schema, `reasoning_effort` none) with a synthetic outage text. No code or settings changed.
+- **Output:** **Jev: every call refused**, `HTTP 401 authentication_error` ("Cannot authenticate… check your API key"); the comparison printed *Jev failures: 40*. The key has no stray quotes or spaces, so TypeSafe itself rejects it (wrong, revoked or not yet active). **OpenAI: works.** `gpt-6-luna` is available; the summary request returned `finish_reason: stop`, valid JSON matching the schema, 87 input / 44 output tokens, **2.9 s**.
+- **Scenarios covered:** a rejected decision-model key (the bot would keep running on rules, A-17); the writer's request format against the real API.
+- **Verification:** the numbers above, from this session. Rules on the same 40 cases: event type 38/40, urgency 33/40, actionability 33/40.
+- **Pros / cons / limits:** ChatGPT's 2.9 s answer is close to the 3 s timeout (`ATTENTION_MODEL_TIMEOUT`), so some summaries may time out and be skipped. One sample only; latency not measured properly.
+- **Status:** nothing to commit (no code or settings change; this entry only). Open: a working TypeSafe key, then re-run `JevComparisonTests`; consider raising the timeout for summaries.
+
+### W-29 · 2026-12-22 · ChatGPT tested through the bot's own code
+- **Request:** "right now test only ChatGPT, is it properly working or not."
+- **Situation:** W-28 showed the OpenAI key works with a direct request; the bot's own writer code had never run against the real API.
+- **Use case:** confirm rule drafts and summaries work before an admin turns AI on.
+- **Steps taken:** a temporary integration test (deleted afterwards, not in the repo) ran the real `AiAssist` → `ModelGate` → `OpenAiGateway` with the key from `bot/.env`, writer `openai`, default 3 s timeout; synthetic texts only. No code or settings changed.
+- **Output:** all 4 real calls succeeded (`attention_model_calls_total{result="OK"}`: summary 1, rule_draft 3; tokens 1,962 in / 213 out).
+  - Before the admin's consent: AI unavailable; after: available.
+  - Summary of a 330-character outage report (with an email and a member mention in it), **2.8 s**: *"Production Redis outage since 14:02 UTC is causing checkout errors and failed payments and signups; on-call is rolling back, and deploys are paused until recovery."* No email or mention. The same text again came from the cache in 5 ms (no second call); a short text gets no summary and no call.
+  - Draft "ping me right away when payments fail or stripe webhooks break in #incidents" (2.1 s) → phrases *payments fail, payment failures, stripe webhooks break, stripe webhook failure, stripe webhooks fail*, kind Incidents, channel #incidents, notify right away.
+  - Draft "never notify me about anything on staging" (2.2 s) → phrase *staging*, never notify.
+  - Draft "tell me about redis problems" (1.0 s) → topic *redis*, treat as important.
+- **Scenarios covered:** consent gate, summary with redaction, summary cache, short-text skip, drafts for notify / never / important, channel limited to the member's list, metrics.
+- **Verification:** the numbers above from this run. **Not verified:** on a live Discord server (A-05, A-07, A-11), and only one sample per case.
+- **Pros / cons / limits:** works as designed. The summary took 2.8 s against a 3 s timeout; slower answers would be skipped (the DM is still sent, without the summary line). Cost of this run: about 2,200 tokens, well under one cent.
+- **Status:** nothing to commit except this entry. Open: a working Jev key; consider a longer timeout for summaries.
