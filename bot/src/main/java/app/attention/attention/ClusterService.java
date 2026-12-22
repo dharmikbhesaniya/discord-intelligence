@@ -34,7 +34,21 @@ import org.springframework.stereotype.Component;
 @Component
 class ClusterService {
 
-	static final List<String> RESOLVED_TERMS = List.of("resolved", "recovered", "back to normal", "back up", "fixed", "all clear", "rolled back");
+	static final List<String> RESOLVED_TERMS = List.of("resolved", "recovered", "back to normal", "back up", "fixed", "all clear", "rolled back",
+			"no longer down", "all good");
+	/** DEV-08: wording before a resolution term that makes it not (yet) true: negation, hedging, plans, conditions. */
+	private static final java.util.Set<String> NEGATIONS = java.util.Set.of("not", "no", "never", "isn't", "isnt", "hasn't", "hasnt", "wasn't",
+			"wasnt", "aren't", "arent", "haven't", "havent", "didn't", "didnt", "doesn't", "doesnt", "won't", "wont", "nothing", "nor");
+	private static final java.util.Set<String> HEDGES = java.util.Set.of("will", "should", "would", "might", "may", "could", "hopefully", "hope",
+			"expect", "expected", "eta", "once", "if", "when", "until", "unless", "thought", "think", "maybe", "probably", "trying", "try",
+			"soon", "tomorrow", "later", "pending", "waiting", "need", "needs");
+	private static final java.util.Set<String> QUESTION_STARTS = java.util.Set.of("is", "are", "has", "have", "did", "was", "were", "does", "do",
+			"any", "anyone", "can", "could", "will");
+	/** DEV-08: evidence that the problem is still there; it outweighs any resolution word in the same message. */
+	private static final java.util.regex.Pattern STILL_BROKEN = java.util.regex.Pattern.compile(
+			"\\b(still (down|failing|broken|erroring|seeing|getting|not|happening|an issue)|(down|failing|broken|erroring) again"
+					+ "|not working|didn'?t work|did not work|(rollback|roll back|fix|restart|redeploy|deploy|patch|failover) failed"
+					+ "|failed to (fix|recover|roll back|rollback|restart))\\b");
 	static final int CONTEXT_HOURS = 6;
 	static final int CROSSPOST_MINUTES = 60;
 	static final int CROSSPOST_MIN_TOKENS = 6;
@@ -104,7 +118,8 @@ class ClusterService {
 		Cluster c = existing.get();
 		// A new non-resolution message after a resolution reopens the cluster, and that counts as an escalation
 		// ("it's down again" must reach people even if they were told about the first outage minutes ago).
-		boolean reopened = "RESOLVED".equals(c.state()) && !resolves;
+		// DEV-08: only fresh evidence reopens: the new message must itself report an incident or security problem.
+		boolean reopened = "RESOLVED".equals(c.state()) && !resolves && severe;
 		// Only answers count as confirmations: the first report plus replies and thread messages. Unrelated messages that
 		// merely share a channel (same fingerprint) are not people confirming the same problem.
 		Scope scope = scope(m);
@@ -230,9 +245,48 @@ class ClusterService {
 				.query(Boolean.class).optional().orElse(false);
 	}
 
+	/**
+	 * DEV-08: whether a message says, plainly and now, that the problem is over. Quoted lines ("> …") don't count; any sign
+	 * that it is still broken wins; otherwise one of its own sentences must state a resolution term with no negation just
+	 * before it, no hedge, plan or condition before it in that sentence, and not as a question.
+	 */
 	static boolean resolves(String text) {
-		String joined = " " + String.join(" ", Tokens.of(text)) + " ";
-		return RESOLVED_TERMS.stream().anyMatch(t -> joined.contains(" " + Tokens.key(t) + " "));
+		if (text == null) {
+			return false;
+		}
+		String own = java.util.Arrays.stream(text.split("\\R")).filter(l -> !l.stripLeading().startsWith(">"))
+				.collect(java.util.stream.Collectors.joining("\n")).toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
+		if (STILL_BROKEN.matcher(own).find()) {
+			return false;
+		}
+		for (String sentence : own.split("(?<=[.!?;\\n])|\\bbut\\b|\\bhowever\\b")) {
+			if (sentenceResolves(sentence)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean sentenceResolves(String sentence) {
+		String trimmed = sentence.strip();
+		List<String> words = java.util.Arrays.stream(trimmed.split("[^a-z0-9']+")).filter(w -> !w.isEmpty()).toList();
+		if (words.isEmpty() || trimmed.endsWith("?") || QUESTION_STARTS.contains(words.get(0))) {
+			return false;
+		}
+		for (String term : RESOLVED_TERMS) {
+			List<String> t = List.of(term.split(" "));
+			for (int i = 0; i + t.size() <= words.size(); i++) {
+				if (!words.subList(i, i + t.size()).equals(t)) {
+					continue;
+				}
+				List<String> before = words.subList(0, i);
+				List<String> near = before.subList(Math.max(0, before.size() - 3), before.size());
+				if (near.stream().noneMatch(NEGATIONS::contains) && before.stream().noneMatch(HEDGES::contains)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private static byte[] fingerprint(JournaledMessage m, EventSignals s, boolean severe) {

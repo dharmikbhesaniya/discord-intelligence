@@ -653,3 +653,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** full `./mvnw test` → **379 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not verifiable by me: the token reset itself, vendor terms, consent records.
 - **Pros / cons / limits:** the code side is confirmed and guarded. DEV-07 stays open until the owner resets the token, reviews the AI vendors' terms (R7) and records consenting accounts and servers.
 - **Status:** committed `a1bde11` on `feature/capability-improvements`, merged into `main` and pushed. Blocked on the owner: token reset (R10), vendor terms (R7), consent records.
+
+### W-39 · 2026-12-22 · DEV-08: an incident is resolved only when someone really says so
+- **Request:** "start working on DEV-08".
+- **Situation:** `ClusterService.resolves` matched words anywhere (*resolved, recovered, back to normal, back up, fixed, all clear, rolled back*), so "Redis is not fixed", "is it fixed?", "should be fixed tomorrow", "we are not back to normal", quoted old messages and "could be recovered" closed an incident and cancelled alerts still waiting to go out (`RESOLVED_BEFORE_SEND`). After a resolution, any reply — "thanks team" — reopened the incident as an escalation.
+- **Use case:** members aren't silently denied an outage alert because someone asked whether it was fixed; and a "thank you" after a fix doesn't re-alert anyone.
+- **Steps taken:**
+  - Tests first: new `ResolutionTests` (chapter 11's R-CTX-01…09 phrases plus variants): 15 failed. `ConversationContextTests`: `notFixedLeavesTheIncidentOpen_DEV08` and `chatterAfterAResolutionDoesntReopenIt_DEV08` failed.
+  - `ClusterService.resolves`: quoted lines dropped; still-broken evidence wins; per sentence, a resolution term counts only if not a question, not negated in the 3 words before it, and with no hedge/plan/condition before it. Terms gained "no longer down" and "all good". Reopening requires the new message to be an incident or security alert.
+  - Review of my own change: "to" in the hedge list would have blocked "we had to restart, now resolved" — removed and pinned with a case (plus "it needs to be fixed…" as a non-resolution).
+  - Docs: chapters 02 (§2.8 and DEV-08), 04, 05, 06, 08, 10; change log; live cases I-14, I-15 (checklist 228 → 230); test counts 379 → 407.
+- **Output:** "Redis is not fixed, still seeing 500s" keeps the incident open and the pending DM goes out; "great, thanks team!" after a fix leaves it resolved; "Redis down again, 500 errors for everyone" reopens it.
+- **Scenarios covered:** resolved: fixed/rolled back, all clear, back up, recovered, no longer down, emoji; not resolved: negation, questions, plans and hopes, conditions ("once it's fixed"), quotes, "thought it was fixed… still down", failed rollback/fix, uncertain wording. Reopen on fresh evidence only.
+- **Verification:** full `./mvnw test` → **407 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-14, I-15; R-CTX-01…09).
+- **Pros / cons / limits:** precise and explainable; errs towards keeping incidents open. English word rules only (other languages, sarcasm still misread). Which incident is resolved and cross-post sharing are DEV-09.
+- **Status:** committed `e4a60f4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live I-14, I-15 and R-CTX-01…09.

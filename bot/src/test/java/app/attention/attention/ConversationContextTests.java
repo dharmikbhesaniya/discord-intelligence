@@ -181,6 +181,32 @@ class ConversationContextTests {
 				.noneMatch(o -> o.startsWith("IMMEDIATE") || o.contains("CORROBORATED"));
 	}
 
+	String stateOf(long messageId) {
+		return jdbc.sql("select state from event_cluster where cluster_id = ?").param(clusterOf(messageId)).query(String.class).single();
+	}
+
+	/** DEV-08: "not fixed" leaves the incident open and its pending alerts go out. */
+	@Test
+	void notFixedLeavesTheIncidentOpen_DEV08() {
+		long incident = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		post("incidents", "p-devops", "Redis is not fixed, still seeing 500s", null, incident);
+		assertThat(stateOf(incident)).isNotEqualTo("RESOLVED");
+		dispatcher.dispatchOnce();
+		assertThat(dms.recipients()).contains(g.member("p-backend"));
+	}
+
+	/** DEV-08: after a resolution, small talk doesn't reopen the incident; only fresh evidence of the problem does. */
+	@Test
+	void chatterAfterAResolutionDoesntReopenIt_DEV08() {
+		long incident = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		post("incidents", "p-devops", "fixed, we rolled back the bad config", null, incident);
+		assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+		post("incidents", "p-pm", "great, thanks team!", null, incident);
+		assertThat(stateOf(incident)).as("thanks is not evidence").isEqualTo("RESOLVED");
+		post("incidents", "p-moderator", "Redis down again, 500 errors for everyone", null, incident);
+		assertThat(stateOf(incident)).as("fresh evidence reopens").isEqualTo("ESCALATED");
+	}
+
 	@Test
 	void aBusyThreadAboutLunchIsNotAnIncident() {
 		long question = post("general", "m-engineer-paused", "what's everyone having for lunch?", null, null);
