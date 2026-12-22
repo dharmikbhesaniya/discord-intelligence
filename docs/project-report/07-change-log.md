@@ -69,4 +69,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 
 | Date | Commit | Change | Tests |
 |---|---|---|---|
-| 2026-12-22 | This documentation commit | Chapters 10–11: 31 prioritized application improvements, 463 manual test specifications (including previously documented functional scenarios), multi-user and three-guild recipient matrix, regression, evidence and acceptance gates. Infrastructure and deployment excluded. | Documentation only; no new live or automated test execution |
+| 2026-12-22 | `f48f0f5` | Chapters 10–11: 31 prioritized application improvements, 463 manual test specifications (including previously documented functional scenarios), multi-user and three-guild recipient matrix, regression, evidence and acceptance gates. Infrastructure and deployment excluded. | Documentation only; no new live or automated test execution |
