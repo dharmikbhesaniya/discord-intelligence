@@ -433,6 +433,8 @@ Setup and failure cases. Each needs a change in `bot/.env` and a restart; put th
 | A-20 | AI on, the X-02 share | X-02 again (`#6`) | the summary DM has no **In short** line: shared alerts never get AI summaries | |
 | A-21 | AI on; note `attention_model_calls_total` first | L-06 (message posted while the bot is stopped) | after the catch-up the counter hasn't moved for that message: messages caught up after downtime never go to AI | |
 | A-22 | `ATTENTION_AI_SUMMARIES=false` | A-05 and A-07 | A-07: no **In short**; A-05: the AI draft still works. Each switch turns off one AI job only | |
+| A-23 | AI on (writer key set) | A-07 with `ping @jane, call +1 415-555-0134, see https://admin:pw@status.example.com/x?access_token=abc123` added | the **In short** line has no handle, phone number, password or token (what was sent is pinned by `ModelSafetyTests`; the bot never logs message text) (DEV-06) | |
+| A-24 | AI on; server text retention set to **1 h** | A-07, then A deletes that message | the summary isn't reused afterwards (it went with the message); after an hour no summary of it is kept (DEV-06) | |
 
 ## 11. Running the bot (operator checks)
 

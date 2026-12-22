@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 226 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 228 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 

@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 370 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 376 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (226 cases, incl. AI cases A-01…A-22 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (228 cases, incl. AI cases A-01…A-24 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -75,3 +75,6 @@ Automated part done 2026-12-22 (363 passing). Live: X-04 (with the **Why?** chec
 
 ## DEV-05 test gate
 Automated part done 2026-12-22 (370 passing). Live: W-22 and W-23 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-SEC-20…22. Operations: sessions are in the `web_session` table; `delete from web_session where user_id = <id>` signs that person out everywhere.
+
+## DEV-06 test gate
+Automated part done 2026-12-22 (376 passing). Live with a writer key: A-19, A-23 and A-24 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-AI-01…08.

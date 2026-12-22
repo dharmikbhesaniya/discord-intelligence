@@ -160,7 +160,8 @@ How:
   - the rules are unsure (confidence < 0.7).
   The answer (kind, urgency 0–3, actionability 0–3, confidence) refines the rules' result; topics stay rule-based, and an incident the rules were fairly sure about stays an incident. It travels in the same Jev call as match by meaning (one call per message at most). Without a Jev key the rules decide alone; Claude or ChatGPT never decide. Details and the other AI jobs: §2.17.
 - **AI safeguards:**
-  - The model receives redacted text only: no ids, mentions, emails or secrets, at most 1,000 characters.
+  - The model receives redacted text only: no ids, mentions, typed @handles, emails, phone numbers, secrets or tokens (API keys, bearer tokens, private keys, `password=`/`token=` values); links are cut down to their host; at most 1,000 characters (DEV-06).
+  - AI summaries are kept in memory no longer than the server keeps message text, and are dropped at once when the message is deleted or the server purged (DEV-06).
   - Answers must fit a closed schema and are checked again before use.
   - Timeout 3 s (configurable); at most 60 calls per minute per server for each AI job, and daily ceilings across all servers (Jev 3000 + 1000 close calls, writer 300; then rules alone until 00:00 UTC).
   - A circuit breaker per provider opens on repeated failures; on any failure the rules decide.
@@ -325,7 +326,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 226 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 228 manual cases.
 
 ---
 
@@ -394,3 +395,6 @@ Admin-approved sharing (§2.9) now reveals only the kind of message, the channel
 
 ## DEV-05: web sessions can be revoked (2026-12-22)
 Signing out of the web dashboard now ends the session on the server: a copied or stolen cookie stops working at once, not after 7 days (risk R12). The cookie is a random token and carries no user id, name or expiry. Membership and Manage Server were already checked live on every request; tests now pin that, plus another member's notifications staying out of reach and forged sign-in states being refused. After this update everyone has to sign in to the dashboard once again.
+
+## DEV-06: stricter AI redaction and a summary cache that forgets (2026-12-22)
+Before anything goes to an AI service the bot now also removes typed `@handles`, phone numbers, Stripe-style and GitHub fine-grained keys, Google API keys, bearer tokens, private-key blocks and `…_token=`/`client_secret=` values, and cuts every link down to its host (no user, password, path or query). Dates, times, error codes and versions stay, so understanding isn't hurt. AI summaries are no longer kept indefinitely: they last only as long as the server keeps message text, and go at once when the message is deleted or the bot leaves the server. Turning AI off stops every call and every cached summary at once.

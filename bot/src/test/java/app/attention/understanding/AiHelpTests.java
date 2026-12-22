@@ -414,6 +414,66 @@ class AiHelpTests {
 		assertThat(dms.recipients()).doesNotContain(backend);
 	}
 
+	@Autowired org.springframework.context.ApplicationEventPublisher events;
+
+	void summaryAnswer() {
+		writer.answers.put("summary", a -> "{\"summary\":\"Redis outage, checkout failing, rollback in progress.\"}");
+	}
+
+	/** DEV-06: a summary is derived from the message text, so it goes when the message is deleted. */
+	@Test
+	void aSummaryIsDroppedWhenItsMessageIsDeleted_DEV06() {
+		allowAi();
+		summaryAnswer();
+		assist.summarize(g.guildId, 501, LONG_OUTAGE);
+		events.publishEvent(new app.attention.events.MessageDeleted(g.guildId, 501));
+		assist.summarize(g.guildId, 501, LONG_OUTAGE);
+		assertThat(writer.asks("summary")).as("not served from the cache after the delete").hasSize(2);
+	}
+
+	/** DEV-06: a summary is dropped when the bot leaves (and purges) the server. */
+	@Test
+	void summariesAreDroppedWhenTheServerIsPurged_DEV06() {
+		allowAi();
+		summaryAnswer();
+		assist.summarize(g.guildId, 502, LONG_OUTAGE);
+		events.publishEvent(new app.attention.guild.GuildPurged(g.guildId));
+		assist.summarize(g.guildId, 502, LONG_OUTAGE);
+		assertThat(writer.asks("summary")).hasSize(2);
+	}
+
+	/** DEV-06: a summary is kept no longer than the server keeps message text (here 0 hours: not kept at all). */
+	@Test
+	void aSummaryIsNotKeptLongerThanTheServersTextRetention_DEV06() {
+		allowAi();
+		summaryAnswer();
+		guilds.setRetention(g.guildId, 1, guilds.policy(g.guildId).version(), 30, 0);
+		assist.summarize(g.guildId, 503, LONG_OUTAGE);
+		assist.summarize(g.guildId, 503, LONG_OUTAGE);
+		assertThat(writer.asks("summary")).hasSize(2);
+	}
+
+	/** DEV-06 (R-AI-03): once the admin turns AI off, nothing is sent and no earlier summary is shown. */
+	@Test
+	void turningAiOffStopsSummariesAtOnce_DEV06() {
+		allowAi();
+		summaryAnswer();
+		assertThat(assist.summarize(g.guildId, 505, LONG_OUTAGE)).isPresent();
+		guilds.setAllowModel(g.guildId, 1, guilds.policy(g.guildId).version(), false);
+		assertThat(assist.summarize(g.guildId, 506, LONG_OUTAGE + " Second report.")).isEmpty();
+		assertThat(assist.summarize(g.guildId, 505, LONG_OUTAGE)).as("not even from the cache").isEmpty();
+		assertThat(writer.asks("summary")).hasSize(1);
+	}
+
+	@Test
+	void aSummaryIsReusedWhileTheTextIsKept_DEV06() {
+		allowAi();
+		summaryAnswer();
+		assertThat(assist.summarize(g.guildId, 504, LONG_OUTAGE)).isPresent();
+		assertThat(assist.summarize(g.guildId, 504, LONG_OUTAGE)).isPresent();
+		assertThat(writer.asks("summary")).as("still one call per message").hasSize(1);
+	}
+
 	@Test
 	void shortMessagesAndSharedAlertsGetNoSummary_P64() {
 		allowAi();
