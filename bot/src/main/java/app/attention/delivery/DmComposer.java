@@ -39,8 +39,10 @@ final class DmComposer {
 		String headline = jumpUrl == null ? "**" + label + "**" : "**[" + label + "](<" + jumpUrl + ">)**";
 		String why = explain(reasons);
 		String inShort = summary == null || summary.isBlank() ? "" : "✨ **In short (AI):** " + summary + "\n";
-		return "%s %s in %s · %s\n%s%s\n-# Why you're seeing this: %s"
-				.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort, preview, why);
+		String facts = app.attention.text.FactExtractor.extract(text).line();                 // DEV-10, as written
+		return "%s %s in %s · %s\n%s%s%s\n-# Why you're seeing this: %s"
+				.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort, preview,
+						facts.isEmpty() ? "" : "\n" + facts, why);
 	}
 
 	/** Each quoted line is a link to the message; brackets are replaced so member text can't break or fake the link. */

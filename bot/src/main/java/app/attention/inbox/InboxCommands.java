@@ -114,7 +114,7 @@ class WhyCommand implements SubcommandContributor {
 		Optional<DecisionView> d = decisions.latestFor(event.getUser().getIdLong(), messageId)
 				.filter(x -> x.guildId() == event.getGuild().getIdLong())
 				.filter(x -> inbox.visibleItem(x).isPresent());                   // auth #3: never explain what you can't see
-		event.reply(d.map(Explanations::explain).orElse(
+		event.reply(d.map(inbox::explain).orElse(
 				"I have no decision about that message for you. Either it didn't match your settings, it was in a channel the bot doesn't read, or it's older than your server's retention."))
 				.setEphemeral(true).queue();
 	}

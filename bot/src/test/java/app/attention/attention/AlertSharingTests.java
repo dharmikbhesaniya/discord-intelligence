@@ -129,6 +129,15 @@ class AlertSharingTests {
 				.doesNotContain("checkout");
 	}
 
+	/** DEV-10: "Why?" shows the message's key facts to members who can open it, never to a shared-alert member. */
+	@Test
+	void whyShowsKeyFactsOnlyToMembersWhoCanOpenTheMessage_DEV10() {
+		guilds.addShare(g.guildId, 1, g.channel("devops"), pmRole);
+		long msg = post("devops", OUTAGE + "; maintenance moved from 3pm to 5pm UTC");
+		assertThat(inbox.explain(decisionOf(msg, g.member("p-devops")))).contains("📌 Moved: 3pm → 5pm UTC");
+		assertThat(inbox.explain(decisionOf(msg, pm))).doesNotContain("📌").doesNotContain("3pm");
+	}
+
 	/** DEV-04: a private thread is narrower than its channel; sharing the channel doesn't share it. */
 	@Test
 	void privateThreadsInASharedChannelAreNotShared_DEV04() {

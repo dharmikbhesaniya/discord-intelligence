@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 414 automated tests on a real database; contract cross-checked in two languages; 232-case manual plan |
+| **Well tested** | 433 automated tests on a real database; contract cross-checked in two languages; 234-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [232 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [234 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 232 live scenarios (including the AI cases A-01…A-24 if AI will be used);
+- run the 234 live scenarios (including the AI cases A-01…A-24 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -121,3 +121,6 @@ Resolution is judged by English word rules, so other languages, sarcasm ("great,
 
 ## DEV-09 remaining limitations
 Incidents are told apart by words, so two reports about the same outage that share no specific name ("Redis down" then "checkout broken") become two incidents (two DMs), and two different outages that share a name ("checkout") still merge. Unknown generic words can also cause a match. Cluster states remain OPEN/ESCALATED/RESOLVED. A cross-posted incident still shares one state across channels (one DM per event; a fix in one copy resolves both). Open finding P71: "still down" follow-ups are classified OTHER, so they neither join nor alert.
+
+## DEV-10 remaining limitations
+Facts come from English patterns: other wording ("let's do Friday instead", "sync shifted an hour"), other languages and unusual date formats are missed, and a pattern can occasionally pick the wrong time when a message names several. Owners are taken only from explicit wording ("X owns", "owner:", "assigned to"), not from mentions. Facts aren't stored or used for reminders, and the digest doesn't show them yet. R-LANG-07 (two outages named in one message) relies on DEV-09's incident names; no separate fact for it.

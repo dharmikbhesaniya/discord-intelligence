@@ -683,3 +683,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** full `./mvnw test` → **414 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-16, I-17; R-CTX-10…15).
 - **Pros / cons / limits:** word-based identity — two messages about one outage with no shared name become two incidents (two DMs); two outages sharing a name still merge. No explicit suspected/confirmed/reopened states; cross-posts still share one state. P71 open.
 - **Status:** committed `5753ea0` on `feature/capability-improvements`, merged into `main` and pushed (2026-12-23). Open: live I-16, I-17 and R-CTX-10…15; P71.
+
+### W-41 · 2026-12-23 · DEV-10: key facts in DMs and Why?
+- **Request:** "start working on DEV-10"; asked how facts should be used, the owner chose **show them in DMs and Why?**.
+- **Situation:** messages' facts (deadlines, meeting times, changes, owners) were only used indirectly (deadline kind, time proximity raising urgency); members had to read the quote to find them, and an ambiguous "at 5" looked as precise as "Friday 5pm IST".
+- **Use case:** a member sees at a glance what is due or what changed, and when the message leaves something open (day, am/pm, time zone) the bot says so instead of guessing.
+- **Steps taken:**
+  - Tests first: `FactExtractorTests` (R-LANG-01 moved meeting, 02 deadline with time zone, 03 ambiguous "at 5", 05 explicit owner and action item, 06 postponed release with old date invalid, cancellation; 6 messages from which nothing may be invented; no pings) and `DmComposerTests.aDmShowsTheKeyFacts_DEV10` failed against an empty extractor; `AlertSharingTests.whyShowsKeyFactsOnlyToMembersWhoCanOpenTheMessage_DEV10` failed.
+  - New `text.MessageFacts` and `text.FactExtractor` (pattern-based, facts kept as written, notes for what a stated time lacks). `DmComposer.compose` shows `📌` facts after the quote (not `composeShared`). `InboxService.explain` appends them only when the member can open the message; the Discord **Why?** button and `/attention why` now use it (web already did).
+  - Guards for behaviour that already worked: R-LANG-04 (request to someone else: bystander DIGEST, the person asked SUPPRESS) and R-LANG-08 (past report not urgent).
+  - Docs: chapters 02 (§2.10 DM layout, §2.11, DEV-10), 04, 05, 06, 08, 10; change log; live cases U-47, F-15 (checklist 232 → 234); test counts 414 → 433.
+- **Output:** e.g. *📌 Deadline: Friday 5pm IST*; *📌 Moved: 3pm → 5pm IST tomorrow*; *📌 Postponed to: next week (earlier date no longer valid)*; *📌 Owner: C · Action: C owns Redis config*; *📌 Deadline: at 5 (day not stated, am/pm not stated, time zone not stated)*.
+- **Scenarios covered:** R-LANG-01…06 and 08 (07 relies on DEV-09); plain messages show nothing; "by the way", "fixed 3 bugs today" and requests produce no facts; facts never ping; shared alerts never show facts (DM or Why?).
+- **Verification:** full `./mvnw test` → **433 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (U-47, F-15; R-LANG-01…08).
+- **Pros / cons / limits:** visible value with no guessing; English patterns only, can miss other phrasings or pick the wrong of several times; owners only from explicit wording; facts not stored, no reminders, not in the digest yet. P71 still open.
+- **Status:** committed `076ab9f` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-47, F-15 and R-LANG-01…08; P71.

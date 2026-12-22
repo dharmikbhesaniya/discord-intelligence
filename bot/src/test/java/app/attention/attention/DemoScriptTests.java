@@ -111,4 +111,11 @@ class DemoScriptTests {
 		assertThat(scene("design", "p-pm", "Workshop on Kubernetes basics next week, sign up if you want a seat", List.of()))
 				.doesNotContainKey("p-designer");
 	}
+
+	/** DEV-10 (R-LANG-04): a request addressed to one person isn't urgent for a bystander who watches the topic. */
+	@Test
+	void aRequestToSomeoneElseDoesntInterruptBystanders_R_LANG_04() {
+		Map<String, String> out = scene("backend", "p-pm", "@p-devops can you review the API PR before EOD?", List.of("p-devops"));
+		assertThat(out.get("p-backend")).as("p-backend watches api but wasn't asked").isNotEqualTo("IMMEDIATE");
+	}
 }
