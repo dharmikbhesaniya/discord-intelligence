@@ -608,4 +608,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** keyword / rule / own kind / meaning / mention matches on hidden text (new rows and older rows); share removed; role lost (same check); private, public and unknown threads; @everyone refusal, admin-only commands, audit and off-by-default were already in place and unchanged.
 - **Verification:** each new test seen failing first (one by switching its filter off), then passing. Full `./mvnw test` → **363 tests, 0 failures, 1 skipped**; `ModularityTests` pass; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (X-04, X-08, X-09; R-SEC-16…19).
 - **Pros / cons / limits:** closes a content leak with one rule used everywhere. By design a shared alert still reveals the kind, channel and the member's matching topics (P64). Delivered DMs can't be recalled. Threads the bot can't look up are not shared (safe side).
-- **Status:** not committed.
+- **Status:** committed `7de0107` on `feature/capability-improvements`, merged into `main` and pushed. Open: live X-04, X-08, X-09 and R-SEC-16…19.
