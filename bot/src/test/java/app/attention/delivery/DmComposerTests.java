@@ -52,4 +52,20 @@ class DmComposerTests {
 		assertThat(DmComposer.explain(java.util.List.of("SCORE_DIGEST", "AI_CLOSE_CALL_UP", "KEYWORD:design review", "MEANING:Customer complaints")))
 				.isEqualTo("Jev judged it needs your attention now, keyword “design review”, it's about “Customer complaints” (matched by Jev)");
 	}
+
+	/** DEV-10: a DM shows the key facts of the message, as written. */
+	@org.junit.jupiter.api.Test
+	void aDmShowsTheKeyFacts_DEV10() {
+		String dm = DmComposer.compose("DEADLINE", "Acme", 1, null, "Deadline Friday 5pm IST, submit the design file.", java.util.List.of("EVENT_TYPE:DEADLINE"));
+		org.assertj.core.api.Assertions.assertThat(dm).contains("📌 Deadline: Friday 5pm IST");
+		String plain = DmComposer.compose("INCIDENT", "Acme", 1, null, "Production Redis is down", java.util.List.of("EVENT_TYPE:INCIDENT"));
+		org.assertj.core.api.Assertions.assertThat(plain).doesNotContain("📌");
+	}
+
+	/** DEV-10 + DEV-04: a shared alert never shows facts (they come from text the member can't open). */
+	@org.junit.jupiter.api.Test
+	void aSharedAlertShowsNoFacts_DEV10() {
+		org.assertj.core.api.Assertions.assertThat(DmComposer.composeShared("DEADLINE", "Acme", "hr-private",
+				java.util.List.of("SHARED_ALERT:1", "EVENT_TYPE:DEADLINE"))).doesNotContain("📌");
+	}
 }

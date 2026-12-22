@@ -198,6 +198,7 @@ Go back to B's baseline before each subsection.
 | U-44 | baseline (B doesn't follow *Security alerts*) | `Security notice: a test API token was leaked in a public repo. Rotate your tokens today #1` | **no DM**; in the digest, **Why?** says *topic api*. Then tick **Security alerts** in `/attention events` and repost (`#2`): **DM**, and **Why?** adds *you follow Security alerts* | |
 | U-45 | B follows **Security alerts** | `Watch out for a phishing DM pretending to be a moderator asking for your 2FA codes #1` | **no DM**; in the inbox with *you follow Security alerts*. A followed kind on its own pushes only critical alerts, and this message matches none of B's topics. Untick **Security alerts** and repost (`#2`): **nothing** | |
 | U-46 | `/attention events` → **Add your own kind…** named `Deadlines` | — | refused: *“Deadlines” is already a built-in kind of message — tick it instead.* | |
+| U-47 | B follows **Deadlines** and has the always keyword `design file` | `Deadline Friday 5pm IST, submit the design file #1`, then `Deadline at 5 for the design file #2` | DM #1 shows *📌 Deadline: Friday 5pm IST*; DM #2 shows *📌 Deadline: at 5 (day not stated, am/pm not stated, time zone not stated)* — nothing guessed (DEV-10) | |
 
 ### 3.6 Delivery mode, quiet hours, limits (`/attention notifications`)
 
@@ -321,6 +322,7 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | F-12 | B has more than 8 items in the last 7 days; `/attention inbox` | 8 per page; **Older ▶** and **◀ Newer** page through them | |
 | F-13 | B lost access to the channel of a DM (remove `team-a` after a DM from #restricted-1); click **Why?** on that DM | *That message is no longer available to you.* | |
 | F-14 | after `/attention forget` (U-03), click **Useful** on a DM B got earlier | *This notification no longer exists (it may have expired or been deleted).* | |
+| F-15 | on a DM for `Meeting moved from 3pm to 5pm IST tomorrow` click **Why?**, then `/attention why <link>` | both end with *📌 Moved: 3pm → 5pm IST tomorrow*; for a shared alert (X-02) **Why?** shows no 📌 line (DEV-10) | |
 
 ---
 

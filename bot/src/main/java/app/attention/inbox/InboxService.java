@@ -91,7 +91,9 @@ public class InboxService {
 
 	/** Plain-language explanation of one decision (reusing the same rules as /attention why and DM Why?). */
 	public String explain(DecisionView d) {
-		return Explanations.explain(d);
+		// DEV-10: the message's key facts, as written — only for members who can open it (never a shared alert, DEV-04).
+		String facts = visibleItem(d).map(i -> app.attention.text.FactExtractor.extract(i.message().text()).line()).orElse("");
+		return Explanations.explain(d) + (facts.isEmpty() ? "" : "\n" + facts);
 	}
 
 	static String line(Item i) {

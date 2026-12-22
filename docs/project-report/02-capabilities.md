@@ -242,7 +242,8 @@ Reference: 39 hand-written decision cases that the Java code and an independent 
 **DM layout:**
 - Line 1: an icon by kind, the **kind as a link to the exact message**, the channel and the server.
 - Line 2: the message text quoted, up to 200 characters, also linked to the message. Mentions are neutralised and brackets replaced, so it can't ping anyone or inject a link.
-- Line 3: *Why you're seeing this: …*
+- Line 3 (DEV-10, only when the message states them): **📌 key facts, as written** — *Deadline*, *When*, *Moved: old → new*, *Postponed to*, *Cancelled*, an explicit *Owner* and *Action* — with what a stated time leaves open, e.g. *📌 Deadline: at 5 (day not stated, am/pm not stated, time zone not stated)*. Nothing is guessed or converted. Never in a shared alert.
+- Then: *Why you're seeing this: …*
 - Buttons: **Open message**, **Useful**, **Not useful**, **Why?**
 
 **Send-time checks** (the item is cancelled with a reason if any fails):
@@ -269,7 +270,7 @@ Reference: 39 hand-written decision cases that the Java code and an independent 
 
 - **Daily digest:** one DM a day at the member's local time with their *digest* items. Deleted items, and items from channels they can no longer see, are left out.
 - **`/attention inbox`:** the last 7 days, newest first, 8 per page, with links. Every item is re-checked for access when shown.
-- **`/attention why <message link>`** and the **Why?** button explain a decision: what matched (topic, keyword, rule, channel, kind, mention) and why it was or wasn't pushed (e.g. *it arrived during your quiet hours*).
+- **`/attention why <message link>`** and the **Why?** button (Discord and web) explain a decision, ending with the message's 📌 key facts when the member can open it (DEV-10): what matched (topic, keyword, rule, channel, kind, mention) and why it was or wasn't pushed (e.g. *it arrived during your quiet hours*).
 
 ---
 
@@ -328,7 +329,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 232 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 234 manual cases.
 
 ---
 
@@ -406,3 +407,6 @@ Before, any message in an incident's conversation containing *fixed, resolved, r
 
 ## DEV-09: telling incidents apart (2026-12-22)
 Before, every incident or security alert in a channel within an hour joined one incident: a second, unrelated outage could be swallowed as "already notified", and fixing the first closed it too. Now incidents are told apart by the specific names they mention. Also: denials no longer count as people confirming a suspected incident, an edit of the original report after the fix doesn't reopen it, and neither does an older report caught up after downtime.
+
+## DEV-10: key facts in DMs and Why? (2026-12-23)
+DMs and **Why?** now show a short 📌 line with the facts a message states — a deadline, a meeting time, a time that moved (old → new), a postponement or cancellation, an explicit owner or action item — exactly as written. When a time leaves something open, the line says so ("time zone not stated", "day not stated", "am/pm not stated"); the bot never fills in a date, time or time zone. Members who reach a message only through admin sharing never see facts from it.

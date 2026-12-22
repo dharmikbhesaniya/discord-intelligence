@@ -61,7 +61,7 @@ class FeedbackButtons implements ComponentHandler {
 					.setEphemeral(true).queue();
 		}
 		else if (action.equals("why")) {
-			reply(event, inbox.explainable(d) ? Explanations.explain(d) : "That message is no longer available to you.");
+			reply(event, inbox.explainable(d) ? inbox.explain(d) : "That message is no longer available to you.");
 		}
 		else if (action.startsWith("apply_")) {
 			FeedbackService.Reason reason = FeedbackService.Reason.valueOf(action.substring("apply_".length()));
