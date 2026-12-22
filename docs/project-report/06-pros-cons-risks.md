@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 363 automated tests on a real database; contract cross-checked in two languages; 224-case manual plan |
+| **Well tested** | 370 automated tests on a real database; contract cross-checked in two languages; 226-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,11 +58,11 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [224 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [226 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Reset it** in the Developer Portal |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
-| R12 | Web sessions can't be revoked on the server: signing out clears the cookie, but a copied cookie stays valid until it expires (7 days) | Accepted for now; follow-up: server-side session list or shorter lifetime (`WEB_SESSION_TTL_HOURS`) |
+| R12 | ~~Web sessions can't be revoked on the server~~ | **Fixed 2026-12-22 (DEV-05):** sessions are stored on the server by a hash of a random cookie token; sign-out and expiry end them for every copy of the cookie |
 | R13 | The web dashboard is public on port 8080 | Run behind HTTPS with `WEB_SECURE_COOKIES=true`; OAuth redirect URL must match exactly; health and metrics are on private port 8081 |
 | R15 | The Anthropic SDK (P68) added 18 runtime libraries that haven't been vulnerability-scanned yet | Open: run the OSV scan before the next release |
 | R16 | AI answers are probabilistic: a wrong meaning match, close call or summary | Meaning matches only reach the inbox/digest and say *matched by Jev*; a close call moves one step at most, says *Jev judged…*, and is never applied against an outage, a mention, quiet hours, caps or delivery mode; summaries are labelled AI and shown above the original text; drafts are reviewed |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 224 live scenarios (including the AI cases A-01…A-22 if AI will be used);
+- run the 226 live scenarios (including the AI cases A-01…A-22 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -106,3 +106,6 @@ Context is now limited to one place, but the incident itself is still shared acr
 
 ## DEV-04 remaining limitations
 A shared alert still reveals, by design (P64), that an urgent message of a given kind was posted in a named channel, and which of the member's topics it matched. That is the agreed minimum; an admin who finds even the topic too much should not share that channel. A DM already delivered can't be recalled after sharing is removed. In threads the bot can't look up (e.g. archived), nothing is shared.
+
+## DEV-05 remaining limitations
+There is no "sign out everywhere" button yet (each browser signs out on its own; an operator can delete a user's rows from `web_session`). The server list shown on the dashboard is the one Discord reported at sign-in; access itself is always checked live. Deploying this change signs everyone out once.
