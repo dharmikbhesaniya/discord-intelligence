@@ -86,6 +86,12 @@ class DemoMemberAccess implements MemberAccess {
 	}
 
 	@Override
+	public Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
+		if (threadId != null || !CHANNEL_NAMES.containsKey(channelId)) return Optional.empty();
+		return Optional.of(channelId == CH_EXEC_PRIVATE || channelId == CH_RESTRICTED || channelId == CH_ROADMAP);
+	}
+
+	@Override
 	public Optional<String> channelName(long guildId, long channelId) {
 		return Optional.ofNullable(CHANNEL_NAMES.get(channelId));
 	}

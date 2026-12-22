@@ -37,6 +37,11 @@ public class SwitchableAccess implements MemberAccess {
 	}
 
 	@Override
+	public java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
+		return fixture.sourcePrivate(guildId, channelId, threadId);
+	}
+
+	@Override
 	public Set<Long> roleIds(long guildId, long userId) {
 		return new HashSet<>(fixture.roleIds(guildId, userId));
 	}

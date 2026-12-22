@@ -140,6 +140,7 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | S-16 | as in S-10, with `/admin topics` and `/admin share` | — | both refused: *You need the Manage Server permission* | |
 | S-17 | `/admin topics action:add or update name:api words:endpoint` | — | refused: *`api` is already a built-in topic.* `/admin topics action:list` lists only the server's own topics | |
 | S-18 | kick the bot from the server; post M-CRIT; then re-invite the bot (same invite link) within the retention period | — | while it's out: **nothing**, and the operator SQL `select status, removed_at from guild` shows `REMOVED`. After the re-invite: `ACTIVE` again, `/admin status` shows the earlier settings and opted-in count, and M-CRIT `#2` gives B a **DM**. The bot gets a new role, so add it back to `restricted` before section 1 | |
+| S-19 | **Read all channels** + **Skip private channels**. A creates a **private thread** in #general (a public channel) and adds B | M-CRIT in that private thread | **nothing**: a private thread counts as private even under a public channel (DEV-02). Then **Also read private channels** and post M-CRIT `#2` there: **DM** | |
 
 ---
 

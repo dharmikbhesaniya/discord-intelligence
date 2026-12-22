@@ -148,3 +148,9 @@ Rules first, AI second, and only where the rules are unsure. Every AI call goes 
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | local | PostgreSQL |
 | delivery: global per second / per member seconds / attempts / concurrency | 30 / 5 / 5 / 8 | dispatcher limits |
 | model: timeout / min rule confidence / calls per minute per server and feature | 3 s (`ATTENTION_MODEL_TIMEOUT`) / 0.7 / 60 (`ATTENTION_MODEL_CALLS_PER_MINUTE`); drafts wait up to 10 s | AI limits |
+
+## DEV-01 implementation note (development branch)
+The dispatcher re-reads the journal revision and outbox/cluster state, re-applies guild scope and recipient eligibility after enrichment, then refreshes the primary and combined messages before composing. The digest prepares summaries separately from the final recipient-visible list and validates that its source text has not changed before reuse. Source privacy comes from JDA's current channel/thread cache, with unknown treated as private for skip-private mode. Historical inbox semantics are unchanged. No infrastructure changes.
+
+## DEV-02 implementation note
+MessageMapper privacy classification checks the ThreadChannel's own public/private flag first, then the parent permission; parent ID remains the source-policy key. This avoids interpreting private threads as public solely from their parent. Backfill remains limited to its previous channels; no additional source coverage introduced.

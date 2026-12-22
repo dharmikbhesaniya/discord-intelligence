@@ -387,6 +387,34 @@ class AiHelpTests {
 	}
 
 	@Test
+	void permissionRevokedDuringAiSummaryPreventsDelivery() {
+		allowAi();
+		long backend = g.member("p-backend");
+		writer.answers.put("summary", a -> {
+			access.revoke(backend);
+			return "{\"summary\":\"Redis outage, rollback in progress.\"}";
+		});
+		post("incidents", LONG_OUTAGE);
+		dispatcher.dispatchOnce();
+		assertThat(writer.asks("summary")).isNotEmpty();
+		assertThat(dms.recipients()).doesNotContain(backend);
+	}
+
+	@Test
+	void quietModeChangedDuringAiSummaryPreventsDelivery() {
+		allowAi();
+		long backend = g.member("p-backend");
+		writer.answers.put("summary", a -> {
+			enrollments.setDeliveryMode(g.guildId, backend, app.attention.enrollment.Enrollment.DeliveryMode.QUIET);
+			return "{\"summary\":\"Redis outage, rollback in progress.\"}";
+		});
+		post("incidents", LONG_OUTAGE);
+		dispatcher.dispatchOnce();
+		assertThat(writer.asks("summary")).isNotEmpty();
+		assertThat(dms.recipients()).doesNotContain(backend);
+	}
+
+	@Test
 	void shortMessagesAndSharedAlertsGetNoSummary_P64() {
 		allowAi();
 		writer.answers.put("summary", a -> "{\"summary\":\"Redis outage, rollback in progress.\"}");

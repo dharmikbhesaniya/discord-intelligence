@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 220 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 221 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -256,3 +256,9 @@ Each scenario gives the **situation**, the **steps**, the **output** and the **e
 - **Output:** that job stops until 00:00 UTC and the rules work alone; the other jobs keep their own ceilings; one warning in the log; `attention.model.calls{result=DAILY_LIMIT}` and `attention.model.tokens` show it in Grafana.
 - **Evidence:** `ModelGateTests.dailyLimitStopsOnlyThatJobUntilTheNextUtcDay`, `aFailedCallStillCountsAgainstTheDailyLimit`, `tokensAreCountedPerProviderAndDirection`.
 
+
+## UC-39 — Permission changes during notification preparation (DEV-01)
+A member who loses access or switches to Quiet while the AI writer prepares a summary should receive neither the original nor the derived text. Other eligible recipients remain independent. A digest must obey the current guild DM policy. Scripted regression cases have been added; execution is pending.
+
+## UC-40 — Public parent, private discussion (DEV-02)
+A private thread inside a public team channel should not be collected when the administrator chooses all channels with skip-private enabled. Public threads in publicly visible channels remain eligible; restricted parents stay private. Explicitly enabled private sources still require correct user access. Regression cases authored; live validation pending.

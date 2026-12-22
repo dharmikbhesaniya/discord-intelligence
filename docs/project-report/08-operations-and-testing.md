@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 347 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 354 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (220 cases, incl. AI cases A-01…A-22 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (221 cases, incl. AI cases A-01…A-22 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -55,3 +55,14 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Watch AI use and spend | Prometheus `attention_model_calls_total{feature,result}` (features `understand`, `close_call`, `summary`, `rule_draft`; results OK, FAILED, BUDGET, BREAKER_OPEN, DAILY_LIMIT), `attention_model_tokens_total{provider,direction}` and `attention_model_breaker_open{provider}` |
 | Limited mode | `ATTENTION_MESSAGE_CONTENT_INTENT=false`, and turn the intent off in the portal |
 | Local UI preview (no Discord) | run with `--spring.profiles.active=demo --attention.discord.enabled=false --attention.web.dev-login-enabled=true`; sign in as `1001` (Owner), `1002` (Member), or `1003` (New Member) |
+
+
+## 8. New application-only manual functional test plan (2026-12-22)
+
+Use [Chapter 11](11-manual-functional-testing.md) for recipient-specific execution, test guilds, profiles, expected routes, regression targets and evidence recording. It retains the existing functional cases and excludes infrastructure/operator-only checks. No new live results are recorded by this documentation change.
+
+## DEV-01 test gate
+Run `cd bot && ./mvnw test` with Java 21, Maven dependencies and Docker/Testcontainers available. Run `python3 tools/check_contracts.py` from bot/. Execute Chapter 11's delivery and digest permission-race cases using synthetic content and separate accounts. Do not mark DEV-01 closed before verifying all relevant cases and remaining requirements. No deployment work. Automated part done 2026-12-22 (354 passing, W-33).
+
+## DEV-02 test gate
+In a non-production Discord guild create public and private threads within a public parent, and public threads within a restricted parent. Use separate admin, invited and uninvited member accounts. Toggle all-channel skip-private and allow-private, verify journal and per-user output, edit a message and exercise Track this; compare actual results against Chapter 11. Run MessageMapperTests and ChannelScopeTests as part of the full Maven suite. No live results recorded. Automated part done 2026-12-22 (354 passing, W-33); live case S-19 in `bot/docs/live-test-scenarios.md`.

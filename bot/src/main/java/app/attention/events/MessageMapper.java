@@ -38,14 +38,16 @@ final class MessageMapper {
 				msg.getAttachments().size(), msg.getEmbeds().size(), msg.getStickers().size(), origin);
 	}
 
-	/** Private = @everyone can't see the channel; a thread counts as its parent channel. */
+	/** Private threads remain private even when @everyone can view their parent. */
 	static boolean isPrivate(Message msg) {
-		GuildChannel channel = msg.getChannel().getType().isThread() ? msg.getChannel().asThreadChannel().getParentChannel()
-				: (GuildChannel) msg.getChannel();
-		return isPrivate(channel);
+		return isPrivate(msg.getChannel().getType().isThread() ? msg.getChannel().asThreadChannel()
+				: (GuildChannel) msg.getChannel());
 	}
 
 	static boolean isPrivate(GuildChannel channel) {
+		if (channel instanceof ThreadChannel thread) {
+			return !thread.isPublic() || isPrivate(thread.getParentChannel());
+		}
 		return !channel.getGuild().getPublicRole().hasAccess(channel);
 	}
 

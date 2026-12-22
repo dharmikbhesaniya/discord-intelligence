@@ -50,6 +50,21 @@ class JdaMemberAccess implements MemberAccess {
 	}
 
 	@Override
+	public java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
+		JDA api = jda.getIfAvailable();
+		Guild guild = api == null ? null : api.getGuildById(guildId);
+		if (guild == null) return java.util.Optional.empty();
+		GuildChannel parent = guild.getGuildChannelById(channelId);
+		if (parent == null) return java.util.Optional.empty();
+		if (threadId != null) {
+			ThreadChannel thread = guild.getThreadChannelById(threadId);
+			if (thread == null || thread.getParentChannel().getIdLong() != channelId) return java.util.Optional.empty();
+			if (!thread.isPublic()) return java.util.Optional.of(true);
+		}
+		return java.util.Optional.of(!guild.getPublicRole().hasAccess(parent));
+	}
+
+	@Override
 	public Set<Long> roleIds(long guildId, long userId) {
 		JDA api = jda.getIfAvailable();
 		Guild guild = api == null ? null : api.getGuildById(guildId);

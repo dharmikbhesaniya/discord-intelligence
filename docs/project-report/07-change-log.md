@@ -63,3 +63,15 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V7 | channel scope (selected / all) |
 | V8 | server topics, alert sharing, shared DM kind |
 | V9 | members' own message kinds (`attention_rule` kind CUSTOM_KIND) |
+
+
+## Capability development and manual QA planning (2026-12-22)
+
+| Date | Commit | Change | Tests |
+|---|---|---|---|
+| 2026-12-22 | `f48f0f5` | Chapters 10–11: 31 prioritized application improvements, 463 manual test specifications (including previously documented functional scenarios), multi-user and three-guild recipient matrix, regression, evidence and acceptance gates. Infrastructure and deployment excluded. | Documentation only; no new live or automated test execution |
+
+| 2026-12-22 | `feb4c8d` | **DEV-01** additional delivery and digest eligibility checks, current source scope and revision, stale-summary prevention; three regression tests | 354 (verified in W-33) |
+
+| 2026-12-22 | `1e9ac48` | **DEV-02** correct private-thread source classification; four mapper/scope regressions | 354 (verified in W-33) |
+| 2026-12-22 | merge commit | Review of the branch (W-33): full suite, mutation check and load comparison run; report entries brought up to date; live case S-19 (private thread with *Skip private channels*); branch merged into `main` | 354 |

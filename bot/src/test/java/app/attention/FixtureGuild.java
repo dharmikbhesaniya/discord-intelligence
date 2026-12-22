@@ -84,6 +84,13 @@ public final class FixtureGuild implements MemberAccess {
 	}
 
 	@Override
+	public java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
+		Set<String> visible = channelRoles.get(channelId);
+		return guildId != this.guildId || visible == null || threadId != null ? java.util.Optional.empty()
+				: java.util.Optional.of(!visible.contains("@everyone"));
+	}
+
+	@Override
 	public Set<Long> roleIds(long guildId, long userId) {
 		Set<Long> out = new HashSet<>();
 		memberRoles.getOrDefault(userId, Set.of()).forEach(r -> out.add(roles.get(r)));

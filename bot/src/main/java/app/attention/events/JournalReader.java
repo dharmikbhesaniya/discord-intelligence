@@ -81,6 +81,12 @@ public class JournalReader {
 				.param(messageId).query(Boolean.class).single();
 	}
 
+	/** True only for the newest observed revision (including deletion revisions). */
+	public boolean isCurrentRevision(long messageId, int revision) {
+		return jdbc.sql("select max(revision) = ? from source_event where message_id = ?")
+				.params(revision, messageId).query(Boolean.class).optional().orElse(false);
+	}
+
 	private static List<Long> ids(JsonNode arr) {
 		List<Long> out = new ArrayList<>();
 		if (arr != null) {
