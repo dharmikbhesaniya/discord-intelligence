@@ -713,4 +713,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-LANG-09, 13, 16, 18 directly; 10–12, 14, 15, 17 checked against the classifier (sensible already, or via ready-made kinds); duplicate add; 10-kind limit (shared checks); opt-in.
 - **Verification:** understanding accuracy unchanged (golden 38/40 type; development 106/106; challenge 26/26, 20/20, 11/14). `npm run build` OK. Full `./mvnw test` → **439 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord and web (U-48, W-24; R-LANG-09…18).
 - **Pros / cons / limits:** low risk, no contract change, useful at once; word-based (common words like "grant" or "spam" can over-match for members who chose them); not new built-in classifier types; uses the member's 10-kind room.
-- **Status:** not committed.
+- **Status:** committed `9ddc9ba` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-48, W-24 and R-LANG-09…18.
