@@ -622,4 +622,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** sign-out, expiry, copied cookie, tampered/unknown token (no row → signed out), very long token (ignored), dev sessions still refused when dev sign-in is off, admin rights revoked mid-session, notification ids of other members, forged OAuth state, missing CSRF header (existing).
 - **Verification:** the 3 revocation tests failed before and pass after; full `./mvnw test` → **370 tests, 0 failures, 1 skipped**; `ModularityTests`, `DevLoginGuardTests` pass; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** a live browser (W-22, W-23; R-SEC-20…22).
 - **Pros / cons / limits:** one indexed lookup per web request. Deploying signs everyone out once. No "sign out everywhere" button (an operator can delete a user's rows). The server list is the one Discord reported at sign-in; access is still checked live.
-- **Status:** not committed.
+- **Status:** committed `9a1caeb` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-22, W-23 and R-SEC-20…22.
