@@ -117,6 +117,26 @@ class WebDashboardTests {
 		ownerCanManage = true;
 	}
 
+	/** DEV-11: the dashboard offers the ready-made kinds and adds one in a click. */
+	@Test
+	void memberAddsAReadyMadeKind_DEV11() throws Exception {
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		Cookie session = oauthSession(MEMBER_ID, List.of());
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk());
+		mvc.perform(get("/api/servers/{g}/member", GUILD_ID).cookie(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.kindPresets[?(@.key == 'jobs')].name").value("Job postings"));
+		mvc.perform(post("/api/servers/{g}/member/custom-kinds/presets/{k}", GUILD_ID, "jobs").cookie(session).header("X-Requested-With", "AttentionWeb"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.customKinds[0].name").value("Job postings"));
+		mvc.perform(post("/api/servers/{g}/member/custom-kinds/presets/{k}", GUILD_ID, "jobs").cookie(session).header("X-Requested-With", "AttentionWeb"))
+				.andExpect(status().isBadRequest());
+	}
+
 	/** DEV-05 (R12): signing out ends the session on the server, so a copy of the cookie stops working too. */
 	@Test
 	void signingOutRevokesACopiedSessionCookie_DEV05() throws Exception {

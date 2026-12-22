@@ -135,6 +135,12 @@ export const api = {
       body: JSON.stringify({ name, words }),
     }),
 
+  addPresetKind: (guildId: string, key: string) =>
+    request<MemberProfile>(
+      `/api/servers/${encodeURIComponent(guildId)}/member/custom-kinds/presets/${encodeURIComponent(key)}`,
+      { method: 'POST' }
+    ),
+
   removeCustomKind: (guildId: string, kindId: string) =>
     request<MemberProfile>(
       `/api/servers/${encodeURIComponent(guildId)}/member/custom-kinds/${encodeURIComponent(kindId)}`,

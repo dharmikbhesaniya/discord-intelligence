@@ -56,7 +56,7 @@ Members who never opted in are never considered, and their user ids are not even
 | Topics to watch / mute | `/attention topics` | 23 built-in topics (backend, api, redis, postgres, kubernetes, aws, deploy, ci, monitoring, security, frontend, design, ui, accessibility, release, roadmap, customer, community, moderation, hackathon, events, hiring, meeting), plus the server's own topics in two extra menus; up to 25 | Watched: the message counts as relevant (R = 0.8). Muted: **never** notified, beats everything |
 | Keywords | `/attention keywords` | *Watch* and *Always notify me for*; comma or line separated; 2–64 characters each; up to 100 | Watch: relevant, adds explicit strength 0.8. Always: **pushed right away** (except paused/muted/ignored) |
 | Channels | `/attention channels` | *Important* and *Ignored*, up to 25 each; only channels the member can see right now | Important: relevant (0.8) and explicit (0.6). Ignored: **never** notified |
-| Kinds of message | `/attention events` | Incidents & outages, Security alerts, Requests to me / reviews, Tasks & assignments, Deadlines, Decisions, Meetings & schedule changes, Releases & deploys, Announcements, Events, Questions, Discussions, Social chatter | Explicit strength 0.6. A critical incident or security alert in a followed kind counts as relevant even without a topic **Your own kinds (P67):** add a name and the words that mean it (e.g. *Customer complaints: refund, chargeback, angry customer*), up to 10, then follow or unfollow them like built-in kinds; a match counts as relevant (0.8) with explicit 0.6, and urgency decides DM, digest or inbox |
+| Kinds of message | `/attention events` | Incidents & outages, Security alerts, Requests to me / reviews, Tasks & assignments, Deadlines, Decisions, Meetings & schedule changes, Releases & deploys, Announcements, Events, Questions, Discussions, Social chatter | Explicit strength 0.6. A critical incident or security alert in a followed kind counts as relevant even without a topic **Your own kinds (P67):** add a name and the words that mean it (e.g. *Customer complaints: refund, chargeback, angry customer*), up to 10, then follow or unfollow them like built-in kinds. **Ready-made kinds (DEV-11):** add any of 12 in one click — Job postings, Internships, Scholarships & grants, Calls & opportunities, Hackathons & contests, Offers & discounts, Maintenance notices, Status updates, Meeting changes, Incident resolved, Moderation & safety, PR review requests — each becomes one of the member's own kinds (opt-in, editable, counts towards the 10); a match counts as relevant (0.8) with explicit 0.6, and urgency decides DM, digest or inbox |
 | Delivery mode | `/attention notifications` | **Immediate**; **Important only** (pushes only critical alerts and always keywords/rules); **Digest only** (one summary a day, except critical alerts); **Quiet** (never pushes; everything to the inbox) | See §2.8 |
 | Digest time, time zone | same | 24 h time, IANA zone (e.g. Asia/Kolkata) | One digest DM a day at that local time |
 | Quiet hours | same | e.g. `23:00-08:00`, overnight allowed, empty = none | Non-critical pushes wait for the digest |
@@ -139,7 +139,7 @@ For every message the bot works out:
 How:
 - **Rule-based classifier** with word lists (lexicons), including:
   - Plural folding ("deploys" = "deploy").
-  - Negative cues ("incident review", "drill" don't mean an incident).
+  - Negative cues ("incident review", "drill" don't mean an incident; training such as "security workshop on phishing education" isn't a security alert, DEV-11).
   - Emoji and symbol cues.
   - Time proximity ("in 20 minutes", "in a few minutes", "in half an hour", "starts now" raise urgency).
   - Precedence rules for requests that mention someone.
@@ -329,7 +329,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 234 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 236 manual cases.
 
 ---
 
@@ -342,7 +342,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - **Server list:** the servers where the bot is active and the person is a member (looked up only in the servers their Discord sign-in reports, so one dashboard load doesn't query every server the bot is in), plus invite cards for servers they manage that don't have the bot yet.
 - **Member Workspace (`/servers/:guildId/member`):**
   - Consent & opt-in onboarding, pause/resume, and permanent data deletion (**Forget My Data**).
-  - Topics (watch/mute with Mute-wins warning), Watch & Always-Notify keywords, visible channel overrides (`Important` / `Ignore`, filtered live to channels the member can view), and followed message kinds, plus the member's own kinds (name + words; tick to follow, trash icon to remove).
+  - Topics (watch/mute with Mute-wins warning), Watch & Always-Notify keywords, visible channel overrides (`Important` / `Ignore`, filtered live to channels the member can view), and followed message kinds, plus the member's own kinds (name + words; tick to follow, trash icon to remove) and one-click ready-made kinds (DEV-11).
   - Custom rules builder plus plain-language **Draft Rule** (`Describe in words`), delivery modes (`IMMEDIATE`, `IMPORTANT_ONLY`, `DIGEST_ONLY`, `QUIET`), digest time, quiet hours, IANA timezone, and hourly cap.
   - Paged 7-day private inbox with message preview (when retained), Discord jump links, **Why am I seeing this?** explanations, **Useful / Not useful** feedback, and explicit **Apply Change** suggestions.
 - **Server Owner / Manage Server Workspace (`/servers/:guildId/admin`):**
@@ -410,3 +410,6 @@ Before, every incident or security alert in a channel within an hour joined one 
 
 ## DEV-10: key facts in DMs and Why? (2026-12-23)
 DMs and **Why?** now show a short 📌 line with the facts a message states — a deadline, a meeting time, a time that moved (old → new), a postponement or cancellation, an explicit owner or action item — exactly as written. When a time leaves something open, the line says so ("time zone not stated", "day not stated", "am/pm not stated"); the bot never fills in a date, time or time zone. Members who reach a message only through admin sharing never see facts from it.
+
+## DEV-11: ready-made kinds of message (2026-12-23)
+Members can now follow kinds the bot didn't have — job postings, internships, scholarships, calls and opportunities, hackathons, offers, maintenance notices, status updates, meeting changes, resolved incidents, moderation and PR review requests — by adding a ready-made kind in one click in `/attention events` or on the web. Each becomes one of their own kinds, so it reaches only members who chose it and they can untick or remove it; the 14 built-in kinds are unchanged. Also fixed: a security training event ("Security team workshop on phishing education") was classified as an active security alert.

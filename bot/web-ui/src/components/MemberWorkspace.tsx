@@ -902,6 +902,38 @@ export function MemberWorkspace({
                   })}
                 </div>
 
+                {(() => {
+                  const have = new Set(customKinds.map((k) => k.name.toLowerCase()));
+                  const presets = (ws?.kindPresets ?? []).filter((p) => !have.has(p.name.toLowerCase()));
+                  return presets.length > 0 && customKinds.length < 10 ? (
+                    <div className="stack-sm">
+                      <p className="subtle">
+                        Ready-made kinds: add one in a click (you can untick or remove it later). Only you get it.
+                      </p>
+                      <div className="chip-grid">
+                        {presets.map((p) => (
+                          <button
+                            key={p.key}
+                            type="button"
+                            className="chip"
+                            title={p.words.join(', ')}
+                            disabled={busy}
+                            onClick={() =>
+                              handleAction(async () => {
+                                const updated = await api.addPresetKind(guildId, p.key);
+                                applyKinds(updated);
+                                onNotify('success', `Added “${p.name}”. You follow it now.`);
+                              })
+                            }
+                          >
+                            <Plus size={12} /> {p.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null;
+                })()}
+
                 <div className="stack-sm">
                   <p className="subtle">
                     Missing a kind? Add your own: a name and the words that mean it. A message with one of the words

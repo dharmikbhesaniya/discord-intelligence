@@ -128,6 +128,14 @@ export interface MemberWorkspace {
   eventTypeOptions: OptionItem[];
   deliveryModeOptions: OptionItem[];
   feedbackReasonOptions: OptionItem[];
+  /** DEV-11: ready-made kinds a member can add in one click. */
+  kindPresets: KindPreset[];
+}
+
+export interface KindPreset {
+  key: string;
+  name: string;
+  words: string[];
 }
 
 export interface TopicSaveResponse {

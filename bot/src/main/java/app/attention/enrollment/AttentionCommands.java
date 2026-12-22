@@ -196,6 +196,15 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 				reply(event, saved("Your own kinds you follow", profiles.profile(g, u).customKinds().stream()
 						.filter(k -> values.contains(k.id().toString())).map(app.attention.profile.CustomKind::name).toList()));
 			}
+			case "kind-preset" -> {
+				enrollments.requireEnrolled(g, u);
+				List<String> added = new ArrayList<>();
+				for (String key : values) {
+					added.add(profiles.addPresetKind(g, u, key).name());
+				}
+				reply(event, "Added and following: **" + String.join("**, **", added) + "**. Messages with their words now count like a kind you follow; "
+						+ "urgency decides DM, digest or inbox. Run `/attention events` to untick or remove them.");
+			}
 			case "kind-remove" -> {
 				enrollments.requireEnrolled(g, u);
 				boolean removed = profiles.removeCustomKind(g, u, java.util.UUID.fromString(values.iterator().next()));
@@ -350,7 +359,21 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 					.setRequiredRange(1, 1)
 					.build()));
 		}
-		if (p.customKinds().size() < app.attention.profile.CustomKind.MAX_PER_MEMBER) {
+		int room = app.attention.profile.CustomKind.MAX_PER_MEMBER - p.customKinds().size();
+		// DEV-11: ready-made kinds the member hasn't added yet (Discord allows 5 rows: this is the 4th at most).
+		java.util.Set<String> have = p.customKinds().stream().map(k -> k.name().toLowerCase(java.util.Locale.ROOT)).collect(Collectors.toSet());
+		List<SelectOption> presets = app.attention.profile.KindPresets.ALL.stream()
+				.filter(k -> !have.contains(k.name().toLowerCase(java.util.Locale.ROOT)))
+				.map(k -> SelectOption.of(k.name(), k.key()).withDescription(cut(String.join(", ", k.words()), 100)))
+				.toList();
+		if (room > 0 && !presets.isEmpty()) {
+			rows.add(ActionRow.of(StringSelectMenu.create(CustomId.of(PREFIX, "kind-preset"))
+					.setPlaceholder("Add a ready-made kind… (jobs, internships, hackathons…)")
+					.addOptions(presets)
+					.setRequiredRange(1, Math.min(room, presets.size()))
+					.build()));
+		}
+		if (room > 0) {
 			rows.add(ActionRow.of(Button.secondary(CustomId.of(PREFIX, "kind-add"), "Add your own kind…")));
 		}
 		return rows;

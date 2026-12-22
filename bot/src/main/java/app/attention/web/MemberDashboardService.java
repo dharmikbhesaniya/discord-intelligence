@@ -132,7 +132,8 @@ class MemberDashboardService {
 				String.valueOf(guildId), guildName, iconUrl, policy.intelligenceEnabled(), policy.allowDm(),
 				directory.runtimeInfo().limitedMode(), member.canManageServer(), EnrollmentService.CONSENT_VERSION,
 				CONSENT_NOTICE, toEnrollmentDto(enrollment), toProfileDto(profile), visible, topics.defaultIds(),
-				serverTopics, eventTypeOptions(), deliveryModeOptions(), feedbackReasonOptions());
+				serverTopics, eventTypeOptions(), deliveryModeOptions(), feedbackReasonOptions(),
+				app.attention.profile.KindPresets.ALL.stream().map(p -> new KindPresetDto(p.key(), p.name(), p.words())).toList());
 	}
 
 	EnrollmentDto optIn(WebSession session, long guildId, OptInRequest req) {
@@ -199,6 +200,13 @@ class MemberDashboardService {
 			req.customKindIds().forEach(raw -> follow.add(parseUuid(raw, "kind")));
 			profiles.setFollowedCustomKinds(guildId, session.userId(), follow);
 		}
+		return toProfileDto(profiles.profile(guildId, session.userId()));
+	}
+
+	ProfileDto addPresetKind(WebSession session, long guildId, String key) {
+		guard.requireMember(guildId, session.userId());
+		enrollments.requireEnrolled(guildId, session.userId());
+		profiles.addPresetKind(guildId, session.userId(), key);
 		return toProfileDto(profiles.profile(guildId, session.userId()));
 	}
 

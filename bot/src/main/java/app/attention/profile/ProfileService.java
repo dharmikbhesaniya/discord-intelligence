@@ -192,6 +192,13 @@ public class ProfileService {
 		return new CustomKind(id, name, phrases, true);
 	}
 
+	/** DEV-11: add one of the ready-made kinds as the member's own kind (same limits and checks as their own). */
+	@Transactional
+	public CustomKind addPresetKind(long guildId, long userId, String key) {
+		KindPresets.Preset p = KindPresets.find(key).orElseThrow(() -> new UserError("Unknown ready-made kind."));
+		return addCustomKind(guildId, userId, p.name(), String.join(", ", p.words()));
+	}
+
 	@Transactional
 	public boolean removeCustomKind(long guildId, long userId, java.util.UUID kindId) {
 		events.publishEvent(new ProfileChanged(guildId, userId));
