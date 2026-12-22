@@ -1,14 +1,14 @@
 package app.attention.web;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import app.attention.events.ComponentSigner;
 import jakarta.servlet.http.Cookie;
@@ -16,11 +16,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Signed {@code HttpOnly} session cookies backed by {@link ComponentSigner} (derived from {@code CONTENT_KEY})
- * plus server-side OAuth guild snapshots and CSRF verification for state-changing API requests.
+ * Web sessions (DEV-05): the {@code HttpOnly} cookie holds only a random token; the session lives in {@code web_session}
+ * under the token's SHA-256 hash, so signing out or expiry ends it for every copy of the cookie. Also: signed OAuth state
+ * and CSRF verification for state-changing API requests.
  */
 @Service
 class WebSessionService {
@@ -39,67 +43,72 @@ class WebSessionService {
 
 	private final ComponentSigner signer;
 	private final WebProperties properties;
+	private final JdbcClient jdbc;
+	private final JsonMapper json = JsonMapper.builder().build();
 	private final SecureRandom random = new SecureRandom();
-	private final Map<Long, List<OAuthGuild>> guildCache = new ConcurrentHashMap<>();
 
-	WebSessionService(ComponentSigner signer, WebProperties properties) {
+	WebSessionService(ComponentSigner signer, WebProperties properties, JdbcClient jdbc) {
 		this.signer = signer;
 		this.properties = properties;
+		this.jdbc = jdbc;
 	}
 
 	void createSession(HttpServletResponse response, long userId, String username, String avatarUrl,
 			boolean devSession, List<OAuthGuild> oauthGuilds) {
-		guildCache.put(userId, oauthGuilds == null ? List.of() : List.copyOf(oauthGuilds));
-		long exp = Instant.now().plus(Duration.ofHours(Math.max(1, properties.sessionTtlHours()))).getEpochSecond();
-		String safeName = Base64.getUrlEncoder().withoutPadding()
-				.encodeToString((username == null ? "Discord User" : username).getBytes(StandardCharsets.UTF_8));
-		String safeAvatar = Base64.getUrlEncoder().withoutPadding()
-				.encodeToString((avatarUrl == null ? "" : avatarUrl).getBytes(StandardCharsets.UTF_8));
-		String payload = userId + "|" + safeName + "|" + safeAvatar + "|" + (devSession ? "1" : "0") + "|" + exp;
-		String sig = signer.signWebToken(payload);
-		setCookie(response, SESSION_COOKIE, payload + "." + sig, Duration.ofHours(Math.max(1, properties.sessionTtlHours())));
+		byte[] bytes = new byte[32];
+		random.nextBytes(bytes);
+		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		Duration ttl = Duration.ofHours(Math.max(1, properties.sessionTtlHours()));
+		jdbc.sql("""
+				insert into web_session (token_hash, user_id, username, avatar_url, dev_session, oauth_guilds, expires_at)
+				values (?, ?, ?, ?, ?, cast(? as jsonb), ?)""")
+				.params(hash(token), userId, username == null ? "Discord User" : username, avatarUrl, devSession,
+						json.writeValueAsString(oauthGuilds == null ? List.of() : oauthGuilds),
+						java.sql.Timestamp.from(Instant.now().plus(ttl)))
+				.update();
+		setCookie(response, SESSION_COOKIE, token, ttl);
 	}
 
+	/** Signing out ends the session on the server: a copy of the cookie stops working too (R12). */
 	void clearSession(HttpServletRequest request, HttpServletResponse response) {
-		resolve(request).ifPresent(s -> guildCache.remove(s.userId()));
+		String token = cookieValue(request, SESSION_COOKIE);
+		if (token != null && !token.isBlank()) {
+			jdbc.sql("delete from web_session where token_hash = ?").param(hash(token)).update();
+		}
 		setCookie(response, SESSION_COOKIE, "", Duration.ZERO);
 	}
 
 	Optional<WebSession> resolve(HttpServletRequest request) {
-		String raw = cookieValue(request, SESSION_COOKIE);
-		if (raw == null || raw.isBlank()) {
+		String token = cookieValue(request, SESSION_COOKIE);
+		if (token == null || token.isBlank() || token.length() > 100) {
 			return Optional.empty();
 		}
-		int dot = raw.lastIndexOf('.');
-		if (dot <= 0) {
-			return Optional.empty();
-		}
-		String payload = raw.substring(0, dot);
-		String sig = raw.substring(dot + 1);
-		if (!signer.verifyWebToken(payload, sig)) {
-			return Optional.empty();
-		}
-		String[] parts = payload.split("\\|", -1);
-		if (parts.length != 5) {
-			return Optional.empty();
-		}
+		return jdbc.sql("""
+				select user_id, username, avatar_url, dev_session, oauth_guilds::text, expires_at
+				from web_session where token_hash = ? and expires_at > now()""")
+				.param(hash(token))
+				.query((rs, i) -> new WebSession(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
+						rs.getTimestamp(6).toInstant(), guilds(rs.getString(5))))
+				.optional()
+				.filter(s -> !s.devSession() || properties.devLoginEnabled());
+	}
+
+	/** Expired sessions are useless (resolve ignores them); remove them hourly so the table stays small. */
+	@Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT5M")
+	void purgeExpired() {
+		jdbc.sql("delete from web_session where expires_at <= now()").update();
+	}
+
+	private List<OAuthGuild> guilds(String raw) {
+		return List.of(json.readValue(raw, OAuthGuild[].class));
+	}
+
+	private static byte[] hash(String token) {
 		try {
-			long userId = Long.parseLong(parts[0]);
-			String username = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-			String avatarUrl = new String(Base64.getUrlDecoder().decode(parts[2]), StandardCharsets.UTF_8);
-			boolean devSession = "1".equals(parts[3]);
-			if (devSession && !properties.devLoginEnabled()) {
-				return Optional.empty();
-			}
-			Instant expiresAt = Instant.ofEpochSecond(Long.parseLong(parts[4]));
-			if (expiresAt.isBefore(Instant.now())) {
-				return Optional.empty();
-			}
-			return Optional.of(new WebSession(userId, username, avatarUrl.isEmpty() ? null : avatarUrl, devSession,
-					expiresAt, guildCache.getOrDefault(userId, List.of())));
+			return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
 		}
-		catch (RuntimeException e) {
-			return Optional.empty();
+		catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 

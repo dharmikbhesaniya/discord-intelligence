@@ -377,6 +377,8 @@ Needs `DISCORD_CLIENT_SECRET` in `bot/.env` and the redirect URL (`WEB_REDIRECT_
 | W-19 | B opted in | **Pause**, then **Resume**, then **Forget My Data** in the web | same results as U-01…U-03; `/attention profile` in Discord shows the same state each time | |
 | W-20 | A (Manage Server) | Server settings → selected channels → add a channel the bot can't view | refused: *The bot cannot view #…. Grant View Channel there first.* | |
 | W-21 | B, straight after U-75 | open Personal alerts; turn DMs back on in Discord; click **I turned DMs back on** | warning banner *Discord could not deliver a DM to your account*; after the click it's gone and the next M-CRIT gives B a **DM** | |
+| W-22 | B signed in | in the browser's developer tools copy the `ATTN_SESSION` cookie value; **Sign out**; put the copied value back as `ATTN_SESSION` and reload | still signed out: the API answers *sign in*. The server ended the session, so a copied cookie is useless (DEV-05) | |
+| W-23 | A (Manage Server) has Server settings open | another admin removes A's Manage Server in Discord; A changes a setting and saves | refused (403), nothing saved (DEV-05) | |
 
 ## 9. Understanding and conversation context
 

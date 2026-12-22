@@ -325,14 +325,14 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 224 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 226 manual cases.
 
 ---
 
 ## 2.16 Web Dashboard (Server Owners & Members)
 
 - **Authentication & Bot Invite:**
-  - Discord OAuth2 (`identify guilds` scope) with signed `HttpOnly` session cookies (`ATTN_SESSION`, HMAC-SHA256 via `ComponentSigner`), OAuth state verification (`ATTN_OAUTH_STATE`), and CSRF header enforcement (`X-Requested-With: AttentionWeb`) on all state-changing API requests.
+  - Discord OAuth2 (`identify guilds` scope) with `HttpOnly` session cookies (`ATTN_SESSION`) that hold only a random token; the session itself is kept on the server (`web_session`, by the token's SHA-256 hash), so **Sign out** or expiry ends it for every copy of the cookie (DEV-05), OAuth state verification (`ATTN_OAUTH_STATE`), and CSRF header enforcement (`X-Requested-With: AttentionWeb`) on all state-changing API requests.
   - Optional local development sign-in (`attention.web.dev-login-enabled=true`) for testing without Discord OAuth2. **Only allowed when Discord is disabled** (demo profile, tests): the bot refuses to start with dev sign-in on and a live Discord connection, because dev sign-in lets anyone act as any user id.
   - Direct **Add Bot to Server** invite links (`scope=bot applications.commands&permissions=66560`), plus per-server invite cards for manageable Discord servers where the bot is not yet installed.
 - **Server list:** the servers where the bot is active and the person is a member (looked up only in the servers their Discord sign-in reports, so one dashboard load doesn't query every server the bot is in), plus invite cards for servers they manage that don't have the bot yet.
@@ -391,3 +391,6 @@ When replies confirm an incident, the bot judges them together with the conversa
 
 ## DEV-04: what a shared alert may reveal (2026-12-22)
 Admin-approved sharing (§2.9) now reveals only the kind of message, the channel, the server and the member's matching topics or followed kinds. Before, the DM and **Why?** could name the member's own keyword that matched the hidden message (e.g. *keyword “layoffs”*), revealing what it says; **Why?** kept working after sharing was removed; and private threads in a shared channel were shared like the channel.
+
+## DEV-05: web sessions can be revoked (2026-12-22)
+Signing out of the web dashboard now ends the session on the server: a copied or stolen cookie stops working at once, not after 7 days (risk R12). The cookie is a random token and carries no user id, name or expiry. Membership and Manage Server were already checked live on every request; tests now pin that, plus another member's notifications staying out of reach and forged sign-in states being refused. After this update everyone has to sign in to the dashboard once again.
