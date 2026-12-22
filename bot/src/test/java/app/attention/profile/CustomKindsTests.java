@@ -120,4 +120,44 @@ class CustomKindsTests {
 		profiles.deleteAll(g.guildId, designer);
 		assertThat(count(jdbc, "select count(*) from attention_rule where user_id = ? and kind = 'CUSTOM_KIND'", designer)).isZero();
 	}
+
+	String decisionOf(long messageId, String persona) {
+		return jdbc.sql("""
+				select d.outcome || ' ' || array_to_string(d.reason_codes, ',') from decision d join source_event s using (event_id)
+				where s.message_id = ? and d.user_id = ?""").params(messageId, g.member(persona)).query(String.class).optional().orElse(null);
+	}
+
+	/** DEV-11: the ready-made kinds are valid own kinds and never clash with the 14 built-in kinds. */
+	@Test
+	void readyMadeKindsAreValid_DEV11() {
+		assertThat(KindPresets.ALL).hasSizeGreaterThanOrEqualTo(10);
+		assertThat(KindPresets.ALL.stream().map(KindPresets.Preset::name).distinct().count()).isEqualTo(KindPresets.ALL.size());
+		for (KindPresets.Preset p : KindPresets.ALL) {
+			assertThat(p.name().length()).as(p.name()).isBetween(1, CustomKind.MAX_NAME);
+			assertThat(p.words()).as(p.name()).isNotEmpty().hasSizeLessThanOrEqualTo(CustomKind.MAX_PHRASES);
+			assertThat(EventTypes.LABELS.values()).as(p.name()).doesNotContain(p.name());
+		}
+	}
+
+	/** DEV-11 (R-LANG-09, 13, 18): a ready-made kind reaches only members who added it. */
+	@Test
+	void aReadyMadeKindReachesOnlyTheMembersWhoAddedIt_DEV11() {
+		long job = post("general", "Backend engineer opening: remote, Spring Boot.");
+		assertThat(designerDecision(job)).as("not added yet").isNull();
+
+		profiles.addPresetKind(g.guildId, designer, "jobs");
+		profiles.addPresetKind(g.guildId, designer, "scholarships");
+		profiles.addPresetKind(g.guildId, designer, "offers");
+		assertThat(designerDecision(post("general", "Backend engineer opening: remote, Spring Boot. #2"))).contains("CUSTOM_KIND:Job postings");
+		assertThat(designerDecision(post("general", "Scholarship applications are now open."))).contains("CUSTOM_KIND:Scholarships & grants");
+		long offer = post("general", "Synthetic discount expires tonight");
+		assertThat(designerDecision(offer)).contains("CUSTOM_KIND:Offers & discounts");
+		assertThat(decisionOf(offer, "p-moderator")).as("nobody else chose it").isNull();
+	}
+
+	@Test
+	void anUnknownReadyMadeKindIsRefused_DEV11() {
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> profiles.addPresetKind(g.guildId, designer, "nope"))
+				.isInstanceOf(app.attention.discordadapter.UserError.class);
+	}
 }

@@ -99,6 +99,12 @@ class DashboardController {
 		return members.saveEvents(session, guild(guildId), body);
 	}
 
+	@PostMapping("/servers/{guildId}/member/custom-kinds/presets/{key}")
+	ProfileDto addPresetKind(@PathVariable String guildId, @PathVariable String key, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.addPresetKind(session, guild(guildId), key);
+	}
+
 	@PostMapping("/servers/{guildId}/member/custom-kinds")
 	ProfileDto addCustomKind(@PathVariable String guildId, @RequestBody AddCustomKindRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);

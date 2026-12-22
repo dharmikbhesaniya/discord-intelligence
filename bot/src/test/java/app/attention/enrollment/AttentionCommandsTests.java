@@ -55,7 +55,21 @@ class AttentionCommandsTests {
 		assertThat(AttentionCommands.eventsText(p)).contains("Your own kinds", "Customer complaints — refund, chargeback");
 		var ids = AttentionCommands.eventsRows(p).stream().flatMap(r -> r.getComponents().stream())
 				.map(c -> ((net.dv8tion.jda.api.components.ActionComponent) c).getCustomId()).toList();
-		assertThat(ids).containsExactly("attn:events", "attn:kinds-follow", "attn:kind-remove", "attn:kind-add");
+		assertThat(ids).containsExactly("attn:events", "attn:kinds-follow", "attn:kind-remove", "attn:kind-preset", "attn:kind-add");
 		assertThat(AttentionCommands.eventsText(Profile.empty())).contains("Add your own kind");
+	}
+
+	/** DEV-11: /attention events offers the ready-made kinds the member hasn't added yet (at most 5 rows, Discord's limit). */
+	@Test
+	void eventsViewOffersReadyMadeKinds_DEV11() {
+		var jobs = new app.attention.profile.CustomKind(java.util.UUID.randomUUID(), "Job postings", List.of("hiring"), true);
+		Profile p = new Profile(Set.of(), Set.of(), List.of(), List.of(), java.util.Map.of(), Set.of(), List.of(), List.of(jobs));
+		var rows = AttentionCommands.eventsRows(p);
+		assertThat(rows).hasSizeLessThanOrEqualTo(5);
+		var preset = rows.stream().flatMap(r -> r.getComponents().stream())
+				.filter(c -> c instanceof net.dv8tion.jda.api.components.selections.StringSelectMenu m && m.getCustomId().equals("attn:kind-preset"))
+				.map(c -> (net.dv8tion.jda.api.components.selections.StringSelectMenu) c).findFirst().orElseThrow();
+		assertThat(preset.getOptions()).extracting(o -> o.getLabel()).contains("Internships").doesNotContain("Job postings");
+		assertThat(AttentionCommands.eventsRows(Profile.empty())).hasSizeLessThanOrEqualTo(5);
 	}
 }

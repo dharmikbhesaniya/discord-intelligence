@@ -104,7 +104,12 @@ final class DashboardDtos {
 			List<ServerTopicDto> serverTopics,
 			List<OptionDto> eventTypeOptions,
 			List<OptionDto> deliveryModeOptions,
-			List<OptionDto> feedbackReasonOptions) {
+			List<OptionDto> feedbackReasonOptions,
+			List<KindPresetDto> kindPresets) {
+	}
+
+	/** DEV-11: a ready-made kind the member can add in one click. */
+	record KindPresetDto(String key, String name, List<String> words) {
 	}
 
 	record TopicSaveResponse(String warning, List<String> watchedTopics, List<String> mutedTopics) {

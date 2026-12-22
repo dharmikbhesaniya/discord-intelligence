@@ -698,3 +698,19 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** full `./mvnw test` → **433 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (U-47, F-15; R-LANG-01…08).
 - **Pros / cons / limits:** visible value with no guessing; English patterns only, can miss other phrasings or pick the wrong of several times; owners only from explicit wording; facts not stored, no reminders, not in the digest yet. P71 still open.
 - **Status:** committed `076ab9f` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-47, F-15 and R-LANG-01…08; P71.
+
+### W-42 · 2026-12-23 · DEV-11: ready-made kinds of message
+- **Request:** "start working on DEV-11".
+- **Situation:** the bot had 14 built-in kinds; job posts, internships, scholarships and offers were classified OTHER, so nobody could follow them except by writing their own kind from scratch. "Security team workshop on phishing education" was classified as an active SECURITY_ALERT (urgency 0.70).
+- **Use case:** members follow opportunities, maintenance, meeting changes, PR reviews and more with one click, without anyone else receiving them, and a security training announcement no longer looks like an attack.
+- **Steps taken:**
+  - Checked the classifier on chapter 11's R-LANG-09…18: jobs/internships/scholarships/offers → OTHER; security workshop → SECURITY_ALERT; maintenance, release, hackathon and the cancelled meeting already sensible.
+  - Approach chosen: ready-made kinds that become members' own kinds (P67) — opt-in, editable, no change to the 14 built-in kinds or the decision contract.
+  - Tests first (6 failed): presets valid; job post / scholarship / discount reach only the member who added the kind; `/attention events` offers the catalogue (existing exact-controls test updated); web workspace lists presets and adds one (second add refused); security workshop not an alert while a real phishing warning still is.
+  - `profile.KindPresets` (12), `ProfileService.addPresetKind`; Discord multi-select "Add a ready-made kind…" in `/attention events` (opt-in checked; within Discord's 5 rows); web `kindPresets` + `POST …/custom-kinds/presets/{key}` + one-click chips in Message Kinds (static bundle `index-D5RMLekj.js`); SECURITY_ALERT negative cues for training phrases in `contracts/lexicon/event-types.json`.
+  - Docs: chapters 02 (§2.3, §2.7, §2.16, DEV-11), 04, 05, 06, 08, 10; change log; live cases U-48, W-24 (checklist 234 → 236); test counts 433 → 439.
+- **Output:** e.g. a member adds *Job postings*; "Backend engineer opening: remote, Spring Boot." reaches them as *your own kind of message “Job postings”*, nobody else.
+- **Scenarios covered:** R-LANG-09, 13, 16, 18 directly; 10–12, 14, 15, 17 checked against the classifier (sensible already, or via ready-made kinds); duplicate add; 10-kind limit (shared checks); opt-in.
+- **Verification:** understanding accuracy unchanged (golden 38/40 type; development 106/106; challenge 26/26, 20/20, 11/14). `npm run build` OK. Full `./mvnw test` → **439 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord and web (U-48, W-24; R-LANG-09…18).
+- **Pros / cons / limits:** low risk, no contract change, useful at once; word-based (common words like "grant" or "spam" can over-match for members who chose them); not new built-in classifier types; uses the member's 10-kind room.
+- **Status:** not committed.

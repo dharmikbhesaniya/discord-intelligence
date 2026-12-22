@@ -199,6 +199,7 @@ Go back to B's baseline before each subsection.
 | U-45 | B follows **Security alerts** | `Watch out for a phishing DM pretending to be a moderator asking for your 2FA codes #1` | **no DM**; in the inbox with *you follow Security alerts*. A followed kind on its own pushes only critical alerts, and this message matches none of B's topics. Untick **Security alerts** and repost (`#2`): **nothing** | |
 | U-46 | `/attention events` → **Add your own kind…** named `Deadlines` | — | refused: *“Deadlines” is already a built-in kind of message — tick it instead.* | |
 | U-47 | B follows **Deadlines** and has the always keyword `design file` | `Deadline Friday 5pm IST, submit the design file #1`, then `Deadline at 5 for the design file #2` | DM #1 shows *📌 Deadline: Friday 5pm IST*; DM #2 shows *📌 Deadline: at 5 (day not stated, am/pm not stated, time zone not stated)* — nothing guessed (DEV-10) | |
+| U-48 | `/attention events` → **Add a ready-made kind…** → *Job postings* and *Scholarships & grants* (C doesn't) | `Backend engineer opening: remote, Spring Boot #1`, `Scholarship applications are now open #1` | B: inbox or digest items with *your own kind of message “Job postings”* / *“Scholarships & grants”*; C: nothing. `Security team workshop on phishing education` is not a security alert for anyone (DEV-11) | |
 
 ### 3.6 Delivery mode, quiet hours, limits (`/attention notifications`)
 
@@ -381,6 +382,7 @@ Needs `DISCORD_CLIENT_SECRET` in `bot/.env` and the redirect URL (`WEB_REDIRECT_
 | W-21 | B, straight after U-75 | open Personal alerts; turn DMs back on in Discord; click **I turned DMs back on** | warning banner *Discord could not deliver a DM to your account*; after the click it's gone and the next M-CRIT gives B a **DM** | |
 | W-22 | B signed in | in the browser's developer tools copy the `ATTN_SESSION` cookie value; **Sign out**; put the copied value back as `ATTN_SESSION` and reload | still signed out: the API answers *sign in*. The server ended the session, so a copied cookie is useless (DEV-05) | |
 | W-23 | A (Manage Server) has Server settings open | another admin removes A's Manage Server in Discord; A changes a setting and saves | refused (403), nothing saved (DEV-05) | |
+| W-24 | B opted in | Message Kinds → click a ready-made kind (e.g. *Internships*); click it again from another tab | it appears as one of B's own kinds, ticked; `/attention events` shows it; the second add is refused (already have it) (DEV-11) | |
 
 ## 9. Understanding and conversation context
 

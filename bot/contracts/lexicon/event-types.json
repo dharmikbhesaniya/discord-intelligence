@@ -48,7 +48,15 @@
       "negative_cues": [
         "security review meeting",
         "security workshop",
-        "ama with the security"
+        "ama with the security",
+        "workshop on",
+        "training on",
+        "webinar on",
+        "phishing education",
+        "security education",
+        "security training",
+        "security awareness",
+        "awareness training"
       ]
     },
     "INCIDENT": {
