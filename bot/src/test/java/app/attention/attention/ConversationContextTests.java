@@ -150,6 +150,37 @@ class ConversationContextTests {
 		assertThat(dm.text()).contains("3 people reported this in the last 30 minutes");
 	}
 
+	/**
+	 * DEV-03: an incident that started in a private channel and was cross-posted to a public one. Confirmations in the
+	 * public channel must be judged on public messages only: a private-only word ("design review", p-designer's keyword)
+	 * must not match anyone, and its topics must not show up as reasons.
+	 */
+	@Test
+	void privateRootWordsNeverReachAPublicConfirmation_DEV03() {
+		post("leads-private", "m-engineer-paused", "is checkout failing for anyone else? the design review board is affected", null, null);
+		post("leads-private", "m-engineer-paused", "is the checkout api failing for anyone else right now?", null, null);
+		long copy = post("general", "p-backend", "is the checkout api failing for anyone else right now?", null, null);
+		post("general", "p-moderator", "same here", null, copy);
+		long third = post("general", "p-pm", "me too", null, copy);
+
+		Map<String, String> out = decisions(third);
+		assertThat(out.values()).as("still confirmed by the three people in the public channel").anyMatch(o -> o.contains("CORROBORATED:3"));
+		assertThat(out.values()).as("no reason taken from the private first report").noneMatch(o -> o.contains("design review"));
+		assertThat(out).as("p-designer only matched the private words").doesNotContainKey("p-designer");
+	}
+
+	/** DEV-03: replies in the private channel don't count towards "N people reported this" in the public channel. */
+	@Test
+	void privateRepliesDontConfirmAPublicCopy_DEV03() {
+		long root = post("leads-private", "m-engineer-paused", "is the checkout api failing for anyone else right now?", null, null);
+		post("leads-private", "p-pm", "same here", null, root);
+		long copy = post("general", "p-backend", "is the checkout api failing for anyone else right now?", null, null);
+		long reply = post("general", "p-moderator", "same here", null, copy);
+
+		assertThat(decisions(reply).values()).as("only two people in the public channel")
+				.noneMatch(o -> o.startsWith("IMMEDIATE") || o.contains("CORROBORATED"));
+	}
+
 	@Test
 	void aBusyThreadAboutLunchIsNotAnIncident() {
 		long question = post("general", "m-engineer-paused", "what's everyone having for lunch?", null, null);

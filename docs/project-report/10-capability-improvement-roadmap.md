@@ -125,4 +125,5 @@ Branch: `feature/capability-improvements`. All 31 IDs remain subject to the orig
 |---|---|---|
 | DEV-01 | Partial implementation, merged to `main` (`feb4c8d`) | Contract checker passed; full suite 354 passing, regressions shown to fail without the fix (W-33). Remaining preference/rule re-evaluation, bot visibility, gateway freshness, digest resolution and complete permission-race matrix. |
 | DEV-02 | Merged to `main` (`1e9ac48`) | Four mapper/policy tests pass in the full suite (W-33); live case S-19 and the permission matrix outstanding. |
-| DEV-03–DEV-31 | Pending | See individual requirements above. |
+| DEV-03 | Implemented on `main` (not yet committed) | Conversation context (root text, topics, reporters) limited to the message's own place; 2 tests failed first, 356 passing (W-34). Cross-guild already isolated. Open: resolution still shared across a cross-post (DEV-08/09); live I-13 and R-SEC-13…15. |
+| DEV-04–DEV-31 | Pending | See individual requirements above. |

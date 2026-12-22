@@ -205,6 +205,7 @@ How:
      - Effect: "down again" there re-alerts.
    - **Cross-posts:** the same text (6+ words, matched by the keyed content hash) posted in another channel within 60 minutes is the same event, so a member gets one DM.
    - **Crowd confirmation:** when 3 different people in the conversation (the first report plus replies and thread messages) report a not-yet-urgent incident within 30 minutes, it becomes a confirmed incident at full urgency.
+     - The conversation is one place only (DEV-03): a channel with the public threads started from its messages, or a single other thread. A cross-posted copy in another channel still counts as the same event, but its words, topics and repliers never feed this conversation.
      - Members are matched against the first report's words too, so topic followers are found.
      - People already in the conversation aren't pushed.
      - The DM and **Why?** say "3 people reported this in the last 30 minutes".
@@ -322,7 +323,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 221 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 222 manual cases.
 
 ---
 
@@ -382,3 +383,6 @@ Queued immediate and combined DMs perform additional eligibility checks after AI
 
 ## DEV-02: private threads count as private (2026-12-22)
 Private threads are classified as private independently of their parent visibility. Public threads still inherit parent restrictions. Live create/edit and Track this use the corrected mapper, and all-channel skip-private policy rejects a private thread even beneath a public parent. Explicit selected-channel policy continues to use the parent ID. Recipient thread membership remains a separate check.
+
+## DEV-03: conversation context stays in one place (2026-12-22)
+When replies confirm an incident, the bot judges them together with the conversation's first message, its topics and the people who replied. That context now comes only from the same place as the reply: the channel plus the public threads started from its messages, or the same private thread. Before, an incident that started in a private channel and was cross-posted to a public one could lend the private message's words and topics to the public confirmation, and private replies counted towards "N people reported this".

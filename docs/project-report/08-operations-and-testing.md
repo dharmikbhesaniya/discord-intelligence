@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 354 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw test` (Docker needed) | 356 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (221 cases, incl. AI cases A-01…A-22 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (222 cases, incl. AI cases A-01…A-22 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -66,3 +66,6 @@ Run `cd bot && ./mvnw test` with Java 21, Maven dependencies and Docker/Testcont
 
 ## DEV-02 test gate
 In a non-production Discord guild create public and private threads within a public parent, and public threads within a restricted parent. Use separate admin, invited and uninvited member accounts. Toggle all-channel skip-private and allow-private, verify journal and per-user output, edit a message and exercise Track this; compare actual results against Chapter 11. Run MessageMapperTests and ChannelScopeTests as part of the full Maven suite. No live results recorded. Automated part done 2026-12-22 (354 passing, W-33); live case S-19 in `bot/docs/live-test-scenarios.md`.
+
+## DEV-03 test gate
+Automated part done 2026-12-22 (356 passing). Live: case I-13 in `bot/docs/live-test-scenarios.md` (private first report, public cross-post, public confirmations), plus chapter 11's R-SEC-13…15.
