@@ -207,6 +207,80 @@ class ConversationContextTests {
 		assertThat(stateOf(incident)).as("fresh evidence reopens").isEqualTo("ESCALATED");
 	}
 
+	void edit(long messageId, String channel, String author, String text) {
+		ingest.onEdit(new IncomingMessage(g.guildId, g.channel(channel), null, messageId, g.member(author), false, null, false,
+				OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(1), OffsetDateTime.now(ZoneOffset.UTC), text, List.of(), List.of(), false, null,
+				0, 0, 0, IncomingMessage.Origin.LIVE), true);
+	}
+
+	/** DEV-09 (R-CTX-10): two different outages in one channel are two incidents; fixing one doesn't close the other. */
+	@Test
+	void twoOutagesInOneChannelStaySeparate_DEV09() {
+		long redis = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		long payments = post("incidents", "m-engineer-paused", "Payment gateway is down, card payments failing for all customers", null, null);
+		assertThat(clusterOf(payments)).isNotEqualTo(clusterOf(redis));
+		post("incidents", "p-devops", "fixed, we rolled back the bad config", null, redis);
+		assertThat(stateOf(redis)).isEqualTo("RESOLVED");
+		assertThat(stateOf(payments)).as("the payment outage is still open").isNotEqualTo("RESOLVED");
+	}
+
+	/** DEV-09 (R-CTX-12): the same alert wording about different services stays two incidents. */
+	@Test
+	void templatedOutagesForDifferentServicesStaySeparate_DEV09() {
+		long orders = post("incidents", "m-engineer-paused", "ALERT: orders-api is down in eu-west-1, 500 errors for everyone", null, null);
+		long billing = post("incidents", "m-engineer-paused", "ALERT: billing-api is down in us-east-1, 500 errors for everyone", null, null);
+		assertThat(clusterOf(billing)).isNotEqualTo(clusterOf(orders));
+	}
+
+	/** DEV-09: a follow-up about the same outage, without replying, still joins it (one DM per event). */
+	@Test
+	void aFollowUpAboutTheSameOutageStillJoins_DEV09() {
+		long first = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		long more = post("incidents", "p-devops", "Redis is down for us too, checkout returning 500 errors", null, null);
+		assertThat(clusterOf(more)).isEqualTo(clusterOf(first));
+		long vague = post("incidents", "p-pm", "everything is down!! 500s everywhere", null, null);
+		assertThat(clusterOf(vague)).as("no service named: the latest open incident").isEqualTo(clusterOf(first));
+	}
+
+	/** DEV-09 (R-CTX-14): "works for me" is not a confirmation. */
+	@Test
+	void denialsDontConfirmASuspectedIncident_DEV09() {
+		long question = post("incidents", "m-engineer-paused", "is checkout failing for anyone else?", null, null);
+		post("incidents", "p-moderator", "works for me", null, question);
+		long third = post("incidents", "p-pm", "fine here, no issues", null, question);
+		assertThat(decisions(third).values()).noneMatch(o -> o.startsWith("IMMEDIATE") || o.contains("CORROBORATED"));
+	}
+
+	/** DEV-09 (R-CTX-13): one person replying twice counts once. */
+	@Test
+	void oneReplierCountsOnce_DEV09() {
+		long question = post("incidents", "m-engineer-paused", "is checkout failing for anyone else?", null, null);
+		post("incidents", "p-moderator", "same here", null, question);
+		long again = post("incidents", "p-moderator", "same here, still failing", null, question);
+		assertThat(decisions(again).values()).noneMatch(o -> o.contains("CORROBORATED"));
+	}
+
+	/** DEV-09 (R-CTX-15): a report posted before the fix but processed after it (caught up after downtime) doesn't reopen. */
+	@Test
+	void anOlderReportCaughtUpAfterTheFixDoesntReopen_DEV09() {
+		long incident = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		post("incidents", "p-devops", "fixed, we rolled back the bad config", null, incident);
+		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("incidents"), null, nextMessageId++, g.member("p-pm"), false, null, false,
+				OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(5), null, "Redis is down for us too, checkout returning 500 errors", List.of(),
+				List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.BACKFILL), true);
+		assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+	}
+
+	/** DEV-09 (R-CTX-15): editing the original report after the fix is not fresh evidence; the incident stays resolved. */
+	@Test
+	void anEditAfterTheFixDoesntReopen_DEV09() {
+		long incident = post("incidents", "m-engineer-paused", OUTAGE, null, null);
+		post("incidents", "p-devops", "fixed, we rolled back the bad config", null, incident);
+		assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+		edit(incident, "incidents", "m-engineer-paused", OUTAGE + " (edited: typo)");
+		assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+	}
+
 	@Test
 	void aBusyThreadAboutLunchIsNotAnIncident() {
 		long question = post("general", "m-engineer-paused", "what's everyone having for lunch?", null, null);

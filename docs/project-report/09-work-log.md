@@ -668,3 +668,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** full `./mvnw test` → **407 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-14, I-15; R-CTX-01…09).
 - **Pros / cons / limits:** precise and explainable; errs towards keeping incidents open. English word rules only (other languages, sarcasm still misread). Which incident is resolved and cross-post sharing are DEV-09.
 - **Status:** committed `e4a60f4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live I-14, I-15 and R-CTX-01…09.
+
+### W-40 · 2026-12-22 · DEV-09: telling incidents apart
+- **Request:** "start working on DEV-09".
+- **Situation:** every incident or security alert in a channel within 60 minutes joined one incident (fingerprint = server, channel, thread, kind). A second, unrelated outage could be merged ("you were notified about the same thing"), a fix for one closed both, and two alerts with the same wording for different services merged. Any reply counted as a confirming reporter, including "works for me". An edit of the original report after the fix, or an older report caught up after downtime, reopened the incident.
+- **Use case:** on a busy incident channel, each outage gets its own alert and its own resolution; denials don't push a suspected incident to everyone; edits and replays don't re-alert.
+- **Steps taken:**
+  - Tests first (`ConversationContextTests`): two outages in one channel, templated outages for different services, denials, edit after the fix, older caught-up report — 5 failed. Guards: a same-outage follow-up still joins, one replier counts once. My first guard used "redis still down, checkout errors climbing", which doesn't join even today: the classifier reads it as OTHER — recorded as **P71** (open) and replaced the guard text with a follow-up classified as an incident.
+  - Flyway **V11** (`event_cluster.entities`, `deniers`, `resolved_at`). `ClusterService`: `entities(text)` and `sameIncident` (join only on a shared specific name, or when one side names nothing); edits join their previous revision's incident; reopening needs a severe, non-edit message posted after the resolution; otherwise a resolved incident stays resolved with no escalation; `denies(text)` records deniers, excluded from reporter counts.
+  - Mutation check: with name matching, the chronology rule and denials switched off, exactly the 5 new tests failed.
+  - Docs: chapters 02 (§2.8, DEV-09), 04, 05, 06, 08, 10; change log (+ V11); review finding P71; live cases I-16, I-17 (checklist 230 → 232); test counts 407 → 414.
+- **Output:** "Production Redis is down…" and "Payment gateway is down…" in #incidents are two incidents; "fixed, we rolled back" in reply to the Redis one leaves the payment outage open. "works for me" + "fine here" don't confirm "is checkout failing for anyone else?".
+- **Scenarios covered:** concurrent outages, templated alerts per service/region, vague reports, follow-ups, denials, repeated repliers, edits and replays after a fix; existing reply/thread/cross-post/confirmation behaviour unchanged.
+- **Verification:** full `./mvnw test` → **414 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-16, I-17; R-CTX-10…15).
+- **Pros / cons / limits:** word-based identity — two messages about one outage with no shared name become two incidents (two DMs); two outages sharing a name still merge. No explicit suspected/confirmed/reopened states; cross-posts still share one state. P71 open.
+- **Status:** not committed.

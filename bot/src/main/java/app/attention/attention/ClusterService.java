@@ -75,7 +75,42 @@ class ClusterService {
 		}
 	}
 
-	private record Cluster(UUID id, double maxUrgency, String state, String eventType) {
+	private record Cluster(UUID id, double maxUrgency, String state, String eventType, List<String> entities,
+			java.time.OffsetDateTime resolvedAt, Long[] deniers) {
+	}
+
+	/** DEV-09: words that say something is wrong, or are too general to tell two incidents apart. */
+	private static final Set<String> GENERIC = Set.of("the", "and", "for", "with", "from", "this", "that", "are", "was", "were", "has", "have",
+			"had", "been", "being", "our", "ours", "you", "your", "all", "any", "some", "too", "also", "now", "just", "right", "today", "again",
+			"still", "very", "really", "everyone", "everybody", "anyone", "someone", "everything", "everywhere", "nothing", "users", "user",
+			"customers", "customer", "people", "team", "folks", "alert", "alerts", "warning", "critical", "urgent", "sev", "incident", "outage",
+			"outages", "down", "downtime", "failing", "failed", "fails", "fail", "failure", "failures", "error", "errors", "erroring", "broken",
+			"broke", "timeout", "timeouts", "timing", "slow", "degraded", "unavailable", "unreachable", "returning", "throwing", "getting", "seeing",
+			"responding", "working", "loading", "crashing", "crash", "crashed", "issue", "issues", "problem", "problems", "production", "prod",
+			"live", "service", "services", "server", "servers", "api", "apis", "app", "site", "website", "system", "systems", "platform",
+			"request", "requests", "status", "http", "https", "not", "can", "cant", "can't", "won", "isn", "aren", "didn", "doesn");
+	private static final java.util.regex.Pattern DENIAL = java.util.regex.Pattern.compile(
+			"\\b(works? (fine )?for (me|us)|working (fine )?for (me|us)|(fine|ok|okay|all good|works) (here|for me|for us|on my end|on our end)"
+					+ "|no (issues?|problems?)( here| for (me|us)| on (my|our) end)?|not (seeing|having|getting) (it|this|that|any|the|issues?|errors?)"
+					+ "|can'?t reproduce|cannot reproduce|unable to reproduce|looks fine|seems fine|it'?s fine)\\b");
+
+	/** DEV-09: the specific names in a message (services, components, regions), lower-case, without generic incident words. */
+	static Set<String> entities(String text) {
+		Set<String> out = new java.util.TreeSet<>();
+		if (text == null) {
+			return out;
+		}
+		for (String w : text.toLowerCase(java.util.Locale.ROOT).replace('’', '\'').split("[^a-z0-9]+")) {
+			if (w.length() >= 3 && !w.matches("\\d+s?") && !GENERIC.contains(w)) {
+				out.add(w);
+			}
+		}
+		return out;
+	}
+
+	/** DEV-09: "works for me", "fine here", "can't reproduce": the author says the problem isn't happening for them. */
+	static boolean denies(String text) {
+		return text != null && DENIAL.matcher(text.toLowerCase(java.util.Locale.ROOT).replace('’', '\'')).find();
 	}
 
 	private final JdbcClient jdbc;
@@ -87,9 +122,18 @@ class ClusterService {
 	Assignment assign(JournaledMessage m, EventSignals s) {
 		boolean severe = EventSignals.SEVERE.contains(s.eventType());
 		boolean resolves = resolves(m.text());
+		boolean edit = "EDIT".equals(m.op());
+		Set<String> entities = entities(m.text());
 		String via = null;
 		Optional<Cluster> existing = Optional.empty();
-		Optional<Cluster> context = conversationCluster(m);
+		// DEV-09: an edit stays with the incident its earlier version belonged to.
+		if (edit) {
+			existing = previousRevisionCluster(m).flatMap(this::lock);
+			if (existing.isPresent()) {
+				via = "EDIT";
+			}
+		}
+		Optional<Cluster> context = existing.isPresent() ? Optional.empty() : conversationCluster(m);
 		if (context.isPresent()) {
 			String parentType = context.get().eventType();
 			// A reply that is itself a new incident of another kind starts its own cluster.
@@ -105,13 +149,14 @@ class ClusterService {
 			}
 		}
 		if (existing.isEmpty()) {
-			existing = byFingerprint(fingerprint(m, s, severe), severe ? 60 : 10);
+			existing = severe ? sameIncident(fingerprint(m, s, true), entities, 60) : byFingerprint(fingerprint(m, s, false), 10);
 		}
 		if (existing.isEmpty()) {
 			UUID id = jdbc.sql("""
-					insert into event_cluster (guild_id, channel_id, thread_id, fingerprint, event_type, state, max_urgency)
-					values (?, ?, ?, ?, ?, 'OPEN', ?) returning cluster_id""")
-					.params(m.guildId(), m.channelId(), m.threadId(), fingerprint(m, s, severe), s.eventType(), s.urgency())
+					insert into event_cluster (guild_id, channel_id, thread_id, fingerprint, event_type, state, max_urgency, entities, resolved_at)
+					values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning cluster_id""")
+					.params(m.guildId(), m.channelId(), m.threadId(), fingerprint(m, s, severe), s.eventType(), resolves ? "RESOLVED" : "OPEN",
+							s.urgency(), entities.toArray(String[]::new), resolves ? m.createdAt() : null)
 					.query(UUID.class).single();
 			return new Assignment(id, false, false, null, s.eventType(), false, Set.of(m.authorId()), m.eventId());
 		}
@@ -119,27 +164,37 @@ class ClusterService {
 		// A new non-resolution message after a resolution reopens the cluster, and that counts as an escalation
 		// ("it's down again" must reach people even if they were told about the first outage minutes ago).
 		// DEV-08: only fresh evidence reopens: the new message must itself report an incident or security problem.
-		boolean reopened = "RESOLVED".equals(c.state()) && !resolves && severe;
+		// DEV-09: and it must be new: not an edit, and posted after the message that resolved it (not a caught-up older report).
+		boolean fresh = !edit && (c.resolvedAt() == null || m.createdAt().isAfter(c.resolvedAt()));
+		boolean reopened = "RESOLVED".equals(c.state()) && !resolves && severe && fresh;
+		boolean stillResolved = "RESOLVED".equals(c.state()) && !reopened && !resolves;
+		boolean denies = denies(m.text());
 		// Only answers count as confirmations: the first report plus replies and thread messages. Unrelated messages that
 		// merely share a channel (same fingerprint) are not people confirming the same problem.
 		Scope scope = scope(m);
 		UUID root = root(c.id(), scope).orElse(null);
 		boolean answer = "REPLY".equals(via) || "THREAD".equals(via);
-		Set<Long> reporters = answer ? reporters(c.id(), root, m, scope) : Set.of(m.authorId());
-		boolean confirmed = answer && !resolves && EventSignals.SEVERE.contains(c.eventType()) && c.maxUrgency() < URGENT
+		Set<Long> reporters = answer ? reporters(c.id(), root, m, scope, denies) : Set.of(m.authorId());
+		boolean confirmed = answer && !resolves && !denies && EventSignals.SEVERE.contains(c.eventType()) && c.maxUrgency() < URGENT
 				&& reporters.size() >= CONFIRMING_REPORTERS && reportersBefore(c.id(), root, m, scope) < CONFIRMING_REPORTERS;
-		boolean escalation = s.urgency() >= c.maxUrgency() + 0.2 || reopened || confirmed;
-		String state = resolves ? "RESOLVED" : escalation ? "ESCALATED" : c.state();
+		boolean escalation = !stillResolved && (s.urgency() >= c.maxUrgency() + 0.2 || reopened || confirmed);
+		String state = resolves || stillResolved ? "RESOLVED" : escalation ? "ESCALATED" : c.state();
 		double newMax = confirmed ? 1.0 : s.urgency();
-		jdbc.sql("update event_cluster set last_seen = now(), max_urgency = greatest(max_urgency, ?), state = ? where cluster_id = ?")
-				.params(newMax, state, c.id()).update();
+		jdbc.sql("""
+				update event_cluster set last_seen = now(), max_urgency = greatest(max_urgency, ?), state = ?,
+				    entities = (select coalesce(array_agg(e), '{}') from (select distinct unnest(entities || ?::text[]) as e limit 40) x),
+				    deniers = case when ? then array_append(deniers, ?) else deniers end,
+				    resolved_at = case when ? then ? else resolved_at end
+				where cluster_id = ?""")
+				.params(newMax, state, entities.toArray(String[]::new), denies && !java.util.Arrays.asList(c.deniers()).contains(m.authorId()),
+						m.authorId(), resolves, m.createdAt(), c.id()).update();
 		return new Assignment(c.id(), escalation, resolves, via, c.eventType(), confirmed, reporters, root);
 	}
 
 	/** The cluster of the message this one replies to, or of the thread's starting message (recent, same server). */
 	private Optional<Cluster> conversationCluster(JournaledMessage m) {
 		Optional<Cluster> reply = jdbc.sql("""
-				select c.cluster_id, c.max_urgency, c.state, c.event_type
+				select c.cluster_id, c.max_urgency, c.state, c.event_type, c.entities, c.resolved_at, c.deniers
 				from source_event cur
 				join source_event par on par.message_id = cur.reply_to_message_id and par.guild_id = cur.guild_id
 				join event_cluster c on c.cluster_id = par.cluster_id
@@ -150,7 +205,7 @@ class ClusterService {
 			return reply;
 		}
 		return jdbc.sql("""
-				select c.cluster_id, c.max_urgency, c.state, c.event_type
+				select c.cluster_id, c.max_urgency, c.state, c.event_type, c.entities, c.resolved_at, c.deniers
 				from source_event par join event_cluster c on c.cluster_id = par.cluster_id
 				where par.message_id = ? and par.guild_id = ? and par.message_id <> ?
 				  and c.last_seen >= now() - make_interval(hours => ?)
@@ -161,7 +216,7 @@ class ClusterService {
 	/** An identical message (keyed content hash) posted in another place of the same server shortly before. */
 	private Optional<Cluster> crossPostCluster(JournaledMessage m) {
 		return jdbc.sql("""
-				select c.cluster_id, c.max_urgency, c.state, c.event_type
+				select c.cluster_id, c.max_urgency, c.state, c.event_type, c.entities, c.resolved_at, c.deniers
 				from source_event cur
 				join source_event par on par.content_hash = cur.content_hash and par.guild_id = cur.guild_id
 				     and par.message_id <> cur.message_id
@@ -175,26 +230,56 @@ class ClusterService {
 
 	private Optional<Cluster> byFingerprint(byte[] fp, int windowMinutes) {
 		return jdbc.sql("""
-				select cluster_id, max_urgency, state, event_type from event_cluster
+				select %s from event_cluster
 				where fingerprint = ? and last_seen >= now() - make_interval(mins => ?)
-				order by last_seen desc limit 1 for update""")
+				order by last_seen desc limit 1 for update""".formatted(CLUSTER_COLUMNS))
 				.params(fp, windowMinutes).query(this::cluster).optional();
 	}
 
+	/**
+	 * DEV-09: an open incident in the same channel/thread that is about the same thing: they share a specific name, or one
+	 * of them names nothing (then the most recent one). Otherwise this is a separate incident.
+	 */
+	private Optional<Cluster> sameIncident(byte[] fp, Set<String> entities, int windowMinutes) {
+		List<Cluster> recent = jdbc.sql("""
+				select %s from event_cluster
+				where fingerprint = ? and last_seen >= now() - make_interval(mins => ?)
+				order by last_seen desc limit 20""".formatted(CLUSTER_COLUMNS))
+				.params(fp, windowMinutes).query(this::cluster).list();
+		return recent.stream()
+				.filter(c -> entities.isEmpty() || c.entities().isEmpty() || c.entities().stream().anyMatch(entities::contains))
+				.findFirst().flatMap(c -> lock(c.id()));
+	}
+
+	/** DEV-09: the incident an edited message's earlier version belonged to. */
+	private Optional<UUID> previousRevisionCluster(JournaledMessage m) {
+		return jdbc.sql("""
+				select cluster_id from source_event where message_id = ? and revision < ? and cluster_id is not null
+				order by revision desc limit 1""").params(m.messageId(), m.revision()).query(UUID.class).optional();
+	}
+
+	private static final String CLUSTER_COLUMNS = "cluster_id, max_urgency, state, event_type, entities, resolved_at, deniers";
+
 	private Optional<Cluster> lock(UUID id) {
-		return jdbc.sql("select cluster_id, max_urgency, state, event_type from event_cluster where cluster_id = ? for update")
+		return jdbc.sql("select " + CLUSTER_COLUMNS + " from event_cluster where cluster_id = ? for update")
 				.param(id).query(this::cluster).optional();
 	}
 
 	private Cluster cluster(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
-		return new Cluster(rs.getObject(1, UUID.class), rs.getDouble(2), rs.getString(3), rs.getString(4));
+		java.sql.Array e = rs.getArray(5);
+		java.sql.Array d = rs.getArray(7);
+		return new Cluster(rs.getObject(1, UUID.class), rs.getDouble(2), rs.getString(3), rs.getString(4),
+				e == null ? List.of() : List.of((String[]) e.getArray()), rs.getObject(6, java.time.OffsetDateTime.class),
+				d == null ? new Long[0] : (Long[]) d.getArray());
 	}
 
 	/** Distinct people in the conversation (first report, replies, thread messages) within the window, plus this author. */
-	private Set<Long> reporters(UUID clusterId, UUID root, JournaledMessage m, Scope scope) {
+	private Set<Long> reporters(UUID clusterId, UUID root, JournaledMessage m, Scope scope, boolean denies) {
 		Set<Long> out = new HashSet<>(jdbc.sql(CONVERSATION_AUTHORS.formatted("distinct author_id") + " and " + scope.sql())
 				.params(params(scope, clusterId, CONFIRMATION_MINUTES, m.eventId(), root)).query(Long.class).list());
-		out.add(m.authorId());
+		if (!denies) {
+			out.add(m.authorId());                                         // DEV-09: a denial doesn't confirm
+		}
 		return out;
 	}
 
@@ -232,7 +317,8 @@ class ClusterService {
 	private static final String CONVERSATION_AUTHORS = """
 			select %s from source_event
 			where cluster_id = ? and received_at >= now() - make_interval(mins => ?) and event_id <> ?
-			  and (event_id = ? or reply_to_message_id is not null or thread_id is not null)""";
+			  and (event_id = ? or reply_to_message_id is not null or thread_id is not null)
+			  and not exists (select 1 from event_cluster d where d.cluster_id = source_event.cluster_id and source_event.author_id = any(d.deniers))""";
 
 	/** The cluster's first message within this conversation's scope (DEV-03: never one from another channel). */
 	private Optional<UUID> root(UUID clusterId, Scope scope) {
