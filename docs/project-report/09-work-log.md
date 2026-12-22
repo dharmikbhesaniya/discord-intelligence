@@ -652,4 +652,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** secrets in history, in printed settings, in logs, in startup failures, in exposed endpoints; token still exposed.
 - **Verification:** full `./mvnw test` → **379 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not verifiable by me: the token reset itself, vendor terms, consent records.
 - **Pros / cons / limits:** the code side is confirmed and guarded. DEV-07 stays open until the owner resets the token, reviews the AI vendors' terms (R7) and records consenting accounts and servers.
-- **Status:** not committed. Blocked on the owner (R10, R7).
+- **Status:** committed `a1bde11` on `feature/capability-improvements`, merged into `main` and pushed. Blocked on the owner: token reset (R10), vendor terms (R7), consent records.
