@@ -697,4 +697,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-LANG-01…06 and 08 (07 relies on DEV-09); plain messages show nothing; "by the way", "fixed 3 bugs today" and requests produce no facts; facts never ping; shared alerts never show facts (DM or Why?).
 - **Verification:** full `./mvnw test` → **433 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (U-47, F-15; R-LANG-01…08).
 - **Pros / cons / limits:** visible value with no guessing; English patterns only, can miss other phrasings or pick the wrong of several times; owners only from explicit wording; facts not stored, no reminders, not in the digest yet. P71 still open.
-- **Status:** not committed.
+- **Status:** committed `076ab9f` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-47, F-15 and R-LANG-01…08; P71.
