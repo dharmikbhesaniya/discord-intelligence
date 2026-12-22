@@ -682,4 +682,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** concurrent outages, templated alerts per service/region, vague reports, follow-ups, denials, repeated repliers, edits and replays after a fix; existing reply/thread/cross-post/confirmation behaviour unchanged.
 - **Verification:** full `./mvnw test` → **414 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-16, I-17; R-CTX-10…15).
 - **Pros / cons / limits:** word-based identity — two messages about one outage with no shared name become two incidents (two DMs); two outages sharing a name still merge. No explicit suspected/confirmed/reopened states; cross-posts still share one state. P71 open.
-- **Status:** not committed.
+- **Status:** committed `5753ea0` on `feature/capability-improvements`, merged into `main` and pushed (2026-12-23). Open: live I-16, I-17 and R-CTX-10…15; P71.
