@@ -94,3 +94,6 @@ See [Chapter 11](11-manual-functional-testing.md) for 463 planned case specifica
 
 ## DEV-01 verification — 2026-12-22
 Contract checker passed: 6 schemas, 39 decision cases, 40 understanding cases, 1,000 corpus rows. Three new Java regression methods were authored (permission revoked during AI summary, Quiet mode changed during AI summary, guild DMs disabled for digest) but not executed. `./mvnw test` stopped before compilation: Maven 3.10.2 distribution download failed; Docker/PostgreSQL were also unavailable locally. No fresh Java pass count, live Discord result, latency or accuracy claim.
+
+## DEV-02 verification — 2026-12-22
+Four Java regression methods authored: private thread/public parent; public thread/public parent; public thread/restricted parent; all-channel skip-private versus allow-private policy. Contract checks repeated: 6 schemas, 39 decision cases, 40 understanding cases, 1,000 corpus rows, ALL CHECKS PASSED. Maven download failed again before Java compilation; no Java or live result. Total new DEV-01 and DEV-02 Java regression methods: seven, unexecuted.

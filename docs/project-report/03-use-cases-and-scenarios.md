@@ -259,3 +259,6 @@ Each scenario gives the **situation**, the **steps**, the **output** and the **e
 
 ## UC-39 — Permission changes during notification preparation (DEV-01)
 A member who loses access or switches to Quiet while the AI writer prepares a summary should receive neither the original nor the derived text. Other eligible recipients remain independent. A digest must obey the current guild DM policy. Scripted regression cases have been added; execution is pending.
+
+## UC-40 — Public parent, private discussion (DEV-02)
+A private thread inside a public team channel should not be collected when the administrator chooses all channels with skip-private enabled. Public threads in publicly visible channels remain eligible; restricted parents stay private. Explicitly enabled private sources still require correct user access. Regression cases authored; live validation pending.

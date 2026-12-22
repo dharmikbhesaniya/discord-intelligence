@@ -72,3 +72,5 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-22 | `f48f0f5` | Chapters 10–11: 31 prioritized application improvements, 463 manual test specifications (including previously documented functional scenarios), multi-user and three-guild recipient matrix, regression, evidence and acceptance gates. Infrastructure and deployment excluded. | Documentation only; no new live or automated test execution |
 
 | 2026-12-22 | DEV-01 implementation commit on feature/capability-improvements | Additional delivery and digest eligibility checks, current source scope and revision, stale-summary prevention; three regression tests | Contract checks passed; Maven bootstrap blocked, live tests not run |
+
+| 2026-12-22 | DEV-02 implementation commit on feature/capability-improvements | Correct private-thread source classification; four mapper/scope regressions; DEV-01 commit reference `feb4c8d` | Contract checks passed; Maven bootstrap blocked, live tests not run |

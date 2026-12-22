@@ -379,3 +379,6 @@ AI never decides who may see a message, and every answer is checked before use. 
 
 ## Development branch — DEV-01 (2026-12-22; verification pending)
 Queued immediate and combined DMs perform additional eligibility checks after AI summarization and before composition: observed source revision, live outbox/cluster status, active guild scope, consent, DM availability, Quiet mode and recipient access or sharing role. Digest preparation re-reads policy, enrollment, pending decisions and current visible revisions after summary generation. These are staged application changes, not yet release-verified.
+
+## Development branch — DEV-02 (2026-12-22; verification pending)
+Private threads are classified as private independently of their parent visibility. Public threads still inherit parent restrictions. Live create/edit and Track this use the corrected mapper, and all-channel skip-private policy rejects a private thread even beneath a public parent. Explicit selected-channel policy continues to use the parent ID. Recipient thread membership remains a separate check.

@@ -124,4 +124,5 @@ Branch: `feature/capability-improvements`. All 31 IDs remain subject to the orig
 | ID | Implementation status | Verification / remaining work |
 |---|---|---|
 | DEV-01 | Partial implementation staged | Contract checker passed; Java regressions not run. Remaining preference/rule re-evaluation, bot visibility, gateway freshness, digest resolution and complete permission-race matrix. |
-| DEV-02–DEV-31 | Pending | See individual requirements above. |
+| DEV-02 | Code change staged; verification pending | Four mapper/policy tests authored; contract checker passed; Java and live tests blocked/not run; permission matrix outstanding. |
+| DEV-03–DEV-31 | Pending | See individual requirements above. |

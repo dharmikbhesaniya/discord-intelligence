@@ -97,3 +97,6 @@ The external bot is ready for a **pilot on a server with consenting members**. B
 
 ## DEV-01 remaining limitations
 The additional checks narrow, but cannot eliminate, the race between the last observed Discord permission and external DM acceptance. JDA observes gateway state, not an atomic authorization/send transaction. Remaining work includes current non-Quiet modes/quiet hours and personal-rule changes, bot visibility and stale gateway handling, digest incident resolution, concurrency boundaries, richer race tests, and full regression/live verification. Do not treat the change as a completed privacy guarantee.
+
+## DEV-02 remaining limitations
+The mapper change corrects the identified parent-only classification in code. Live source behavior, private-thread membership/invite/removal, category overwrites, archived threads, forum and permissions interactions remain to be tested. No claim of complete coverage of every Discord source type.

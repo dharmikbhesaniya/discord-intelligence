@@ -839,3 +839,5 @@ Privacy-safe screenshots should show a synthetic message token and redacted IDs 
 
 ## 11. Implementation verification tracker (2026-12-22)
 DEV-01: Java regressions authored for mid-summary access/Quiet changes and disabled guild DMs for digests. Contract checker passed; Java build blocked before compilation. All 463 manual specifications remain NOT RUN for this branch. Preserve separate expected and actual outcomes for every recipient. No acceptance gate waived.
+
+DEV-02: four new Java mapper/policy regression cases authored and not run. Manual verification of source privacy, category inheritance, membership and participant/non-participant output is pending; all 463 manual specifications remain NOT RUN for this branch.

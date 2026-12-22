@@ -558,3 +558,15 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** Contract checker ALL CHECKS PASSED (6 schemas, 39 decision cases, 40 understanding cases, 1,000 corpus rows); Maven wrapper failed fetching 3.10.2 before compilation. Three new Java cases unexecuted; no live Discord test.
 - **Pros / cons / limits:** Less stale authorization exposure; more DB/cache checks; no atomic Discord send guarantee. Non-Quiet preference changes, more race tests, stale gateway/bot access, digest cluster resolution and full regression remain open.
 - **Status:** Implementation started, partial; included in the DEV-01 commit on feature/capability-improvements. Exact commit reference recorded in the subsequent entry; no release approval.
+
+## W-32 — DEV-02 private-thread source scope
+- **Date:** 2026-12-22.
+- **Request:** Implement improvements sequentially in a new branch, verify each and update report; exclude infrastructure.
+- **Situation:** MessageMapper derived thread privacy solely from parent visibility, so a private thread under a public parent could be classified public.
+- **Use case:** Administrators using all-channel skip-private should exclude private discussions regardless of parent visibility.
+- **Steps taken:** Updated MessageMapper.isPrivate to inspect thread visibility and parent; added four mapper/policy regression cases; updated report and implementation register. No permission, data or infrastructure migration.
+- **Output:** Private thread/public parent classified private; public thread/restricted parent classified private; public thread/public parent classified public. Parent remains policy key. Existing recipient membership check separate.
+- **Scenarios covered (intended):** Three visibility combinations plus skip-private/allow-private scope; actual Discord membership/category/edit/Track-this coverage pending.
+- **Verification:** Contract checker ALL CHECKS PASSED (6 schemas, 39 decision cases, 40 understanding cases, 1,000 corpus rows); Maven wrapper failed again to download Maven 3.10.2. Four new Java cases not executed; no live verification.
+- **Pros / cons / limits:** Prevents the parent-only classification mistake in code; no backfill expansion; remains dependent on Discord cache and current policy. Full acceptance not established.
+- **Status:** DEV-01 commit `feb4c8d6c9b6a848246aacbedb721120a8e1d8a8` committed to feature/capability-improvements. DEV-02 code change included in this commit, verification pending. DEV-03–DEV-31 not started; both first items remain open until tested. No main-branch changes.

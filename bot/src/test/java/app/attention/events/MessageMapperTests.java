@@ -55,6 +55,46 @@ class MessageMapperTests {
 	}
 
 	@Test
+	void privateThreadInPublicParentIsPrivate() {
+		Message m = message(ChannelType.GUILD_PRIVATE_THREAD, MessageType.DEFAULT, false);
+		var thread = m.getChannel().asThreadChannel();
+		when(thread.isPublic()).thenReturn(false);
+		when(thread.getParentChannel().getGuild().getPublicRole().hasAccess(thread.getParentChannel())).thenReturn(true);
+		assertThat(MessageMapper.isPrivate(m)).isTrue();
+	}
+
+	@Test
+	void publicThreadInPublicParentIsPublic() {
+		Message m = message(ChannelType.GUILD_PUBLIC_THREAD, MessageType.DEFAULT, false);
+		var thread = m.getChannel().asThreadChannel();
+		when(thread.isPublic()).thenReturn(true);
+		when(thread.getParentChannel().getGuild().getPublicRole().hasAccess(thread.getParentChannel())).thenReturn(true);
+		assertThat(MessageMapper.isPrivate(m)).isFalse();
+	}
+
+	@Test
+	void publicThreadInRestrictedParentIsPrivate() {
+		Message m = message(ChannelType.GUILD_PUBLIC_THREAD, MessageType.DEFAULT, false);
+		var thread = m.getChannel().asThreadChannel();
+		when(thread.isPublic()).thenReturn(true);
+		when(thread.getParentChannel().getGuild().getPublicRole().hasAccess(thread.getParentChannel())).thenReturn(false);
+		assertThat(MessageMapper.isPrivate(m)).isTrue();
+	}
+
+	@Test
+	void privateThreadPrivacyIsAppliedToAllChannelScope() {
+		Message m = message(ChannelType.GUILD_PRIVATE_THREAD, MessageType.DEFAULT, false);
+		when(m.getChannel().asThreadChannel().isPublic()).thenReturn(false);
+		var incoming = MessageMapper.from(m, IncomingMessage.Origin.LIVE);
+		var skipPrivate = new app.attention.guild.GuildPolicy(1, true, true, 24, 30, 1,
+				java.util.Set.of(), false, true, true, java.util.Set.of());
+		var includePrivate = new app.attention.guild.GuildPolicy(1, true, true, 24, 30, 1,
+				java.util.Set.of(), false, true, false, java.util.Set.of());
+		assertThat(skipPrivate.reads(incoming.channelId(), MessageMapper.isPrivate(m))).isFalse();
+		assertThat(includePrivate.reads(incoming.channelId(), MessageMapper.isPrivate(m))).isTrue();
+	}
+
+	@Test
 	void webhookAndSystemMessagesAreFlagged() {
 		IncomingMessage hook = MessageMapper.from(message(ChannelType.TEXT, MessageType.DEFAULT, true), IncomingMessage.Origin.LIVE);
 		assertThat(hook.webhookId()).isEqualTo(20L);

@@ -63,3 +63,6 @@ Use [Chapter 11](11-manual-functional-testing.md) for recipient-specific executi
 
 ## DEV-01 test gate
 Run `cd bot && ./mvnw test` with Java 21, Maven dependencies and Docker/Testcontainers available. Run `python3 tools/check_contracts.py` from bot/. Execute Chapter 11's delivery and digest permission-race cases using synthetic content and separate accounts. Do not mark DEV-01 closed before verifying all relevant cases and remaining requirements. No deployment work.
+
+## DEV-02 test gate
+In a non-production Discord guild create public and private threads within a public parent, and public threads within a restricted parent. Use separate admin, invited and uninvited member accounts. Toggle all-channel skip-private and allow-private, verify journal and per-user output, edit a message and exercise Track this; compare actual results against Chapter 11. Run MessageMapperTests and ChannelScopeTests as part of the full Maven suite. No live results recorded.
