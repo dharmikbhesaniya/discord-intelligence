@@ -667,4 +667,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** resolved: fixed/rolled back, all clear, back up, recovered, no longer down, emoji; not resolved: negation, questions, plans and hopes, conditions ("once it's fixed"), quotes, "thought it was fixed… still down", failed rollback/fix, uncertain wording. Reopen on fresh evidence only.
 - **Verification:** full `./mvnw test` → **407 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-14, I-15; R-CTX-01…09).
 - **Pros / cons / limits:** precise and explainable; errs towards keeping incidents open. English word rules only (other languages, sarcasm still misread). Which incident is resolved and cross-post sharing are DEV-09.
-- **Status:** not committed.
+- **Status:** committed `e4a60f4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live I-14, I-15 and R-CTX-01…09.
