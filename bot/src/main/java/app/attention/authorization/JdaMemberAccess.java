@@ -50,6 +50,14 @@ class JdaMemberAccess implements MemberAccess {
 	}
 
 	@Override
+	public java.util.Optional<Boolean> threadPublic(long guildId, long threadId) {
+		JDA api = jda.getIfAvailable();
+		Guild guild = api == null ? null : api.getGuildById(guildId);
+		ThreadChannel thread = guild == null ? null : guild.getThreadChannelById(threadId);
+		return thread == null ? java.util.Optional.empty() : java.util.Optional.of(thread.isPublic());
+	}
+
+	@Override
 	public java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
 		JDA api = jda.getIfAvailable();
 		Guild guild = api == null ? null : api.getGuildById(guildId);

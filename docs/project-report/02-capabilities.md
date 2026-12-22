@@ -224,8 +224,10 @@ Reference: 39 hand-written decision cases that the Java code and an independent 
 - **Output:** members with that role who **can't** open #prod, and whose own settings match, get a summary DM for **urgent** messages only: *🔴 Incidents & outages reported in #prod · topic api — Shared by your server's admins with a role you have. You can't open this channel, so only a summary is shown.*
 - **Safeguards:**
   - The DM has **no message text and no link**.
+  - **What a shared alert may reveal (DEV-04):** the kind of message, the channel's name, the server, and the member's matching **topics** or **followed kinds**. Nothing else: a keyword, own rule, own kind, meaning match or mention matched the hidden text itself, so the DM, **Why?** and the *Not useful* suggestion only say *one of your own settings*.
+  - A **private thread** inside a shared channel is never shared (nor a thread whose privacy the bot can't confirm); public threads are, as they have the channel's audience.
   - Nothing goes to their inbox or digest.
-  - The share and the role are re-checked just before sending.
+  - The share and the role are re-checked just before sending, and again before **Why?** explains it: once the share or the role is gone, **Why?** answers *That message is no longer available to you*.
   - Sharing with @everyone is refused.
   - Every change is audited. It's off unless an admin turns it on.
 - **Default behaviour without sharing:** no access, no alert.
@@ -323,7 +325,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 222 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 224 manual cases.
 
 ---
 
@@ -386,3 +388,6 @@ Private threads are classified as private independently of their parent visibili
 
 ## DEV-03: conversation context stays in one place (2026-12-22)
 When replies confirm an incident, the bot judges them together with the conversation's first message, its topics and the people who replied. That context now comes only from the same place as the reply: the channel plus the public threads started from its messages, or the same private thread. Before, an incident that started in a private channel and was cross-posted to a public one could lend the private message's words and topics to the public confirmation, and private replies counted towards "N people reported this".
+
+## DEV-04: what a shared alert may reveal (2026-12-22)
+Admin-approved sharing (§2.9) now reveals only the kind of message, the channel, the server and the member's matching topics or followed kinds. Before, the DM and **Why?** could name the member's own keyword that matched the hidden message (e.g. *keyword “layoffs”*), revealing what it says; **Why?** kept working after sharing was removed; and private threads in a shared channel were shared like the channel.

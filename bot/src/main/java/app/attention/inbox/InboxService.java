@@ -27,11 +27,13 @@ public class InboxService {
 	private final DecisionQueries decisions;
 	private final JournalReader journal;
 	private final MemberAccess access;
+	private final app.attention.guild.GuildService guilds;
 
-	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access) {
+	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access, app.attention.guild.GuildService guilds) {
 		this.decisions = decisions;
 		this.journal = journal;
 		this.access = access;
+		this.guilds = guilds;
 	}
 
 	/** Page {@code page} (0-based) of visible items, newest first. Scans further back when items are filtered out. */
@@ -72,14 +74,19 @@ public class InboxService {
 
 	/**
 	 * Whether "Why?" may explain this decision: the member can see the message, or it reached them as an admin-approved
-	 * shared alert (P64) and the message still exists. The explanation never contains message text.
+	 * shared alert (P64) and the message still exists and the share still holds now: the channel is still shared with a
+	 * role the member still has (DEV-04). The explanation never contains message text.
 	 */
 	public boolean explainable(DecisionView d) {
 		if (visibleItem(d).isPresent()) {
 			return true;
 		}
 		return d.reasons().stream().anyMatch(r -> r.startsWith("SHARED_ALERT:"))
-				&& journal.find(d.eventId()).filter(m -> !journal.isDeleted(m.messageId())).isPresent();
+				&& journal.find(d.eventId()).filter(m -> !journal.isDeleted(m.messageId()))
+						.filter(m -> {
+							java.util.Set<Long> shared = guilds.shareRoles(d.guildId(), m.channelId());
+							return access.roleIds(d.guildId(), d.userId()).stream().anyMatch(shared::contains);
+						}).isPresent();
 	}
 
 	/** Plain-language explanation of one decision (reusing the same rules as /attention why and DM Why?). */

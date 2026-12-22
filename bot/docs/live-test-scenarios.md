@@ -333,10 +333,12 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | X-01 | no sharing; B can't open #restricted-1 | M-CRIT in #restricted-1 | B: **nothing** | |
 | X-02 | A: `/admin share action:add channel:#restricted-1 role:@team-b`; give B `team-b` (but not `team-a`) | M-CRIT `#2` in #restricted-1 | B: a **summary DM** (*Incidents & outages reported in #restricted-1*) with **no message text** and **no Open message** button | |
 | X-03 | same | M-CALM in #restricted-1 | B: **nothing** (only urgent alerts are shared) | |
-| X-04 | A: `/admin share action:remove …` | M-CRIT `#3` | B: **nothing** | |
+| X-04 | A: `/admin share action:remove …` | M-CRIT `#3` | B: **nothing**; and **Why?** on B's earlier X-02 DM now answers *That message is no longer available to you* (DEV-04) | |
 | X-05 | try `/admin share` with role **@everyone** | — | refused | |
 | X-06 | the X-02 share again, and B has `team-a` **and** `team-b` (B can open #restricted-1) | M-CRIT `#5` in #restricted-1 | B: one **normal DM** with the text and **Open message**, not the summary | |
 | X-07 | `/admin share action:add` with a channel the bot doesn't read (e.g. one in **Channels to skip**) | — | saved, with a warning: *The bot doesn't read #… yet — include it in `/admin setup`…* | |
+| X-08 | the X-02 share again; B (still without `team-a`) watches the keyword `checkout` | M-CRIT `#7` in #restricted-1 | B's summary DM and its **Why?** say *one of your own settings* and *you follow Incidents & outages*, never *checkout*; **Not useful** → *Not relevant* never suggests the keyword (DEV-04) | |
+| X-09 | the X-02 share; A creates a **private thread** in #restricted-1 (without B) and posts M-CRIT `#8` there; then a **public thread** on a message in #restricted-1 and M-CRIT `#9` there | — | private thread: B gets **nothing**; public thread: B gets the **summary DM** (DEV-04) | |
 
 ### 7.2 Limited mode (no Message Content intent)
 

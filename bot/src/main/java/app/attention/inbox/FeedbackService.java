@@ -82,10 +82,11 @@ public class FeedbackService {
 			return Optional.empty();
 		}
 		Profile p = profiles.profile(d.guildId(), d.userId());
-		List<String> topics = d.details("TOPIC");
-		List<String> keywords = d.details("KEYWORD");
-		List<String> types = d.details("EVENT_TYPE");
-		boolean highChannel = d.has("CHANNEL_HIGH");
+		DecisionView named = safe(d);                                        // DEV-04: a shared alert never suggests a hidden keyword
+		List<String> topics = named.details("TOPIC");
+		List<String> keywords = named.details("KEYWORD");
+		List<String> types = named.details("EVENT_TYPE");
+		boolean highChannel = named.has("CHANNEL_HIGH");
 		return switch (reason) {
 			case ALREADY_KNEW -> Optional.empty();
 			case TOO_FREQUENT -> e.get().hourlyCap() > 1
@@ -111,6 +112,11 @@ public class FeedbackService {
 			audit.record(d.guildId(), d.userId(), "FEEDBACK_SUGGESTION_APPLIED", Map.of("reason", reason.name()));
 		});
 		return s.map(Suggestion::description);
+	}
+
+	private static DecisionView safe(DecisionView d) {
+		return new DecisionView(d.decisionId(), d.eventId(), d.guildId(), d.userId(), d.outcome(), d.score(), d.components(),
+				app.attention.candidates.SharedAlerts.safeReasons(d.reasons()), d.policyVersion(), d.modelVersion(), d.createdAt());
 	}
 
 	private Optional<Suggestion> mute(DecisionView d, Profile p, String topic) {
