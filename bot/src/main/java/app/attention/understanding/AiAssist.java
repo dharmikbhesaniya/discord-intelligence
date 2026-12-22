@@ -75,10 +75,17 @@ public class AiAssist {
 	private final GuildService guilds;
 	private final ModelGate gate;
 	private final JsonMapper json = JsonMapper.builder().build();
-	/** Summary by server + text hash, so a message summarized for one DM isn't summarized again for the next member. */
-	private final Map<String, String> summaries = java.util.Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75f, true) {
+	/**
+	 * Summary by server + message + text hash, so a message summarized for one DM isn't summarized again for the next member.
+	 * DEV-06: a summary is derived from the message text, so it lives no longer than the server keeps that text (its
+	 * content TTL; 0 = not cached), and goes at once when the message is deleted or the server purged.
+	 */
+	private record Cached(long guildId, long messageId, String summary, java.time.Instant expiresAt) {
+	}
+
+	private final Map<String, Cached> summaries = java.util.Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75f, true) {
 		@Override
-		protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+		protected boolean removeEldestEntry(Map.Entry<String, Cached> eldest) {
 			return size() > 1000;
 		}
 	});
@@ -133,12 +140,12 @@ public class AiAssist {
 	 *
 	 * @return empty for short messages, when unavailable, or when the message was too unclear
 	 */
-	public Optional<String> summarize(long guildId, String text) {
+	public Optional<String> summarize(long guildId, long messageId, String text) {
 		if (text == null || text.strip().length() < SUMMARY_MIN_CHARS || !available(guildId, Feature.SUMMARIES)) {
 			return Optional.empty();
 		}
-		String key = guildId + ":" + sha256(text);
-		String cached = summaries.get(key);
+		String key = guildId + ":" + messageId + ":" + sha256(text);
+		String cached = cached(key);
 		if (cached != null) {
 			return cached.isEmpty() ? Optional.empty() : Optional.of(cached);
 		}
@@ -150,7 +157,7 @@ public class AiAssist {
 		}
 		Optional<String> summary = Optional.empty();
 		try {
-			cached = summaries.get(key);                                   // finished while we were checking
+			cached = cached(key);                                          // finished while we were checking
 			if (cached != null) {
 				summary = Optional.of(cached);
 			}
@@ -159,7 +166,11 @@ public class AiAssist {
 				String user = "<message>\n" + Redactor.redact(text) + "\n</message>";
 				summary = gate.call(guildId, "summary", g.provider(), ModelGate.Quota.WRITER, () -> cleanSummary(parseSummary(
 						g.ask(new WriterGateway.Ask("summary", SUMMARY_SYSTEM, user, SUMMARY_SCHEMA, 512), props.timeout()))));
-				summary.ifPresent(s -> summaries.put(key, s));
+				int ttlHours = guilds.policy(guildId).contentTtlHours();
+				if (ttlHours > 0) {
+					summary.ifPresent(s -> summaries.put(key, new Cached(guildId, messageId, s,
+							java.time.Instant.now().plus(java.time.Duration.ofHours(ttlHours)))));
+				}
 			}
 		}
 		finally {
@@ -167,6 +178,34 @@ public class AiAssist {
 			inFlight.remove(key);
 		}
 		return summary.filter(s -> !s.isEmpty());
+	}
+
+	private String cached(String key) {
+		Cached c = summaries.get(key);
+		if (c == null) {
+			return null;
+		}
+		if (c.expiresAt().isBefore(java.time.Instant.now())) {
+			summaries.remove(key);
+			return null;
+		}
+		return c.summary();
+	}
+
+	/** DEV-06: a deleted message's summary goes with its text. */
+	@org.springframework.context.event.EventListener
+	void on(app.attention.events.MessageDeleted e) {
+		synchronized (summaries) {
+			summaries.values().removeIf(c -> c.guildId() == e.guildId() && c.messageId() == e.messageId());
+		}
+	}
+
+	/** DEV-06: nothing of a purged server is kept. */
+	@org.springframework.context.event.EventListener
+	void on(app.attention.guild.GuildPurged e) {
+		synchronized (summaries) {
+			summaries.values().removeIf(c -> c.guildId() == e.guildId());
+		}
 	}
 
 	/** Cached summaries live in memory; tests clear them. */

@@ -224,7 +224,7 @@ public class Dispatcher implements SmartLifecycle {
 		JournaledMessage m = msg.get();
 		// P68: one-line AI summary of a long message, before any rate-limit slot is held (cached per text, so a retry or the
 		// next member reuses it). Never for shared alerts: those members can't open the message, so they get no text.
-		String summary = "SHARED".equals(c.kind()) ? null : ai.summarize(c.guildId(), m.text()).orElse(null);
+		String summary = "SHARED".equals(c.kind()) ? null : ai.summarize(c.guildId(), m.messageId(), m.text()).orElse(null);
 		if (sendable(c).isEmpty()) return;
 		Instant slot = reservePerUserSlot(c.userId());
 		if (slot == null) {

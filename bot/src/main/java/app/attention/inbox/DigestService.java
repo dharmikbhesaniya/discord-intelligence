@@ -83,7 +83,7 @@ public class DigestService {
 			handled.add(d.decisionId());
 			if (prepared.size() < MAX_LINES) inbox.currentDeliveryItem(d, policy.get()).ifPresent(item ->
 					prepared.put(d.decisionId(), new Prepared(item.message().text(),
-							ai.summarize(e.guildId(), item.message().text()).orElse(null))));
+							ai.summarize(e.guildId(), item.message().messageId(), item.message().text()).orElse(null))));
 		}
 		// Re-read consent, policy and pending decisions after the last potentially slow AI call.
 		var current = enrollments.find(e.guildId(), e.userId())

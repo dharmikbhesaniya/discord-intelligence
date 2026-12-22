@@ -13,6 +13,21 @@ import org.junit.jupiter.api.Test;
 
 class ModelSafetyTests {
 
+	/** DEV-06: the extra things a message can carry that must never reach an AI service. Synthetic values only. */
+	@Test
+	void redactionAlsoRemovesHandlesLinksTokensKeysAndPhones_DEV06() {
+		String out = Redactor.redact("ping @jane.doe and @bob_99 about https://admin:hunter2@internal.example.com/reset?access_token=abc123def&sig=zz9q "
+				+ "keys sk_live_51HxYzAbCdEfGhIjKlMn github_pat_11ABCDEFG0_abcdefghijklmnopqrstuvwxyz AIzaSyA1234567890abcdefghijklmnopqrstu "
+				+ "Authorization: Bearer abc.def.ghi123456 client_secret=shh call +1 415-555-0134 "
+				+ "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG\n-----END PRIVATE KEY----- @everyone");
+		assertThat(out).doesNotContain("jane", "bob_99", "hunter2", "admin:", "abc123def", "zz9q", "/reset", "sk_live", "github_pat",
+				"AIzaSy", "abc.def.ghi", "shh", "555-0134", "MIIEvQ");
+		assertThat(out).as("kept: where a link points, and @everyone").contains("internal.example.com", "@everyone");
+		assertThat(Redactor.redact("deadline 2026-12-24 14:00, HTTP 503 on v1.16.0, 3 people, call 415.555.0134"))
+				.as("dates, times, codes and versions stay; a phone number goes")
+				.startsWith("deadline 2026-12-24 14:00, HTTP 503 on v1.16.0, 3 people, call ").doesNotContain("0134");
+	}
+
 	@Test
 	void redactionRemovesIdentitiesAndSecrets_V_AI_02() {
 		String out = Redactor.redact("<@123456789012345678> ask <@&9876543210> in <#555>: token=abc123 and mail jane.doe@example.com, key sk-abcdefghijklmnopqrstuv");
