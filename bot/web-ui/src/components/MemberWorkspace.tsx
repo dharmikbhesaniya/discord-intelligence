@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -61,6 +61,8 @@ export function MemberWorkspace({
   const [tab, setTab] = useState<MemberTab>('overview');
   const [forgetOpen, setForgetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // DEV-24: the settings as last loaded or saved by this page, sent along so a stale page can't overwrite newer changes.
+  const seen = useRef<{ profile: MemberProfile | null; enrollment: MemberWs['enrollment'] }>({ profile: null, enrollment: null });
 
   // Onboarding state
   const [obTopics, setObTopics] = useState<string[]>([]);
@@ -118,6 +120,7 @@ export function MemberWorkspace({
     try {
       const data = await api.memberWorkspace(guildId);
       setWs(data);
+      seen.current = { profile: data.profile, enrollment: data.enrollment };
       syncFromWorkspace(data);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load server workspace.');
@@ -216,6 +219,7 @@ export function MemberWorkspace({
 
   /** Built-in kinds plus the member's own kinds (and which of those they follow) from a saved profile. */
   function applyKinds(profile: MemberProfile) {
+    seen.current.profile = profile;
     setEventTypes(profile.eventTypes);
     const own = profile.customKinds ?? [];
     setCustomKinds(own);
@@ -229,6 +233,9 @@ export function MemberWorkspace({
     } catch (err) {
       const msg = err instanceof ApiError || err instanceof Error ? err.message : 'Action failed.';
       onNotify('error', msg);
+      if (err instanceof ApiError && err.status === 409) {
+        await loadWorkspace();                                  // DEV-24: show what's current now
+      }
     } finally {
       setBusy(false);
     }
@@ -610,9 +617,12 @@ export function MemberWorkspace({
                     disabled={busy}
                     onClick={() =>
                       handleAction(async () => {
-                        const res = await api.saveTopics(guildId, watchTopics, muteTopics);
+                        const res = await api.saveTopics(guildId, watchTopics, muteTopics, seen.current.profile ?? undefined);
                         setWatchTopics(res.watchedTopics);
                         setMuteTopics(res.mutedTopics);
+                        if (seen.current.profile) {
+                          seen.current.profile = { ...seen.current.profile, topics: res.watchedTopics, mutedTopics: res.mutedTopics };
+                        }
                         if (res.warning) {
                           onNotify('warning', res.warning);
                         } else {
@@ -692,7 +702,8 @@ export function MemberWorkspace({
                     disabled={busy}
                     onClick={() =>
                       handleAction(async () => {
-                        const updated = await api.saveKeywords(guildId, watchKeywordsText, alwaysKeywordsText);
+                        const updated = await api.saveKeywords(guildId, watchKeywordsText, alwaysKeywordsText, seen.current.profile ?? undefined);
+                        seen.current.profile = updated;
                         setWatchKeywordsText(updated.keywords.join(', '));
                         setAlwaysKeywordsText(updated.alwaysKeywords.join(', '));
                         onNotify('success', 'Keywords saved.');
@@ -747,7 +758,8 @@ export function MemberWorkspace({
                     disabled={busy}
                     onClick={() =>
                       handleAction(async () => {
-                        const updated = await api.saveChannels(guildId, highChannels, ignoredChannels);
+                        const updated = await api.saveChannels(guildId, highChannels, ignoredChannels, seen.current.profile ?? undefined);
+                        seen.current.profile = updated;
                         setHighChannels(updated.highChannelIds);
                         setIgnoredChannels(updated.ignoredChannelIds);
                         onNotify('success', 'Channel preferences saved.');
@@ -837,7 +849,7 @@ export function MemberWorkspace({
                     disabled={busy}
                     onClick={() =>
                       handleAction(async () => {
-                        const updated = await api.saveEvents(guildId, eventTypes, followedKinds);
+                        const updated = await api.saveEvents(guildId, eventTypes, followedKinds, seen.current.profile ?? undefined);
                         applyKinds(updated);
                         onNotify('success', 'Message kinds saved.');
                       })
@@ -1270,7 +1282,7 @@ export function MemberWorkspace({
                         quietHours,
                         timezone,
                         hourlyCap,
-                      });
+                      }, seen.current.enrollment);
                       onNotify('success', 'Notification schedule saved.');
                       await loadWorkspace();
                     })

@@ -396,6 +396,8 @@ Needs `DISCORD_CLIENT_SECRET` in `bot/.env` and the redirect URL (`WEB_REDIRECT_
 | W-24 | B opted in | Message Kinds → click a ready-made kind (e.g. *Internships*); click it again from another tab | it appears as one of B's own kinds, ticked; `/attention events` shows it; the second add is refused (already have it) (DEV-11) | |
 | W-25 | B opted in, with a *never* rule on `staging` | Rules → **Draft Rule** with `alert me right away when "staging" is down`, then **Save Rule**; then save the *never* rule again | a warning notice naming the *never* rule on draft and on save; saving the same rule twice is refused (DEV-14) | |
 | W-26 | B has inbox items | Inbox → **Not useful** → a reason → **Apply Change** → **Undo** | the change is applied, then reversed exactly; the notice says what was undone (DEV-15) | |
+| W-27 | B opted in | open **Personal alerts → Topics** in the web; then in Discord run `/attention topics` and add a topic; back in the web (without reloading) add another topic and click **Save Topics** | *Your topics were changed by someone else since this page loaded (in Discord or another tab). Nothing was saved…*; the page reloads and shows the topic added in Discord; saving again works (DEV-24) | |
+| W-28 | B opted in | open the web in two tabs; in tab 1 change the schedule (e.g. Digest only) and save; in tab 2 change the quiet hours and save; then use only the **keyboard** (Tab, Shift+Tab, Enter, Space) to reach and save Topics | tab 2 is refused with the same message and reloads; tab 1's change stays; every control is reachable and labelled by keyboard (DEV-24) | |
 
 ## 9. Understanding and conversation context
 

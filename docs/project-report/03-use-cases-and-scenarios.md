@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 256 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 258 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -287,3 +287,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** an outage DM was queued for a member, but they paused before it left; another member's DM-worthy item arrived during their quiet hours.
 - **Output:** the first member's **Why?** says *a DM was planned but not sent: you had paused or left*. The second's says *added to your daily digest … it would have been a DM right away, but it arrived during your quiet hours*. Neither says *notified right away*.
 - **Evidence:** `ExplanationTests` (26), `LifecycleTests.whySaysADmWasNotSentWhenItWasCancelled_DEV23`; live F-20, F-21.
+
+## UC-46 — Two places, one set of settings (DEV-24)
+- **Situation:** a member has the web page open, then adds a topic with `/attention topics` in Discord, then edits topics in the old page and clicks **Save Topics**.
+- **Output:** the save is refused with a plain reason and nothing changes; the page reloads showing the Discord change; saving again works. A page with current data, or a client without the check, saves normally.
+- **Evidence:** `WebDashboardTests.aStalePageCantOverwriteNewerSettings_DEV24` (failed first: the stale save returned 200); live W-27, W-28.
