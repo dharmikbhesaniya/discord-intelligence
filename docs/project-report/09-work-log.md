@@ -1119,4 +1119,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - Safe by default, and two explicit choices are needed.
   - Items stored before an admin turns it off stay stored until their normal retention, though hidden.
   - Discord's own age verification isn't checked; the member's opt-in stands in for it.
-- **Status:** not committed. Open: live P-67, S-29.
+- **Status:** committed `93c5e7d` on `feature/capability-improvements`, merged into `main` and pushed. Open: live P-67, S-29.
