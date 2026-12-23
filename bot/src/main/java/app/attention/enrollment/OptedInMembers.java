@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import app.attention.discordadapter.MemberCacheFilter;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -26,12 +25,12 @@ public class OptedInMembers implements MemberCacheFilter {
 	private record Entry(Set<Long> members, Instant loadedAt) {
 	}
 
-	private final JdbcClient jdbc;
+	private final MemberEnrollmentRepository repo;
 	private final Clock clock;
 	private final Map<Long, Entry> byGuild = new ConcurrentHashMap<>();
 
-	OptedInMembers(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	OptedInMembers(MemberEnrollmentRepository repo) {
+		this.repo = repo;
 		this.clock = Clock.systemUTC();
 	}
 
@@ -73,8 +72,7 @@ public class OptedInMembers implements MemberCacheFilter {
 
 	private Set<Long> load(long guildId) {
 		Set<Long> set = ConcurrentHashMap.newKeySet();
-		set.addAll(jdbc.sql("select user_id from member_enrollment where guild_id = ? and status = 'OPTED_IN'")
-				.param(guildId).query(Long.class).list());
+		set.addAll(repo.optedInUserIds(guildId));
 		return set;
 	}
 }

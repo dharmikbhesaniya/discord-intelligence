@@ -8,7 +8,6 @@ import java.util.Set;
 import app.attention.audit.AuditLog;
 import app.attention.discordadapter.UserError;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -16,19 +15,20 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * DEV-28: a member's timing controls: snooze one of their rules or kinds, and follow a topic or keyword for a few days only.
- * Stored as rows of attention_rule like the rest of the profile; every change publishes {@link ProfileChanged}.
+ * Stored as rows of attention_rule like the rest of the profile (data access in {@link AttentionRuleRepository}); every
+ * change publishes {@link ProfileChanged}.
  */
 @Service
 public class ProfileTimingService {
 
-	private final JdbcClient jdbc;
+	private final AttentionRuleRepository rules;
 	private final AuditLog audit;
 	private final ApplicationEventPublisher events;
 	private final ProfileService profiles;
 	private final JsonMapper json = JsonMapper.builder().build();
 
-	ProfileTimingService(JdbcClient jdbc, AuditLog audit, ApplicationEventPublisher events, ProfileService profiles) {
-		this.jdbc = jdbc;
+	ProfileTimingService(AttentionRuleRepository rules, AuditLog audit, ApplicationEventPublisher events, ProfileService profiles) {
+		this.rules = rules;
 		this.audit = audit;
 		this.events = events;
 		this.profiles = profiles;
@@ -48,10 +48,7 @@ public class ProfileTimingService {
 	@Transactional
 	public Instant snoozeRule(long guildId, long userId, java.util.UUID ruleId, java.time.Duration duration) {
 		Instant until = duration == null ? UNTIL_RESUMED : Instant.now().plus(duration);
-		int n = jdbc.sql("""
-				update attention_rule set snoozed_until = ?, updated_at = now()
-				where guild_id = ? and user_id = ? and rule_id = ? and kind in ('COMPOSITE', 'CUSTOM_KIND')""")
-				.params(java.sql.Timestamp.from(until), guildId, userId, ruleId).update();
+		int n = rules.setSnoozedUntil(guildId, userId, ruleId, until);
 		if (n == 0) {
 			throw new UserError("That isn't one of your rules or kinds.");
 		}
@@ -62,10 +59,7 @@ public class ProfileTimingService {
 
 	@Transactional
 	public void resumeRule(long guildId, long userId, java.util.UUID ruleId) {
-		int n = jdbc.sql("""
-				update attention_rule set snoozed_until = null, updated_at = now()
-				where guild_id = ? and user_id = ? and rule_id = ? and kind in ('COMPOSITE', 'CUSTOM_KIND')""")
-				.params(guildId, userId, ruleId).update();
+		int n = rules.setSnoozedUntil(guildId, userId, ruleId, null);
 		if (n == 0) {
 			throw new UserError("That isn't one of your rules or kinds.");
 		}
@@ -76,11 +70,7 @@ public class ProfileTimingService {
 	/** The member's rules and kinds that are snoozed now, with when they match again. */
 	public Map<java.util.UUID, Instant> snoozes(long guildId, long userId) {
 		Map<java.util.UUID, Instant> out = new java.util.LinkedHashMap<>();
-		jdbc.sql("""
-				select rule_id, snoozed_until from attention_rule
-				where guild_id = ? and user_id = ? and snoozed_until > now() order by snoozed_until""")
-				.params(guildId, userId)
-				.query((rs, i) -> out.put(rs.getObject(1, java.util.UUID.class), rs.getTimestamp(2).toInstant())).list();
+		rules.snoozed(guildId, userId).forEach(r -> out.put(r.getRuleId(), r.getSnoozedUntil()));
 		return out;
 	}
 
@@ -109,16 +99,12 @@ public class ProfileTimingService {
 			}
 			v = parsed.getFirst();
 		}
-		long existing = jdbc.sql("select count(*) from attention_rule where guild_id = ? and user_id = ? and kind = 'TEMPORARY' and expires_at > now()")
-				.params(guildId, userId).query(Long.class).single();
+		long existing = rules.countActiveTemporary(guildId, userId);
 		if (existing >= MAX_TEMPORARY) {
 			throw new UserError("You can follow at most " + MAX_TEMPORARY + " things temporarily.");
 		}
-		java.util.UUID id = jdbc.sql("""
-				insert into attention_rule (guild_id, user_id, kind, condition, action, expires_at)
-				values (?, ?, 'TEMPORARY', ?::jsonb, 'BOOST', now() + make_interval(days => ?)) returning rule_id""")
-				.params(guildId, userId, json.writeValueAsString(Map.of("type", type, "value", v)), days)
-				.query(java.util.UUID.class).single();
+		java.util.UUID id = java.util.UUID.randomUUID();
+		rules.insertTemporary(id, guildId, userId, json.writeValueAsString(Map.of("type", type, "value", v)), days);
 		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("temporary", type, "days", days));
 		events.publishEvent(new ProfileChanged(guildId, userId));
 		return id;
@@ -126,21 +112,15 @@ public class ProfileTimingService {
 
 	/** The member's temporary interests that haven't ended, soonest end first. */
 	public List<TemporaryInterest> temporary(long guildId, long userId) {
-		return jdbc.sql("""
-				select rule_id, condition::text, expires_at from attention_rule
-				where guild_id = ? and user_id = ? and kind = 'TEMPORARY' and expires_at > now() order by expires_at""")
-				.params(guildId, userId)
-				.query((rs, i) -> {
-					JsonNode c = json.readTree(rs.getString(2));
-					return new TemporaryInterest(rs.getObject(1, java.util.UUID.class), c.get("type").asString(), c.get("value").asString(),
-							rs.getTimestamp(3).toInstant());
-				}).list();
+		return rules.activeTemporary(guildId, userId).stream().map(r -> {
+			JsonNode c = json.readTree(r.getCondition());
+			return new TemporaryInterest(r.getRuleId(), c.get("type").asString(), c.get("value").asString(), r.getExpiresAt());
+		}).toList();
 	}
 
 	@Transactional
 	public boolean removeTemporary(long guildId, long userId, java.util.UUID id) {
-		int n = jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = 'TEMPORARY' and rule_id = ?")
-				.params(guildId, userId, id).update();
+		int n = rules.deleteOwn(guildId, userId, AttentionRuleEntity.TEMPORARY, id);
 		if (n > 0) {
 			events.publishEvent(new ProfileChanged(guildId, userId));
 		}
@@ -150,6 +130,6 @@ public class ProfileTimingService {
 	/** Temporary interests that ended are deleted (they no longer match anyway). */
 	@org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT10M")
 	void purgeExpiredTemporary() {
-		jdbc.sql("delete from attention_rule where kind = 'TEMPORARY' and expires_at <= now()").update();
+		rules.deleteEndedTemporary();
 	}
 }
