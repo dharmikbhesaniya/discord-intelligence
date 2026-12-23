@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 248 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 250 manual cases.
 
 ---
 
@@ -444,3 +444,10 @@ At startup and every 6 hours the bot checks each configured AI service privately
 
 ## DEV-19: large fan-outs reach everyone, in batches (2026-12-23)
 Before, when more than 200 members matched one message, only the strongest 200 could get a DM; the rest got it in their inbox only, even for a critical outage they follow. Now everyone up to 1000 is decided the same way, with the same settings, mutes, quiet hours and hourly limits. DMs go out in batches of 200, strongest first: the first batch at once, the second a minute later, and so on, so one message never sends hundreds of DMs at once. Members in a later batch see in **Why?**: *very many members matched, so this was sent in batch 2 of 200 members, about 1 minute after the first*. Past 1000 members it's inbox only, as before. Digest items stay in the digest. Owner's choice (2026-12-23); closes P48.
+
+## DEV-20: digests and combined DMs always fit Discord (2026-12-23)
+- **Every digest arrives as one Discord message.** It shows up to 15 items, as many as fit Discord's 2,000 characters, each with its own **open** link, then *â€¦and N more in `/attention inbox`*. The header counts every item. Before, a digest of about 9 or more items was too long, and Discord would have refused it every minute (P73).
+- **A combined urgent DM takes only the items that fit.** The rest stay queued and leave with the member's next DM; none is lost or marked sent without being sent.
+- **A message of many short lines still arrives.** It is quoted plainly instead of line by line as links; the headline and the **Open message** button still link to it.
+- **Safe text.** Member text in digest and inbox lines can't pose as a link or ping anyone.
+- **One member's digest failing no longer stops the others.** A message Discord would refuse is not retried forever.

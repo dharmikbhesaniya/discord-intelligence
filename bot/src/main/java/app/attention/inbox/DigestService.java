@@ -67,7 +67,13 @@ public class DigestService {
 					|| enrollments.lastDigestOn(e.guildId(), e.userId()).filter(d -> !d.isBefore(today)).isPresent()) {
 				continue;
 			}
-			sent += send(e, today) ? 1 : 0;
+			try {
+				sent += send(e, today) ? 1 : 0;
+			}
+			catch (RuntimeException ex) {
+				// DEV-20: one member's problem doesn't stop the others' digests; theirs is tried again next minute.
+				log.warn("Digest for member {} in guild {} failed ({}); will retry next minute", e.userId(), e.guildId(), ex.toString());
+			}
 		}
 		return sent;
 	}
@@ -108,13 +114,9 @@ public class DigestService {
 			return false;
 		}
 		String guild = guilds.name(e.guildId()).orElse("your server");
-		StringBuilder text = new StringBuilder("**Your daily digest · %s** (%d)\n".formatted(guild, lines.size()));
-		lines.stream().limit(MAX_LINES).forEach(l -> text.append(l).append('\n'));
-		if (lines.size() > MAX_LINES) {
-			text.append("…and ").append(lines.size() - MAX_LINES).append(" more in `/attention inbox`\n");
-		}
+		String text = compose(guild, lines);
 		String jump = "https://discord.com/channels/" + e.guildId();
-		DmSender.SendResult r = sender.send(e.userId(), new DmSender.DmMessage(text.toString().strip(), jump));
+		DmSender.SendResult r = sender.send(e.userId(), new DmSender.DmMessage(text, jump));
 		switch (r) {
 			case DmSender.SendResult.Sent s -> {
 				decisions.markDigested(handled);
@@ -126,10 +128,41 @@ public class DigestService {
 				enrollments.markDigestSent(e.guildId(), e.userId(), today);
 				return false;
 			}
+			case DmSender.SendResult.Fatal f -> {
+				// The same digest would fail again; today's is skipped and the items stay in the inbox (and the next digest).
+				log.warn("Digest for member {} in guild {} can't be sent ({}); skipped today", e.userId(), e.guildId(), f.error());
+				enrollments.markDigestSent(e.guildId(), e.userId(), today);
+				return false;
+			}
 			default -> {
 				log.warn("Digest for member {} in guild {} not sent ({}); will retry next minute", e.userId(), e.guildId(), r);
 				return false;
 			}
 		}
+	}
+
+	/**
+	 * DEV-20: one Discord message: up to {@link #MAX_LINES} lines, as many as fit 2,000 characters; the rest are counted
+	 * ("…and N more") and wait in the inbox.
+	 */
+	static String compose(String guild, List<String> lines) {
+		StringBuilder text = new StringBuilder("**Your daily digest · %s** (%d)".formatted(guild, lines.size()));
+		int shown = 0;
+		for (String l : lines) {
+			String more = moreLine(lines.size() - shown - 1);
+			if (shown == MAX_LINES || text.length() + 1 + l.length() + (shown + 1 < lines.size() ? 1 + more.length() : 0) > DmSender.MAX_CHARS) {
+				break;
+			}
+			text.append('\n').append(l);
+			shown++;
+		}
+		if (shown < lines.size()) {
+			text.append('\n').append(moreLine(lines.size() - shown));
+		}
+		return text.length() <= DmSender.MAX_CHARS ? text.toString() : text.substring(0, DmSender.MAX_CHARS - 1) + "…";
+	}
+
+	private static String moreLine(int n) {
+		return "…and " + n + " more in `/attention inbox`";
 	}
 }

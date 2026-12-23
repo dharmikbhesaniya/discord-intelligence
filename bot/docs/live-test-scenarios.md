@@ -327,6 +327,8 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | F-15 | on a DM for `Meeting moved from 3pm to 5pm IST tomorrow` click **Why?**, then `/attention why <link>` | both end with *📌 Moved: 3pm → 5pm IST tomorrow*; for a shared alert (X-02) **Why?** shows no 📌 line (DEV-10) | |
 | F-16 | on a DM: **Not useful** → *Wrong kind or urgency* | *Thanks — noted. Nothing was changed.*; `/attention profile` unchanged (DEV-15) | |
 | F-17 | **Not useful** → *Not relevant* → **Apply** (e.g. *Mute the topic api*); change something else in `/attention keywords`; then **Undo** | *Undone: Unmuted the topic **api** and watch it again.*; the keyword change is still there; a second **Undo** answers *Nothing to undo.* (DEV-15) | |
+| F-18 | B's digest mode on, digest time a few minutes ahead; post 16 different announcements B follows (e.g. *v2.10 is live! …* … *v2.25 is live! …*) | at digest time **one** DM: *Your daily digest · … (16)*, as many lines as fit with **open** links, then *…and N more in `/attention inbox`*; `/attention inbox` lists all 16 (2 pages) (DEV-20) | |
+| F-19 | A posts in #incidents a many-line outage (one line *Production Redis is down*, then 60 lines of `.`), and an announcement with `[Release notes](https://example.com) @everyone` | the outage DM arrives (not stuck), quoted plainly; the digest line shows *(Release notes)(https://example.com)* as plain text, no fake link, no ping (DEV-20) | |
 
 ---
 

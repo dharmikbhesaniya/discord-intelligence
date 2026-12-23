@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 248 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 250 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -267,3 +267,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** a Redis outage matches 250 opted-in members who follow incidents; one has muted "redis" and one can't open the channel.
 - **Output:** the 248 eligible members all get a DM decision. 200 DMs are ready at once and 48 wait about a minute (reason *batch 2*). The muted and blocked members get nothing. Nobody is moved to the inbox only because of rank.
 - **Evidence:** `FanOutBatchTests.membersPastTheFirst200GetTheAlertInALaterBatchNotOnlyInTheInbox_DEV19`, `CandidateEngineTests.everyoneUpToTheCeilingIsKeptInBatchesOf200_DEV19` (199/200/201/250/1000/1001).
+
+## UC-42 — A busy day's digest (DEV-20)
+- **Situation:** 16 release announcements a member follows land in their digest; one contains `[Release notes](https://…) @everyone`.
+- **Output:** at digest time one DM *Your daily digest · Acme (16)* with as many lines as fit, each with its own **open** link, then *…and N more in `/attention inbox`*. The inbox lists all 16. The fake link shows as plain text and pings nobody.
+- **Evidence:** `LifecycleTests.aDigestOfAnySizeFitsOneDiscordMessage_DEV20` (1, 8, 15, 16 items), `digestAndInboxLinesCantCarryAFakeLink_DEV20`, `oneFailingDigestDoesntStopTheOthers_DEV20`; live F-18, F-19.

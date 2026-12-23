@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 500 automated tests on a real database; contract cross-checked in two languages; 248-case manual plan |
+| **Well tested** | 509 automated tests on a real database; contract cross-checked in two languages; 250-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [248 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [250 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 248 live scenarios (including the AI cases A-01…A-28 if AI will be used);
+- run the 250 live scenarios (including the AI cases A-01…A-28 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -159,3 +159,9 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - Close calls are judged by Jev only for the first 200; later batches get the rules' outcome.
 - If the same member already has another DM being sent, a waiting batch DM can ride along in that combined DM (P59), so they may get it slightly earlier. Never an extra DM.
 - Not tested on real Discord: a 1000-member fan-out would DM real accounts. Discord's own limits for a bot DMing that many members are not measured.
+
+## DEV-20 remaining limitations
+- A digest shows as many of up to 15 items as fit, usually about 8–9 with links. The rest are counted and wait in the inbox; it's one DM, not several.
+- Items carried in a combined DM have no buttons of their own. Their **Why?** and feedback are in the inbox (`/attention inbox`, `/attention why`).
+- Handing back combined items that don't fit is covered by the composer test, not end to end: with real lengths, a main DM plus 5 items stays under 2,000.
+- A message Discord refuses is not retried (the DM is dead-lettered; the digest is skipped for the day and its items stay in the inbox).

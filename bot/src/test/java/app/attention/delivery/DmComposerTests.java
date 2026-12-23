@@ -68,4 +68,30 @@ class DmComposerTests {
 		org.assertj.core.api.Assertions.assertThat(DmComposer.composeShared("DEADLINE", "Acme", "hr-private",
 				java.util.List.of("SHARED_ALERT:1", "EVENT_TYPE:DEADLINE"))).doesNotContain("📌");
 	}
+
+	/** DEV-20 (R-DEL-05): a message of many short lines (each quoted line is a link) still fits one Discord message. */
+	@Test
+	void aManyLineMessageStillFitsOneDiscordMessage_DEV20() {
+		String url = "https://discord.com/channels/123456789012345678/123456789012345678/123456789012345678";
+		String lines = "Production Redis is down\n" + "- ok\n".repeat(60);
+		String text = DmComposer.compose("INCIDENT", "A server with a rather long name", 123456789012345678L, null, lines,
+				List.of("TOPIC:redis"), url, "Redis is down and checkout fails; the team is rolling back the last deploy now.");
+		assertThat(text.length()).isLessThanOrEqualTo(DmComposer.MAX_CHARS);
+		assertThat(text).contains("Production Redis is down", "**[Incidents & outages](<" + url + ">)**");
+	}
+
+	/** DEV-20 (R-DEL-06): a combined DM takes only the items that fit; the rest stay queued for the next one. */
+	@Test
+	void aCombinedDmTakesOnlyTheItemsThatFit_DEV20() {
+		String url = "https://discord.com/channels/123456789012345678/123456789012345678/123456789012345678";
+		String main = "x".repeat(1500);
+		List<DmComposer.Item> items = java.util.stream.IntStream.range(0, 5)
+				.mapToObj(i -> new DmComposer.Item("INCIDENT", 123456789012345678L, null, "payments API down ".repeat(10), url, false)).toList();
+		DmComposer.Combined c = DmComposer.combine(main, items);
+		assertThat(c.text().length()).isLessThanOrEqualTo(DmComposer.MAX_CHARS);
+		assertThat(c.included()).isBetween(1, 4);
+		assertThat(c.text()).contains("Also urgent (" + c.included() + " more)");
+		assertThat(c.text().split("\n• ", -1)).hasSize(c.included() + 1);
+		assertThat(DmComposer.combine("short", items).included()).isEqualTo(5);
+	}
 }

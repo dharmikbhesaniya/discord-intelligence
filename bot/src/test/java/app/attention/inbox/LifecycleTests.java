@@ -140,6 +140,56 @@ class LifecycleTests {
 		assertThat(dms.sent).isEmpty();
 	}
 
+	/** DEV-20 (R-DEL-04): every digest fits one Discord message; whatever doesn't fit is counted and waits in the inbox. */
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(ints = { 1, 8, 15, 16 })
+	void aDigestOfAnySizeFitsOneDiscordMessage_DEV20(int items) {
+		onlyPmDigests();
+		for (int i = 0; i < items; i++) {
+			post("announcements", "p-backend", "v2.%d is live! Release notes in the changelog: faster search, a new export button, the login loop fixed and dark mode tweaks"
+					.formatted(10 + i));
+		}
+		assertThat(decisions.pendingDigest(g.guildId, pm)).as("fixture: one digest item per message").hasSize(items);
+		Instant at = LocalDate.now(ZoneOffset.UTC).atTime(16, 5).toInstant(ZoneOffset.UTC);
+		assertThat(digests.runDue(at)).isEqualTo(1);
+		String text = dms.sent.getFirst().message().text();
+		assertThat(text.length()).isLessThanOrEqualTo(2000);
+		assertThat(text).contains("(" + items + ")");
+		int shown = (int) text.lines().filter(l -> l.startsWith("• ")).count();
+		int more = text.lines().filter(l -> l.startsWith("…and ")).map(l -> Integer.parseInt(l.split(" ")[1])).findFirst().orElse(0);
+		assertThat(shown + more).as("every item is shown or counted").isEqualTo(items);
+		assertThat(shown).as("each shown item links to its own message").isEqualTo((int) text.lines().filter(l -> l.contains("[open](https://discord.com/channels/")).count());
+		assertThat(inbox.page(g.guildId, pm, 0).size() + inbox.page(g.guildId, pm, 1).size()).as("all of them are in the inbox").isEqualTo(Math.min(items, 16));
+		assertThat(digests.runDue(at.plusSeconds(60))).as("once per day").isZero();
+	}
+
+	/** DEV-20 (R-DEL-05): member text in a digest or inbox line can't become a disguised link or a ping. */
+	@Test
+	void digestAndInboxLinesCantCarryAFakeLink_DEV20() {
+		onlyPmDigests();
+		post("announcements", "p-backend", "v2.3 is live! [Release notes](https://evil.example/phish) @everyone");
+		Instant at = LocalDate.now(ZoneOffset.UTC).atTime(16, 5).toInstant(ZoneOffset.UTC);
+		assertThat(digests.runDue(at)).isEqualTo(1);
+		String text = dms.sent.getFirst().message().text();
+		assertThat(text).doesNotContain("](https://evil.example").doesNotContain("@everyone").contains("evil.example");
+		assertThat(InboxService.line(inbox.page(g.guildId, pm, 0).getFirst())).doesNotContain("](https://evil.example");
+	}
+
+	/** DEV-20: one member's digest failing (an unexpected error) doesn't stop the others' digests. */
+	@Test
+	void oneFailingDigestDoesntStopTheOthers_DEV20() {
+		post("announcements", "p-backend", RELEASE);
+		long other = g.members.values().stream().filter(u -> u != pm && !decisions.pendingDigest(g.guildId, u).isEmpty()).findFirst()
+				.orElseThrow(() -> new AssertionError("fixture: someone besides the PM gets the release in their digest"));
+		assertThat(decisions.pendingDigest(g.guildId, pm)).isNotEmpty();
+		jdbc.sql("update member_enrollment set last_digest_on = current_date + 1 where user_id not in (?, ?)").params(pm, other).update();
+		jdbc.sql("update member_enrollment set digest_time = '16:00', timezone = 'UTC' where user_id in (?, ?)").params(pm, other).update();
+		dms.failNextWith(new IllegalStateException("boom"));
+		Instant at = LocalDate.now(ZoneOffset.UTC).atTime(16, 5).toInstant(ZoneOffset.UTC);
+		assertThat(digests.runDue(at)).as("the other member still gets theirs").isEqualTo(1);
+		assertThat(dms.sent).hasSize(1);
+	}
+
 	/** Other personas' digests are marked as already sent today, so these tests look at the PM's digest only. */
 	void onlyPmDigests() {
 		jdbc.sql("update member_enrollment set last_digest_on = current_date + 1 where user_id <> ?").param(pm).update();

@@ -110,7 +110,9 @@ public class InboxService {
 			text = text.substring(0, 89).stripTrailing() + "…";
 		}
 		String where = "<#" + (i.message().threadId() != null ? i.message().threadId() : i.message().channelId()) + ">";
-		return "• %s %s — %s · [open](%s)".formatted(icon(i.decision().eventType()), text.replace("@", "@​"), where, i.message().jumpUrl());
+		// DEV-20: member text can't ping anyone or pose as a link (the only link is "open", to the message itself).
+		String safe = text.replace("@", "@​").replace("[", "(").replace("]", ")");
+		return "• %s %s — %s · [open](%s)".formatted(icon(i.decision().eventType()), safe, where, i.message().jumpUrl());
 	}
 
 	static String icon(String type) {

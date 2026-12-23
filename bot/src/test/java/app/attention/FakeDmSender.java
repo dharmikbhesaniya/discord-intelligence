@@ -23,7 +23,15 @@ public class FakeDmSender implements DmSender {
 		scripted.addAll(List.of(results));
 	}
 
+	/** DEV-20: the next send throws, as an unexpected error inside the sender would. */
+	private RuntimeException nextFailure;
+
+	public synchronized void failNextWith(RuntimeException e) {
+		nextFailure = e;
+	}
+
 	public synchronized void reset() {
+		nextFailure = null;
 		sent.clear();
 		scripted.clear();
 	}
@@ -42,6 +50,15 @@ public class FakeDmSender implements DmSender {
 	}
 
 	private synchronized SendResult record(long userId, DmMessage message) {
+		if (message.text().length() > 2000) {
+			// What JDA does before anything is sent (DEV-20): Discord refuses content over 2,000 characters.
+			throw new IllegalArgumentException("Content may not be longer than 2000 characters");
+		}
+		if (nextFailure != null) {
+			RuntimeException e = nextFailure;
+			nextFailure = null;
+			throw e;
+		}
 		SendResult r = scripted.isEmpty() ? new SendResult.Sent(nextId++) : scripted.poll();
 		if (r instanceof SendResult.Sent) {
 			sent.add(new Sent(userId, message, System.nanoTime()));
