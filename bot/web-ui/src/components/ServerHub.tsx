@@ -13,7 +13,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import type { ServerListResponse } from '../types';
-import { ServerAvatar } from './Ui';
+import { ServerAvatar } from '../shared/Ui';
 
 export function ServerHub({
   data,

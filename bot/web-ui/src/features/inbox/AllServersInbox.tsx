@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ExternalLink, Inbox, RefreshCw } from 'lucide-react';
-import { api } from '../api';
-import type { EverywhereFilter, EverywhereResponse } from '../types';
-import { formatRelativeTime, SwitchRow } from './Ui';
+import { ArrowLeft, Inbox, RefreshCw } from 'lucide-react';
+import { api } from '../../api';
+import type { EverywhereFilter, EverywhereResponse } from '../../types';
+import { MessagePreview, OpenInDiscord, WhyExplanation } from '../../shared/InboxItemParts';
+import { formatRelativeTime, SwitchRow } from '../../shared/Ui';
+import { UnavailableBanner } from '../../shared/UnavailableBanner';
 
 /**
  * DEV-25: one inbox across every server the member opted in to. Each item was checked on the server exactly as in that
@@ -150,18 +152,7 @@ export function AllServersInbox({
         />
       </section>
 
-      {data && data.unavailable.length > 0 && (
-        <div className="banner banner-warning" role="status">
-          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div className="stack-sm">
-            {data.unavailable.map((u) => (
-              <div key={u.guildId}>
-                <strong>{u.guildName}:</strong> {u.message}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {data && <UnavailableBanner servers={data.unavailable} />}
 
       <section className="stack-md" aria-live="polite" aria-busy={loading}>
         {loading && !data && <div className="card">Loading your inbox…</div>}
@@ -179,13 +170,9 @@ export function AllServersInbox({
                 </div>
                 <span className="subtle">{formatRelativeTime(item.createdAt)}</span>
               </div>
-              <p style={{ fontSize: 14.5 }}>
-                {item.text ?? <span className="subtle">(Message preview expired per server retention policy.)</span>}
-              </p>
+              <MessagePreview text={item.text} />
               <div className="row">
-                <a href={item.jumpUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                  Open in Discord <ExternalLink size={13} />
-                </a>
+                <OpenInDiscord href={item.jumpUrl} />
                 <button type="button" className="btn btn-sm" aria-expanded={why}
                   onClick={() => setOpenWhy((p) => ({ ...p, [item.decisionId]: !why }))}>
                   {why ? 'Hide Why' : 'Why am I seeing this?'}
@@ -208,12 +195,7 @@ export function AllServersInbox({
                   This server's settings
                 </button>
               </div>
-              {why && (
-                <div className="banner banner-info" style={{ flexDirection: 'column', gap: 6 }}>
-                  <strong>Explanation</strong>
-                  <span style={{ whiteSpace: 'pre-wrap' }}>{item.explanation}</span>
-                </div>
-              )}
+              {why && <WhyExplanation text={item.explanation} preWrap />}
             </article>
           );
         })}
