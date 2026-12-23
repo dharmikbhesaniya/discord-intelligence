@@ -786,4 +786,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-AI-09 (critical not delayed), 11 (no prohibited downgrade; critical never asked), 12 (no digest + DM; deterministic fallback), 13 (failure/busy → rules' outcome; settle idempotent). R-AI-10 (summary vs urgent DM) relies on DEV-01's per-DM flow; unchanged.
 - **Verification:** clean build `./mvnw clean test` → **482 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** with real Jev (A-25).
 - **Pros / cons / limits:** in-process workers (a restart mid-hold falls back to the digest after 2 minutes); the held member still waits up to Jev's timeout for a possible DM.
-- **Status:** not committed.
+- **Status:** committed `9118b8a` on `feature/capability-improvements`, merged into `main` and pushed. Open: live A-25 and R-AI-09…13 with real Jev.
