@@ -1011,4 +1011,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - saved items follow the source's retention and are references only.
 - **Verification:** clean build `./mvnw clean test` → **584 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser.
 - **Pros / cons / limits:** no second copy of text, everything re-checked. Search is read-time (cost grows with servers); kept text only; last 7 days or saved items; web only.
-- **Status:** not committed. Open: live W-33, W-34.
+- **Status:** committed `3c53506` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-33, W-34.
