@@ -873,3 +873,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **518 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** the current mode always wins. Other setting changes (mute, keywords, quiet hours) apply to new messages only. The critical threshold now lives in two places.
 - **Status:** committed `542e517` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-94, U-95; P70 on a real account.
+
+### W-54 · 2026-12-23 · DEV-23: "Why?" says what really happened
+- **Request:** "start working on DEV-23".
+- **Situation:** **Why?** already showed what matched, the score breakdown, the reasons and the AI's role, but it showed only the decision. A cancelled, refused or still-queued DM read *notified right away*; a held-back DM-worthy item read like a contradiction; `RULE_NEVER` had no words (P76).
+- **Use case:** a member can always tell whether they were DMed, and if not, exactly why, from the same **Why?** in Discord and on the web.
+- **Steps taken:**
+  - Tests first: `ExplanationTests` (26, failed against a stub), plus one end-to-end case in `LifecycleTests` (proven by mutation).
+  - `DeliveryService.status` (`DeliveryStatus`). `Explanations`: `headline` from the DM's real fate, the `NOT_SENT` wording, *it would have been a DM right away, but …*, the native-ping distinction, `RULE_NEVER`. `InboxService.explain` passes the delivery status.
+  - Docs: chapters 02, 03 (UC-45), 04, 05, 06, 07, 08, 10; review finding P76; live cases F-20, F-21 (checklist 254 → 256).
+- **Output:** *Why you saw this (a DM was planned but not sent: you had paused or left)*; *(added to your daily digest) … Decision: it would have been a DM right away, but it arrived during your quiet hours*.
+- **Scenarios covered:** R-UI-01 (tier, matched rule, reason on DM, digest and inbox items), R-UI-02 (confidence, quiet hours, cooldown, cap, mode: no misleading DM label), R-UI-03 (native ping suppressed vs bot DM), R-UI-04 (other account or lost access: no details, unchanged), R-UI-05 (rules / Jev meaning / close call / second opinion named; writer never named as decider, unchanged).
+- **Verification:** clean build `./mvnw clean test` → **545 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** explanations match what happened. The DM's own short line is unchanged; **Why?** doesn't mention the AI summary.
+- **Status:** committed `86f1c63` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-20, F-21.

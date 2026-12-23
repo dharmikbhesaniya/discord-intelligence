@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 518 automated tests on a real database; contract cross-checked in two languages; 254-case manual plan |
+| **Well tested** | 545 automated tests on a real database; contract cross-checked in two languages; 256-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [254 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [256 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 254 live scenarios (including the AI cases A-01…A-28 if AI will be used);
+- run the 256 live scenarios (including the AI cases A-01…A-28 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -175,3 +175,8 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - Other setting changes, such as muting a topic, removing a keyword or new quiet hours, apply to new messages, not to a DM already queued. That DM was decided under the old settings and may still go out within its few seconds (or minutes, for a large fan-out). Quiet **mode**, pause, the delivery mode and the server's own settings are re-checked before sending.
 - The critical rule at send time (incident or security alert, urgency ≥ 0.9) is written in the dispatcher as well as in the decision table; if the policy contract changes that threshold, both must change.
 - P70 (DMs refused, then turned back on) is still to be checked on a real Discord account (U-75, U-76).
+
+## DEV-23 remaining limitations
+- The DM itself still carries the short *Why you're seeing this* line, not the full explanation; the full one is behind **Why?**.
+- **Why?** doesn't say whether the one-line AI summary was shown in the DM; the DM marks it itself (*In short (AI)*), and the writer is never named as the decision-maker.
+- Items the bot dropped without a decision (not opted in, can't see the channel) have no **Why?**: there is no decision to explain, and saying more could reveal a hidden message.

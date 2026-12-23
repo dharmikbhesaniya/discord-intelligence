@@ -22,6 +22,24 @@ public class DeliveryService {
 		this.dispatcher = dispatcher;
 	}
 
+	/**
+	 * DEV-23: what happened to the DM for a decision, for "Why?".
+	 *
+	 * @param status    PENDING, SENDING, SENT, CANCELLED, FAILED_DM_CLOSED or DEAD
+	 * @param lastError why it was cancelled or failed (e.g. RESOLVED_BEFORE_SEND), or null
+	 * @param combined  it went out inside another alert's DM (P59)
+	 */
+	public record DeliveryStatus(String status, String lastError, boolean combined) {
+	}
+
+	/** The newest DM attempt for this decision, if one was queued. */
+	public java.util.Optional<DeliveryStatus> status(UUID decisionId) {
+		return jdbc.sql("""
+				select status, last_error, combined_into is not null from delivery_outbox
+				where decision_id = ? order by created_at desc limit 1""")
+				.param(decisionId).query((rs, i) -> new DeliveryStatus(rs.getString(1), rs.getString(2), rs.getBoolean(3))).optional();
+	}
+
 	/** Idempotent (V-DLV-01): the same event revision is never queued twice for the same member. */
 	public void enqueue(UUID decisionId, UUID eventId, long guildId, long userId, int priority, String kind) {
 		enqueue(decisionId, eventId, guildId, userId, priority, kind, java.time.Duration.ZERO);

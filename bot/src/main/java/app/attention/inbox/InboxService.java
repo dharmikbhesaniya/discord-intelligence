@@ -28,8 +28,11 @@ public class InboxService {
 	private final JournalReader journal;
 	private final MemberAccess access;
 	private final app.attention.guild.GuildService guilds;
+	private final app.attention.delivery.DeliveryService deliveries;
 
-	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access, app.attention.guild.GuildService guilds) {
+	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access, app.attention.guild.GuildService guilds,
+			app.attention.delivery.DeliveryService deliveries) {
+		this.deliveries = deliveries;
 		this.decisions = decisions;
 		this.journal = journal;
 		this.access = access;
@@ -93,7 +96,7 @@ public class InboxService {
 	public String explain(DecisionView d) {
 		// DEV-10: the message's key facts, as written — only for members who can open it (never a shared alert, DEV-04).
 		String facts = visibleItem(d).map(i -> app.attention.text.FactExtractor.extract(i.message().text()).line()).orElse("");
-		return Explanations.explain(d) + (facts.isEmpty() ? "" : "\n" + facts);
+		return Explanations.explain(d, deliveries.status(d.decisionId())) + (facts.isEmpty() ? "" : "\n" + facts);
 	}
 
 	static String line(Item i) {

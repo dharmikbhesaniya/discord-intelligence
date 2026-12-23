@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 254 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 256 manual cases.
 
 ---
 
@@ -470,3 +470,10 @@ Before, when more than 200 members matched one message, only the strongest 200 c
   - `/attention forget` in one server leaves the other server's settings and history alone;
   - a member who left the server gets nothing until they opt in again, while others are unaffected.
 - Already in place: Quiet mode, pausing, an admin turning DMs or intelligence off, removing a channel from scope, and losing access all cancel a queued DM before it's sent. A refused DM stops further tries until the member turns DMs back on and resumes, in Discord or on the web (P70).
+
+## DEV-23: "Why?" says what really happened (2026-12-23)
+- **The DM's real fate.** For an item decided as a DM, **Why?** (button, `/attention why`, web inbox) now says what actually happened (P76): *notified right away* (or *…in one DM together with other alerts*), *a DM is on its way*, *a DM was planned but not sent: the problem was reported fixed before it went out* (or: you had paused or left, the message was deleted or edited, the admins turned DMs off, you could no longer open the channel, …), or *Discord refused the DM*. Before, it always said *notified right away*.
+- **What would have happened otherwise.** A DM-worthy item that was held back says so: *it would have been a DM right away, but it arrived during your quiet hours* (or the cooldown, hourly limit, low confidence, delivery mode, backfill).
+- **Discord's ping vs the bot's DM.** When you were mentioned, **Why?** says the DM is the bot's own alert, separate from Discord's ping; when the bot skipped it because Discord already pinged you, it says that too.
+- **Every reason has words,** including *one of your own "never" settings matched*.
+- Unchanged and still true: who decided (*rule-based, no AI model* / *with a judgment by Jev* / *AI second opinion*), the score breakdown, and no details for messages the member can't open.

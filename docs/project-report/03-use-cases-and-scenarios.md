@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 254 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 256 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -282,3 +282,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** a DM for a member's always-notify keyword is queued; before it leaves, the member switches to **Digest only**.
 - **Output:** no DM; the item is in their next digest, and **Why?** says the delivery mode deferred it. A critical outage queued at the same time still arrives.
 - **Evidence:** `MemberControlTests.switchingToDigestOnlyMovesAQueuedDmToTheDigest_DEV22` (failed first: the DM was sent), `currentModeStillLetsImportantAndCriticalDmsThrough_DEV22`, `pauseAndForgetInOneServerLeaveTheOtherAlone_DEV22`, `aMemberWhoLeftGetsNothingUntilTheyOptInAgain_DEV22`; live U-94, U-95.
+
+## UC-45 — "Why didn't I get a DM?" (DEV-23)
+- **Situation:** an outage DM was queued for a member, but they paused before it left; another member's DM-worthy item arrived during their quiet hours.
+- **Output:** the first member's **Why?** says *a DM was planned but not sent: you had paused or left*. The second's says *added to your daily digest … it would have been a DM right away, but it arrived during your quiet hours*. Neither says *notified right away*.
+- **Evidence:** `ExplanationTests` (26), `LifecycleTests.whySaysADmWasNotSentWhenItWasCancelled_DEV23`; live F-20, F-21.

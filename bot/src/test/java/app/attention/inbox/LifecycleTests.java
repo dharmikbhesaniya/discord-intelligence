@@ -337,6 +337,19 @@ class LifecycleTests {
 		assertThat(signer.verify(parsed.action(), parsed.arg(0), dms.sent.get(0).userId(), parsed.arg(1))).isTrue();
 	}
 
+	/** DEV-23 (R-UI-02): a DM cancelled before sending (the member paused) isn't explained as "notified right away". */
+	@Test
+	void whySaysADmWasNotSentWhenItWasCancelled_DEV23() {
+		long msg = post("incidents", "m-engineer-paused", OUTAGE);
+		assertThat(decision(backend, msg).outcome()).isEqualTo("IMMEDIATE");
+		enrollments.pause(g.guildId, backend);
+		dispatcher.dispatchOnce();
+		enrollments.resume(g.guildId, backend);
+		assertThat(inbox.explain(decision(backend, msg))).contains("a DM was planned but not sent", "you had paused or left")
+				.doesNotContain("(notified right away)");
+		assertThat(inbox.explain(decision(devops, msg))).as("others got theirs").contains("(notified right away)");
+	}
+
 	// ------------------------------------------------------------------ edits and deletes (F5, F6)
 
 	@Test
