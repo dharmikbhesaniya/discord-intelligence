@@ -844,4 +844,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-DEL-04 (1/8/15/16 items, all counted, all in the inbox, under the limit, sent once), R-DEL-05 (long, multi-line, links, emoji; safe Markdown; per-item links), R-DEL-06 (combined items tracked; none lost), R-DEL-07 (items keep their own decision; Why/feedback in the inbox; access re-checked before sending, unchanged), R-DEL-08 (a failed send re-queues companions, unchanged; refusals not retried), R-DEL-09 (one digest per local date, unchanged, existing tests).
 - **Verification:** clean build `./mvnw clean test` → **509 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** digests and DMs can't get stuck on length. A digest shows about 8–9 linked items; the rest are counted and wait in the inbox. Combined items have no buttons of their own.
-- **Status:** not committed. Open: live F-18, F-19.
+- **Status:** committed `df3bece` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-18, F-19.
