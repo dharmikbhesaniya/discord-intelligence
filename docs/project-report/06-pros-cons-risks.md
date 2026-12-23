@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 584 automated tests on a real database; contract cross-checked in two languages; 268-case manual plan |
+| **Well tested** | 590 automated tests on a real database; contract cross-checked in two languages; 270-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [268 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [270 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 268 live scenarios (including the AI cases A-01…A-28 if AI will be used);
+- run the 270 live scenarios (including the AI cases A-01…A-28 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -226,3 +226,8 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - Meaning matching would catch many reworded messages the rules miss: rules recall 0.10 on reworded messages, embeddings 0.87. Today a member gets nothing from such messages unless Jev works or they add the words themselves.
 - No method was adopted. Local fuzzy adds false matches. Embeddings add topics to many realistic messages and need the vendor review (R7), a per-message call or stored vectors, and a privacy and retention review.
 - Measured on synthetic text written by one author; real chat may differ. Jev is still unmeasured.
+
+## DEV-31 remaining limitations
+- English only; there's no localization.
+- The templates are fixed starting points written for typical roles, and a server's own topics aren't in them (members add those after). Templates using a topic that a server doesn't offer in the first 25 menu options drop it.
+- Accessibility is checked by hand only (W-28, W-35); no automated accessibility or screen-reader test exists. Discord's own menus are as accessible as Discord makes them.

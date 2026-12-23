@@ -381,6 +381,33 @@ export function MemberWorkspace({
             <p className="muted">{ws.consentNotice}</p>
           </div>
 
+          <div className="stack-sm" role="group" aria-label="Start from a template">
+            <strong>Start from a template (optional)</strong>
+            <span className="subtle">
+              It only fills in the choices below. Check and change them, then opt in; nothing is saved before that.
+            </span>
+            <div className="row">
+              {ws.setupTemplates.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="btn btn-sm"
+                  title={t.description}
+                  onClick={() => {
+                    const known = new Set(allTopics.map((x) => x.id));
+                    setObTopics(t.topics.filter((x) => known.has(x)));
+                    setObEvents(t.eventTypes);
+                    setObMode(t.deliveryMode);
+                    onNotify('info', `Filled in the ${t.name} template. Review the choices below, then opt in.`);
+                  }}
+                >
+                  {t.name}
+                  <span id={`tpl-${t.id}`} className="sr-only">: {t.description}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="stack-sm">
             <strong>1. Pick at least one topic to watch</strong>
             <div className="chip-grid">
@@ -391,6 +418,7 @@ export function MemberWorkspace({
                     key={t.id}
                     type="button"
                     className={`chip ${active ? 'chip-watch' : ''}`}
+                    aria-pressed={active}
                     onClick={() =>
                       setObTopics((prev) =>
                         prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]
@@ -416,6 +444,7 @@ export function MemberWorkspace({
                     key={opt.id}
                     type="button"
                     className={`chip ${active ? 'chip-watch' : ''}`}
+                    aria-pressed={active}
                     onClick={() =>
                       setObEvents((prev) =>
                         prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
@@ -707,9 +736,10 @@ export function MemberWorkspace({
                             <span className="subtle">Terms: {t.terms.join(', ')}</span>
                           )}
                         </div>
-                        <div className="segmented">
+                        <div className="segmented" role="group" aria-label={`Topic ${t.id}`}>
                           <button
                             type="button"
+                            aria-pressed={!isWatch && !isMute}
                             className={!isWatch && !isMute ? 'active' : ''}
                             onClick={() => {
                               setWatchTopics((p) => p.filter((x) => x !== t.id));
@@ -720,6 +750,7 @@ export function MemberWorkspace({
                           </button>
                           <button
                             type="button"
+                            aria-pressed={isWatch}
                             className={isWatch ? 'active-good' : ''}
                             onClick={() => {
                               setMuteTopics((p) => p.filter((x) => x !== t.id));
@@ -730,6 +761,7 @@ export function MemberWorkspace({
                           </button>
                           <button
                             type="button"
+                            aria-pressed={isMute}
                             className={isMute ? 'active-warn' : ''}
                             onClick={() => {
                               setWatchTopics((p) => p.filter((x) => x !== t.id));
@@ -924,6 +956,7 @@ export function MemberWorkspace({
                         key={opt.id}
                         type="button"
                         className={`chip ${active ? 'chip-watch' : ''}`}
+                        aria-pressed={active}
                         onClick={() =>
                           setEventTypes((prev) =>
                             prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
@@ -942,6 +975,7 @@ export function MemberWorkspace({
                         <button
                           type="button"
                           className={`chip chip-own ${active ? 'chip-watch' : ''}`}
+                          aria-pressed={active}
                           onClick={() =>
                             setFollowedKinds((prev) =>
                               prev.includes(kind.id) ? prev.filter((x) => x !== kind.id) : [...prev, kind.id]
@@ -1190,6 +1224,7 @@ export function MemberWorkspace({
                           key={t.id}
                           type="button"
                           className={`chip ${active ? 'chip-watch' : ''}`}
+                          aria-pressed={active}
                           onClick={() =>
                             setRuleTopics((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))
                           }
@@ -1211,6 +1246,7 @@ export function MemberWorkspace({
                           key={ev.id}
                           type="button"
                           className={`chip ${active ? 'chip-watch' : ''}`}
+                          aria-pressed={active}
                           onClick={() =>
                             setRuleEvents((p) => (p.includes(ev.id) ? p.filter((x) => x !== ev.id) : [...p, ev.id]))
                           }
@@ -1232,6 +1268,7 @@ export function MemberWorkspace({
                           key={ch.id}
                           type="button"
                           className={`chip ${active ? 'chip-high' : ''}`}
+                          aria-pressed={active}
                           onClick={() =>
                             setRuleChannels((p) =>
                               p.includes(ch.id) ? p.filter((x) => x !== ch.id) : [...p, ch.id]

@@ -313,3 +313,9 @@ Web: `GET /api/me/inbox?q=&topic=&saved=` and `PUT`/`DELETE /api/me/saved/{guild
   - Writes `target/benchmarks/semantic-embeddings.json`.
 - **Build:** `pom.xml` now excludes the groups `load,live`.
 - **The bot:** no production code changed.
+
+## DEV-31 implementation note
+- **Templates:** `enrollment.SetupTemplates.ALL` (five `Template(id, name, description, topics, eventTypes, mode)`), checked by a test to use only lexicon topics, known kinds and real modes.
+- **Discord:** `AttentionCommands.setupRows(topicOptions, draft)` adds a first row, the `attn:setup-template` select menu, and shows the draft's choices as the menus' defaults. The `setup-template` handler only calls `SetupDrafts.update` and re-renders the message (*Template: … Nothing is saved yet*); `setup-save` is unchanged.
+- **Web:** `MemberWorkspaceResponse.setupTemplates` (`SetupTemplateDto`); onboarding buttons set the form's topics (known ones only), kinds and mode; `api.optIn` still needs the explicit button.
+- **Accessibility:** `aria-pressed` on 7 chip toggles and the segmented topic buttons (`role=group` with a label), an always-present `aria-live` toast region, and a `.sr-only` class. Bundle `index-gOlSodZC.js` / `index-D8BjqC00.css`.

@@ -14,9 +14,9 @@ export function ToastRegion({
   toasts: ToastMessage[];
   onDismiss: (id: number) => void;
 }) {
-  if (toasts.length === 0) return null;
+  // DEV-31: the live region is always present, so screen readers announce a message the moment it appears.
   return (
-    <div className="toast-region" aria-live="polite">
+    <div className="toast-region" aria-live="polite" aria-atomic="false">
       {toasts.map((t) => (
         <div key={t.id} className={`toast banner-${t.kind}`} role="status">
           <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>

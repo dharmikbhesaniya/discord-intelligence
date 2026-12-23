@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 268 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 270 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -326,3 +326,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** the owner wants to know whether matching by meaning would catch messages like *"the in-memory store is full and starts dropping entries"* for a member who follows Redis.
 - **Output:** a repeatable measurement. Rules catch 10% of such reworded messages; OpenAI embeddings catch 87%, but also attach topics to many more ordinary messages. The local fuzzy matcher only catches other spellings and adds false matches. Nothing changes in the bot until a method wins without extra false matches and passes the vendor review.
 - **Evidence:** `SemanticBenchmarkTests` (2, offline, numbers pinned), `SemanticEmbeddingsLiveTests` (live, on request), `bot/docs/benchmark-report.md` §4b.
+
+## UC-53 — First time, with a head start (DEV-31)
+- **Situation:** a student joins a community server and runs `/attention setup` (or opens the web), unsure what to pick.
+- **Output:** they choose **Student**; the menus show events, hackathon, community and meeting, the matching kinds, and a daily digest. They drop *meeting*, then **Save and opt in**. Until then nothing is saved; Cancel leaves them out. A keyboard or screen-reader user hears each choice as pressed or not.
+- **Evidence:** `SetupTemplatesTests` (3, including "choosing a template never opts anyone in"), `WebDashboardTests.setupTemplatesAreOfferedAndOptInStaysExplicit_DEV31`; live U-96, W-35.

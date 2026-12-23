@@ -1034,3 +1034,23 @@ One entry per work session that changed something, oldest first. New entries go 
   - No method met the bar.
   - One author, synthetic text, incomplete corpus labels.
 - **Status:** committed `0267eb5` on `feature/capability-improvements`, merged into `main` and pushed. Open: R7 vendor review; Jev measurement once its key works; a real-data evaluation if the owner wants to pursue embeddings.
+
+### W-62 · 2026-12-23 · DEV-31: guided templates and accessibility
+- **Request:** "start working on DEV-31". Asked about localization; the owner chose templates with English only.
+- **Situation:** new members had to pick topics, kinds and a mode from scratch. Some web toggles didn't tell screen readers whether they were on, and notices could appear in a region created at that moment (not always announced).
+- **Use case:** a developer, designer, moderator, founder or student gets a sensible head start, still decides everything themselves, and can do it with a keyboard or a screen reader.
+- **Steps taken:**
+  - Tests first: `SetupTemplatesTests` (3) and a web test.
+  - `SetupTemplates`; `AttentionCommands.setupRows(options, draft)` with the template menu and the `setup-template` handler (draft only).
+  - Web: `setupTemplates` in the workspace, onboarding template buttons, `aria-pressed` on toggles, a named topic group, an always-present live region, `.sr-only`; bundle rebuilt.
+  - Docs: chapters 02, 03 (UC-53), 04, 05, 06, 07, 08, 10, 11 (FUT-08); live cases U-96, W-35 (checklist 268 → 270).
+- **Output:** `/attention setup` → **Start from a template** → *Template: Developer — Outages, deploys, CI and requests to you… Nothing is saved yet.*; the web buttons fill in the form; the toggles read *pressed / not pressed*.
+- **Scenarios covered (FUT-08):**
+  - choose a template, then edit and confirm before opt-in;
+  - cancel leaves you not opted in;
+  - keyboard and screen-reader flow (manual case W-35);
+  - forget is unchanged;
+  - locale review: English only by choice.
+- **Verification:** clean build `./mvnw clean test` → **590 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** faster, explicit setup and better screen-reader support. English only; no automated accessibility test.
+- **Status:** committed `588652b` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-96, W-35.
