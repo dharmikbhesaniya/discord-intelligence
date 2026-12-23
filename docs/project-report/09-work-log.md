@@ -816,4 +816,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-AI-19 (restart keeps the day's count), R-AI-20 (server share; other servers not starved until the shared ceiling), R-AI-21 (one summary per message for parallel DMs: unchanged, existing tests), R-AI-22 (schema checks on answers: unchanged, existing tests), R-AI-23 (timeout / breaker / busy → rules), R-AI-24 (feature switches: unchanged).
 - **Verification:** clean build `./mvnw clean test` → **493 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** spend is bounded across restarts and spread fairly. A single-server bot gets only half of each ceiling unless the share is set to 1. Two small database updates per AI call. The concurrency limit is per instance. Old rows are kept.
-- **Status:** not committed. Open: live A-27, A-28.
+- **Status:** committed `86c5fb6` on `feature/capability-improvements`, merged into `main` and pushed. Open: live A-27, A-28.
