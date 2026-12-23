@@ -12,6 +12,8 @@ public enum Reason {
 	CUSTOM_RULE(0.85),
 	TOPIC(0.8),
 	CHANNEL_HIGH(0.8),
+	/** DEV-28: a member's own rule set to "only in my digest". */
+	CUSTOM_DIGEST(0.8),
 	/** A word of one of the member's own kinds of message (P67). */
 	CUSTOM_KIND(0.8),
 	/** The optional AI found the message is about a topic or own kind the member follows, without its words (P68). */

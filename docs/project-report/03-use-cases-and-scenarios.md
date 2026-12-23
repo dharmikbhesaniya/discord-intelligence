@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 264 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 266 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -307,3 +307,12 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** an allowed Grafana webhook posts *[FIRING] Redis down — checkout API returning 500 errors* as an embed with no plain text; a teammate attaches `redis-postmortem.pdf`; a sprint-planning event is created, moved and cancelled.
 - **Output:** with the sources off, nothing changes (the bot sees an empty message, no file name, no event). After the admin turns them on, the embed alert DMs the members who follow Redis, the file name matches *redis*, and members who follow meetings get the event, its move and its cancellation, with a link.
 - **Evidence:** `MessageSourcesTests` (4, each off then on), `MessageMapperTests.extrasCarryRichEmbedsFileNamesAndForumTags_DEV27`, `ScheduledEventListenerTests` (5), `GuildServiceTests.newSourcesAreOffUntilAnAdminTurnsThemOn_DEV27`, `AdminCommandsTests.extraSourcesAreShownAndOneButtonEachTogglesThem_DEV27`, `WebDashboardTests` (admin policy with sources); live S-20, S-21.
+
+## UC-50 — Busy week, my way (DEV-28)
+- **Situation:** during a release week a member snoozes their *Kraken* rule for a day, follows `deploy` for 7 days, sets a *Kraken digest* rule to only in my digest, and asks to be reminded about a review request on Friday at 10:00.
+- **Output:**
+  - *Kraken* matches nobody's settings but other members' while snoozed, then matches again after **Resume**;
+  - `deploy` matches for the week, then stops by itself;
+  - digest-only matches wait for the digest, with a **Why?** that says so, while an outage still DMs;
+  - one reminder DM on Friday at 10:00 in their time zone. It isn't sent if the message was deleted or cancelled, it waits out quiet hours, and it isn't sent in Quiet mode.
+- **Evidence:** `TimingControlsTests` (6, three of them proven by mutation), `WebDashboardTests.timingControlsOnTheWeb_DEV28`; live F-22, F-23.

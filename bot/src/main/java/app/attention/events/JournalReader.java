@@ -87,6 +87,12 @@ public class JournalReader {
 		return out;
 	}
 
+	/** DEV-28: the newest revision of a message (a DELETE revision if it was deleted), if the bot has it. */
+	public Optional<JournaledMessage> current(long messageId) {
+		return jdbc.sql("select event_id from source_event where message_id = ? order by revision desc limit 1").param(messageId)
+				.query(UUID.class).optional().flatMap(this::find);
+	}
+
 	/** V-DLV-02: true if the message has a DELETE revision. */
 	public boolean isDeleted(long messageId) {
 		return jdbc.sql("select exists (select 1 from source_event where message_id = ? and op = 'DELETE')")

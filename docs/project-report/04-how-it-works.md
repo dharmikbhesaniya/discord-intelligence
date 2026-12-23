@@ -254,3 +254,32 @@ Scheduled events:
 - `JournaledMessage.jumpUrl` → `https://discord.com/events/{guild}/{event}`.
 
 Admin: `AdminCommands` adds a fourth button row (`src-embeds|files|tags|events`), `sourcesSummary` in `/admin setup` and `/admin status`. Web: `AdminPolicyDto.sources` / `UpdateAdminPolicyRequest.sources` (`SourcesDto`) and four switches; bundle `index-BTtYuUZ2.js`.
+
+## DEV-28 implementation note
+Flyway **V17** changes `attention_rule`:
+- new columns `snoozed_until` and `expires_at`;
+- kind `TEMPORARY` (condition `{type: TOPIC|KEYWORD, value}`);
+- action `DIGEST`.
+
+It also adds the `reminder(guild_id → guild on delete cascade, user_id, message_id, remind_at, status PENDING|SENT|CANCELLED|INBOX, reason)` table.
+
+Profiles: `ProfileService.load(…, forMatching)`.
+- `profiles(…)` (the rule index) skips snoozed rows and merges unexpired `TEMPORARY` values into the watched topics and keywords (a muted topic still wins). `profile(…)` (settings) lists snoozed rules and leaves temporary ones out, so a settings save can't make them permanent.
+- `snoozeRule` / `resumeRule` / `snoozes` cover `COMPOSITE` and `CUSTOM_KIND` rows only; "until resumed" is stored as 9999-12-31. `addTemporary` (1–30 days, ≤ 10) / `temporary` / `removeTemporary`; expired rows are purged hourly.
+- A snooze takes effect at once (`ProfileChanged`). An end takes effect within the rule index's 5-minute refresh.
+
+Rule priority: `CustomRule.Action.DIGEST` → `Reason.CUSTOM_DIGEST` (relevance 0.8, explicit 0.6). `AttentionEngine` turns an `IMMEDIATE` into `DIGEST` with `RULE_DIGEST_ONLY:<rule>`, unless the alert is critical or the member also has an always / notify match or was mentioned.
+
+Reminders: `inbox.ReminderService.set(user, guild, message, localDateTime)` reads the time in the member's time zone for that server; it must be in the future, within 30 days, and for a message they can open. `runDue` runs every minute and re-checks:
+- opted in, and the server allows DMs;
+- the message is still visible and not deleted (`JournalReader.current`);
+- the message doesn't now say it was cancelled (`FactExtractor`);
+- Quiet mode → `INBOX`; inside quiet hours → moved to `QuietHours.endAfter` (now public);
+- DMs closed → cancelled.
+
+`/attention forget` deletes the member's reminders in that server.
+
+Web:
+- `PUT …/member/rules/{id}/snooze {duration: 1h|1d|1w|forever|resume}`, `POST`/`DELETE …/member/temporary`, `PUT`/`DELETE /api/me/reminders/{guild}/{message} {at}`.
+- The workspace gains `snoozedUntil` and `temporary`, and follow-ups gain `reminderAt`.
+- Bundle `index-B56_XNqw.js`. Discord: `RuleForm` adds *Only in my digest*.

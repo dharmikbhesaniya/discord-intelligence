@@ -72,7 +72,7 @@ export interface CustomRule {
   topics: string[];
   eventTypes: string[];
   channelIds: string[];
-  action: 'NOTIFY' | 'IMPORTANT' | 'NEVER';
+  action: 'NOTIFY' | 'IMPORTANT' | 'DIGEST' | 'NEVER';
   description: string;
   /** true when the optional AI drafted it from the member's words */
   aiDrafted?: boolean;
@@ -132,6 +132,9 @@ export interface MemberWorkspace {
   feedbackReasonOptions: OptionItem[];
   /** DEV-11: ready-made kinds a member can add in one click. */
   kindPresets: KindPreset[];
+  /** DEV-28: rule or kind id → ISO time it matches again */
+  snoozedUntil: Record<string, string>;
+  temporary: TemporaryInterest[];
 }
 
 export interface KindPreset {
@@ -273,6 +276,8 @@ export interface FollowUp {
   channelName: string;
   jumpUrl: string;
   createdAt: string;
+  /** DEV-28: when the member asked to be reminded (ISO), or null */
+  reminderAt: string | null;
 }
 
 export interface TimelineEntry {
@@ -296,4 +301,12 @@ export interface FollowUpsResponse {
   items: FollowUp[];
   incidents: Timeline[];
   unavailable: UnavailableServer[];
+}
+
+/** DEV-28: a topic or keyword followed until a date. */
+export interface TemporaryInterest {
+  id: string;
+  type: 'TOPIC' | 'KEYWORD';
+  value: string;
+  until: string;
 }

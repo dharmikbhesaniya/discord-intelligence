@@ -970,3 +970,26 @@ One entry per work session that changed something, oldest first. New entries go 
   - Whatever is turned on is stored and shown like message text.
   - The new (non-privileged) intent needs a restart.
 - **Status:** committed `d580fdf` on `feature/capability-improvements`, merged into `main` and pushed. Open: live S-20, S-21.
+
+### W-59 · 2026-12-23 · DEV-28: your own timing controls
+- **Request:** "start working on DEV-28". Asked which controls; the owner chose all four: snooze a rule, remind me, temporary interests, rule priority.
+- **Situation:** a member could only add, change or remove settings; nothing paused, expired or reminded. Per-server digests already existed (DEV-25).
+- **Use case:** in a busy week a member pauses a rule, follows something for a few days, keeps a rule's matches for the digest, and asks for a reminder at a time they choose, without being DMed more than they asked.
+- **Steps taken:**
+  - Tests first: `TimingControlsTests` (6; three proven by mutation) and a web test.
+  - V17.
+  - Profiles: `ProfileService.load(forMatching)`, snooze/resume/snoozes, temporary add/list/remove/purge.
+  - Rule priority: `CustomRule.Action.DIGEST`, `Reason.CUSTOM_DIGEST`, the digest-only cap in `AttentionEngine`, explanations, Discord `RuleForm` option.
+  - Reminders: `ReminderService`; `QuietHours` public plus `endAfter`; `JournalReader.current`.
+  - Web endpoints and UI (snooze select and badge, kind snooze, temporary form, rule option, reminder picker); bundle rebuilt.
+  - Docs: chapters 02, 03 (UC-50), 04, 05, 06, 07 (incl. V17), 08, 10, 11 (FUT-05); live cases F-22, F-23 (checklist 264 → 266).
+- **Output:** *Snoozed until …* / **Resume**; *keyword deploy until …*; *your rule **Kraken digest** is set to only in your digest*; *⏰ Reminder you asked for · Acme …*.
+- **Scenarios covered (FUT-05):**
+  - snoozing one rule leaves other members unchanged;
+  - a reminder at an explicit future time honours the time zone, quiet hours, Quiet mode, and a deleted or cancelled source;
+  - no unsolicited reminders;
+  - a temporary interest expires;
+  - a digest-only rule never DMs by itself, while critical still does.
+- **Verification:** clean build `./mvnw clean test` → **579 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** precise control without new noise. Ends take up to 5 minutes; snooze is for own rules and kinds only; mostly web only.
+- **Status:** not committed. Open: live F-22, F-23.

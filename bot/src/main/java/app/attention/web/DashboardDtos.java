@@ -1,6 +1,7 @@
 package app.attention.web;
 
 import java.util.List;
+import java.util.Map;
 
 /** Web API payload records (Discord snowflakes are serialized as strings for JavaScript safety). */
 final class DashboardDtos {
@@ -107,7 +108,22 @@ final class DashboardDtos {
 			List<OptionDto> eventTypeOptions,
 			List<OptionDto> deliveryModeOptions,
 			List<OptionDto> feedbackReasonOptions,
-			List<KindPresetDto> kindPresets) {
+			List<KindPresetDto> kindPresets,
+			Map<String, String> snoozedUntil,
+			List<TemporaryInterestDto> temporary) {
+	}
+
+	/** DEV-28: a topic or keyword followed until {@code until} (ISO instant). */
+	record TemporaryInterestDto(String id, String type, String value, String until) {
+	}
+
+	record SnoozeRequest(String duration) {
+	}
+
+	record TemporaryRequest(String type, String value, int days) {
+	}
+
+	record ReminderRequest(String at) {
 	}
 
 	/** DEV-11: a ready-made kind the member can add in one click. */
@@ -152,7 +168,7 @@ final class DashboardDtos {
 
 	/** DEV-26: one follow-up; {@code evidence} says why, "as written" marking text copied from the message. */
 	record FollowUpDto(String guildId, String guildName, String messageId, String eventType, List<String> kinds, List<String> evidence,
-			String state, String text, String channelName, String jumpUrl, String createdAt) {
+			String state, String text, String channelName, String jumpUrl, String createdAt, String reminderAt) {
 	}
 
 	record TimelineEntryDto(String label, String text, String channelName, String jumpUrl, String at) {

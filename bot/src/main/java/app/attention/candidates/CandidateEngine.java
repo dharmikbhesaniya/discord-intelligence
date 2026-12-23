@@ -82,6 +82,7 @@ public class CandidateEngine {
 				case NEVER -> muted.add(cr.userId());                               // a member's own "never" beats everything
 				case NOTIFY -> add(found, cr.userId(), Reason.CUSTOM_NOTIFY, cr.rule().name());
 				case IMPORTANT -> add(found, cr.userId(), Reason.CUSTOM_RULE, cr.rule().name());
+				case DIGEST -> add(found, cr.userId(), Reason.CUSTOM_DIGEST, cr.rule().name());
 			}
 		}
 		for (long user : in.mentionedUsers()) {

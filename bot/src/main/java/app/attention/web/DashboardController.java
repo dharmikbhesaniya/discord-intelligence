@@ -1,6 +1,7 @@
 package app.attention.web;
 
 import java.util.List;
+import java.util.Map;
 
 import app.attention.web.DashboardDtos.*;
 import app.attention.web.WebSessionService.WebSession;
@@ -71,6 +72,39 @@ class DashboardController {
 		WebSession session = requireMutation(request);
 		members.setFollowUpState(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body);
 		return ResponseEntity.noContent().build();
+	}
+
+	@PutMapping("/me/reminders/{guildId}/{messageId}")
+	Map<String, String> setReminder(@PathVariable String guildId, @PathVariable String messageId, @RequestBody ReminderRequest body,
+			HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return Map.of("at", members.setReminder(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body));
+	}
+
+	@DeleteMapping("/me/reminders/{guildId}/{messageId}")
+	ResponseEntity<Void> cancelReminder(@PathVariable String guildId, @PathVariable String messageId, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		members.cancelReminder(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"));
+		return ResponseEntity.noContent().build();
+	}
+
+	@PutMapping("/servers/{guildId}/member/rules/{ruleId}/snooze")
+	Map<String, String> snoozeRule(@PathVariable String guildId, @PathVariable String ruleId, @RequestBody SnoozeRequest body,
+			HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.snoozeRule(session, guild(guildId), ruleId, body);
+	}
+
+	@PostMapping("/servers/{guildId}/member/temporary")
+	List<TemporaryInterestDto> addTemporary(@PathVariable String guildId, @RequestBody TemporaryRequest body, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.addTemporary(session, guild(guildId), body);
+	}
+
+	@DeleteMapping("/servers/{guildId}/member/temporary/{id}")
+	List<TemporaryInterestDto> removeTemporary(@PathVariable String guildId, @PathVariable String id, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.removeTemporary(session, guild(guildId), id);
 	}
 
 	// ------------------------------------------------------------------ member workspace

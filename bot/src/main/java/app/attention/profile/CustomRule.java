@@ -28,6 +28,8 @@ public record CustomRule(UUID id, String name, List<String> phrases, boolean all
 		NOTIFY("notify me right away", "ALWAYS"),
 		/** Counts as strongly relevant; the usual urgency rules decide between DM, digest and inbox. */
 		IMPORTANT("treat as important", "BOOST"),
+		/** DEV-28: its matches wait for the digest; never a DM by itself (a critical alert or a notify setting still is). */
+		DIGEST("only in my digest", "DIGEST"),
 		/** Never notify (like a muted topic). */
 		NEVER("never notify me", "NEVER");
 
