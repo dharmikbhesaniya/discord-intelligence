@@ -943,3 +943,30 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **560 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser or on Discord.
 - **Pros / cons / limits:** evidence-based, nothing invented, no automatic actions. Needs an @mention to be "asks you"; not closed by replies; 14 days; web only.
 - **Status:** committed `5372935` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-31, W-32.
+
+### W-58 · 2026-12-23 · DEV-27: extra message sources, each off until an admin turns it on
+- **Request:** "start working on DEV-27". Asked which sources; the owner chose all four: embed text, attachment file names, forum post tags, scheduled events.
+- **Situation:** the bot read only a message's plain text (embeds, files and stickers only counted). An alert posted as an embed looked empty. Forum tags and scheduled events weren't read at all.
+- **Use case:** servers whose alerts come from monitoring integrations, who share postmortems as files, use forum tags, or plan with Discord events can have those reach the right members, but only if the admin turns each on.
+- **Steps taken:**
+  - Tests first: `MessageSourcesTests` (4), a mapper test, `ScheduledEventListenerTests` (5), a guild-service test, an admin-command test; the existing setup-layout and web admin tests were extended.
+  - V16; `GuildPolicy.Sources` / `readsSource`; `GuildService.setSources`.
+  - `IncomingMessage.Extras`, `MessageMapper.extras` (rich embeds only), `IngestService.withSources`.
+  - `ScheduledEvents`, `ScheduledEventListener`, `JournaledMessage.jumpUrl` for events, the JDA intent and cache flag; `Dispatcher` / `InboxService` use `readsSource`.
+  - `/admin setup` button row, `/admin status` line; web `SourcesDto`, four switches; bundle rebuilt.
+  - Docs: chapters 02, 03 (UC-49), 04, 05, 06, 07 (incl. V16), 08, 10, 11 (FUT-04), blueprint §4.1 intents; live cases S-20, S-21 (checklist 262 → 264).
+- **Output:** `/admin setup` → *Extra sources: embed text **off** · attachment names **off** · forum tags **off** · scheduled events **off*** plus four buttons; an embed alert → Redis DM once *Embed text* is on; an event → *Scheduled event: Sprint planning · Starts: 2026-12-24 15:00 UTC* (then *moved from … to …*, *cancelled*).
+- **Scenarios covered (FUT-04):**
+  - each source works only when its switch is on;
+  - link previews are never read;
+  - unsupported formats (contents, reactions, voice) aren't read;
+  - external events are skipped;
+  - scheduled-event create, move and cancel are separate revisions;
+  - stale admin edits are refused.
+- **Verification:** clean build `./mvnw clean test` → **572 tests, 0 failures, 1 skipped** (49 s); `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on Discord.
+- **Pros / cons / limits:**
+  - Alerts posted as embeds now work, and every source is explicitly off by default.
+  - External events are skipped.
+  - Whatever is turned on is stored and shown like message text.
+  - The new (non-privileged) intent needs a restart.
+- **Status:** committed `d580fdf` on `feature/capability-improvements`, merged into `main` and pushed. Open: live S-20, S-21.

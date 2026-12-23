@@ -1,11 +1,16 @@
 package app.attention.events;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
+import net.dv8tion.jda.api.entities.EmbedType;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.MessageType;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 
 /** JDA → {@link IncomingMessage}. Kept tiny; everything after this works without JDA. */
@@ -35,7 +40,37 @@ final class MessageMapper {
 				msg.getMentions().getRoles().stream().map(r -> r.getIdLong()).toList(),
 				msg.getMentions().mentionsEveryone(),
 				msg.getMessageReference() == null ? null : msg.getMessageReference().getMessageIdLong(),
-				msg.getAttachments().size(), msg.getEmbeds().size(), msg.getStickers().size(), origin);
+				msg.getAttachments().size(), msg.getEmbeds().size(), msg.getStickers().size(), origin, extras(msg));
+	}
+
+	/**
+	 * DEV-27: what else the message carries. Only rich embeds (what bots and webhooks post; link previews are third-party page
+	 * metadata and are left out), attachment file names (never contents) and a forum post's tags. Used only for servers whose
+	 * admin turned that source on.
+	 */
+	static IncomingMessage.Extras extras(Message msg) {
+		List<String> embeds = msg.getEmbeds().stream().filter(e -> e.getType() == EmbedType.RICH).map(MessageMapper::embedText)
+				.filter(t -> !t.isBlank()).toList();
+		List<String> files = msg.getAttachments().stream().map(Message.Attachment::getFileName).filter(n -> n != null && !n.isBlank()).toList();
+		List<String> tags = List.of();
+		if (msg.getChannel().getType().isThread()) {
+			ThreadChannel thread = msg.getChannel().asThreadChannel();
+			if (thread.getParentChannel().getType() == ChannelType.FORUM) {
+				tags = thread.getAppliedTags().stream().map(ForumTag::getName).toList();
+			}
+		}
+		return new IncomingMessage.Extras(embeds, files, tags);
+	}
+
+	static String embedText(MessageEmbed e) {
+		List<String> parts = new java.util.ArrayList<>();
+		if (e.getTitle() != null) parts.add(e.getTitle());
+		if (e.getDescription() != null) parts.add(e.getDescription());
+		for (MessageEmbed.Field f : e.getFields()) {
+			parts.add((f.getName() == null ? "" : f.getName() + ": ") + (f.getValue() == null ? "" : f.getValue()));
+		}
+		if (e.getFooter() != null && e.getFooter().getText() != null) parts.add(e.getFooter().getText());
+		return String.join("\n", parts).strip();
 	}
 
 	/** Private threads remain private even when @everyone can view their parent. */

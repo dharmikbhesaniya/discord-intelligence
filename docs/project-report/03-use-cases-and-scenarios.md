@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 262 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 264 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -302,3 +302,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** a teammate @mentions the member asking for a review *by Friday 5pm IST*; someone posts *Action item: update the redis runbook*; an outage the member was DMed about is later reported fixed.
 - **Output:** **Follow-ups** lists the review (*Asks you*, *Deadline (as written): Friday 5pm IST*) and the action item (*no owner stated*); the member marks the review **Done**. *Incidents you were alerted about* shows *reported → fixed* with times and links.
 - **Evidence:** `FollowUpTests` (7), `WebDashboardTests.followUpsAreTheMembersOwn_DEV26`; live W-31, W-32.
+
+## UC-49 — The alert was only an embed (DEV-27)
+- **Situation:** an allowed Grafana webhook posts *[FIRING] Redis down — checkout API returning 500 errors* as an embed with no plain text; a teammate attaches `redis-postmortem.pdf`; a sprint-planning event is created, moved and cancelled.
+- **Output:** with the sources off, nothing changes (the bot sees an empty message, no file name, no event). After the admin turns them on, the embed alert DMs the members who follow Redis, the file name matches *redis*, and members who follow meetings get the event, its move and its cancellation, with a link.
+- **Evidence:** `MessageSourcesTests` (4, each off then on), `MessageMapperTests.extrasCarryRichEmbedsFileNamesAndForumTags_DEV27`, `ScheduledEventListenerTests` (5), `GuildServiceTests.newSourcesAreOffUntilAnAdminTurnsThemOn_DEV27`, `AdminCommandsTests.extraSourcesAreShownAndOneButtonEachTogglesThem_DEV27`, `WebDashboardTests` (admin policy with sources); live S-20, S-21.

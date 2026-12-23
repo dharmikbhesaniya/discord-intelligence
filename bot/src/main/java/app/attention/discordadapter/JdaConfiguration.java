@@ -27,8 +27,9 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnBooleanProperty(name = "attention.discord.enabled", matchIfMissing = true)
 class JdaConfiguration {
 
+	/** SCHEDULED_EVENTS (DEV-27) isn't privileged; events are only used where a server's admin turned them on. */
 	static final Set<GatewayIntent> INTENTS = EnumSet.of(GatewayIntent.GUILD_MESSAGES, GatewayIntent.MESSAGE_CONTENT,
-			GatewayIntent.GUILD_MEMBERS);
+			GatewayIntent.GUILD_MEMBERS, GatewayIntent.SCHEDULED_EVENTS);
 
 	@Bean(destroyMethod = "shutdown")
 	JDA jda(DiscordProperties properties, List<EventListener> listeners, ObjectProvider<MemberCacheFilter> cacheFilter,
@@ -39,7 +40,7 @@ class JdaConfiguration {
 			intents.remove(GatewayIntent.MESSAGE_CONTENT);                    // F16 limited mode
 		}
 		return JDABuilder.createLight(properties.token(), intents)
-				.enableCache(CacheFlag.MEMBER_OVERRIDES)
+				.enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.SCHEDULED_EVENTS)   // update events need the cached event
 				.setMemberCachePolicy(member -> filter.shouldCache(member.getGuild().getIdLong(), member.getIdLong()))
 				.setChunkingFilter(ChunkingFilter.NONE)
 				.addEventListeners(listeners.toArray())

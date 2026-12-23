@@ -51,8 +51,23 @@ class AdminCommandsTests {
 	void setupComponentsCarryThePolicyVersion_V_CFG_04() {
 		var ids = AdminCommands.setupRows(POLICY).stream().flatMap(r -> r.getComponents().stream())
 				.map(c -> ((ActionComponent) c).getCustomId()).toList();
-		assertThat(ids).containsExactly("adm:enabled:7", "adm:dm:7", "adm:retention:7", "adm:scope:7", "adm:channels:7");
+		assertThat(ids).containsExactly("adm:enabled:7", "adm:dm:7", "adm:retention:7", "adm:scope:7", "adm:channels:7",
+				"adm:src-embeds:7", "adm:src-files:7", "adm:src-tags:7", "adm:src-events:7");
 		assertThat(AdminCommands.retentionModal(POLICY).getId()).isEqualTo("adm:retentionmodal:7");
+	}
+
+	/** DEV-27: the extra sources are listed as off, one button each turns it on (and says so after). */
+	@Test
+	void extraSourcesAreShownAndOneButtonEachTogglesThem_DEV27() {
+		assertThat(AdminCommands.setupText(POLICY)).contains("Extra sources: embed text **off** · attachment names **off** · "
+				+ "forum tags **off** · scheduled events **off**");
+		var on = new GuildPolicy(1, true, false, 24, 30, 7, Set.of(10L), false, false, true, Set.of(),
+				new GuildPolicy.Sources(true, false, false, true));
+		assertThat(AdminCommands.setupText(on)).contains("embed text **on**", "scheduled events **on**");
+		var labels = AdminCommands.setupRows(on).getLast().getComponents().stream()
+				.map(c -> ((net.dv8tion.jda.api.components.buttons.Button) c).getLabel()).toList();
+		assertThat(labels).containsExactly("Embed text: on", "Attachment names: off", "Forum tags: off", "Scheduled events: on");
+		assertThat(AdminCommands.sourcesSummary(on)).isEqualTo("embed text **on** · attachment names **off** · forum tags **off** · scheduled events **on**");
 	}
 
 	@Test

@@ -192,7 +192,12 @@ final class DashboardDtos {
 			int contentTtlHours,
 			int retentionDays,
 			List<String> includedChannelIds,
-			List<String> excludedChannelIds) {
+			List<String> excludedChannelIds,
+			SourcesDto sources) {
+	}
+
+	/** DEV-27: optional message sources, each off until an admin turns it on. */
+	record SourcesDto(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents) {
 	}
 
 	record AdminWorkspaceResponse(
@@ -267,7 +272,8 @@ final class DashboardDtos {
 			int retentionDays,
 			int contentTtlHours,
 			List<String> includedChannelIds,
-			List<String> excludedChannelIds) {
+			List<String> excludedChannelIds,
+			SourcesDto sources) {
 	}
 
 	record UpsertServerTopicRequest(String words) {

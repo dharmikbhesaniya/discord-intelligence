@@ -161,8 +161,8 @@ public class InboxService {
 		return visibleItem(d)
 				.filter(i -> i.message().guildId() == d.guildId())
 				.filter(i -> journal.isCurrentRevision(i.message().messageId(), i.message().revision()))
-				.filter(i -> policy.reads(i.message().channelId(),
-						access.sourcePrivate(d.guildId(), i.message().channelId(), i.message().threadId()).orElse(true)));
+				.filter(i -> policy.readsSource(i.message().channelId(),
+						access.sourcePrivate(d.guildId(), i.message().channelId(), i.message().threadId()).orElse(true), i.message().origin()));
 	}
 
 	/**

@@ -161,6 +161,15 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 			case "dm" -> guilds.setAllowDm(guildId, actor, version, !current.allowDm());
 			case "scope" -> guilds.setAllChannels(guildId, actor, version, !current.allChannels());
 			case "private" -> guilds.setExcludePrivate(guildId, actor, version, !current.excludePrivate());
+			case "src-embeds", "src-files", "src-tags", "src-events" -> {               // DEV-27
+				GuildPolicy.Sources s = current.sources();
+				yield guilds.setSources(guildId, actor, version, switch (id.action()) {
+					case "src-embeds" -> new GuildPolicy.Sources(!s.embeds(), s.attachmentNames(), s.forumTags(), s.scheduledEvents());
+					case "src-files" -> new GuildPolicy.Sources(s.embeds(), !s.attachmentNames(), s.forumTags(), s.scheduledEvents());
+					case "src-tags" -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), !s.forumTags(), s.scheduledEvents());
+					default -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), s.forumTags(), !s.scheduledEvents());
+				});
+			}
 			case "retention" -> {
 				event.replyModal(retentionModal(current)).queue();
 				yield null;
@@ -255,7 +264,7 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	}
 
 	static String setupText(GuildPolicy p, boolean modelAvailable) {
-		return base(p) + (modelAvailable ? "\nAI model for unclear messages: **" + (p.allowModel() ? "on" : "off") + "**" : "");
+		return base(p) + "\nExtra sources: " + sourcesSummary(p) + (modelAvailable ? "\nAI model for unclear messages: **" + (p.allowModel() ? "on" : "off") + "**" : "");
 	}
 
 	private static String base(GuildPolicy p) {
@@ -271,6 +280,17 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 						p.contentTtlHours(), p.retentionDays(),
 						p.allChannels() ? "Use the menu below to skip channels the bot must never read."
 								: "Private channels are only read if you select them here.");
+	}
+
+	/** DEV-27: which optional message sources the bot reads here (each off until an admin turns it on). */
+	static String sourcesSummary(GuildPolicy p) {
+		GuildPolicy.Sources s = p.sources();
+		return "embed text **%s** · attachment names **%s** · forum tags **%s** · scheduled events **%s**".formatted(
+				onOff(s.embeds()), onOff(s.attachmentNames()), onOff(s.forumTags()), onOff(s.scheduledEvents()));
+	}
+
+	private static String onOff(boolean b) {
+		return b ? "on" : "off";
 	}
 
 	/** "3 selected" or "all channels the bot can see, 2 skipped, private channels skipped". */
@@ -312,7 +332,16 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		if (modelAvailable) {
 			buttons.add(Button.secondary(CustomId.of(PREFIX, "model", v), p.allowModel() ? "Turn AI model off" : "AI model…"));
 		}
-		return List.of(ActionRow.of(buttons), ActionRow.of(scope), ActionRow.of(channels));
+		GuildPolicy.Sources s = p.sources();
+		List<Button> sources = List.of(source("src-embeds", v, "Embed text", s.embeds()), source("src-files", v, "Attachment names", s.attachmentNames()),
+				source("src-tags", v, "Forum tags", s.forumTags()), source("src-events", v, "Scheduled events", s.scheduledEvents()));
+		return List.of(ActionRow.of(buttons), ActionRow.of(scope), ActionRow.of(channels), ActionRow.of(sources));
+	}
+
+	/** DEV-27: one toggle per optional source; green when on. */
+	private static Button source(String action, String version, String label, boolean on) {
+		String text = label + ": " + onOff(on);
+		return on ? Button.success(CustomId.of(PREFIX, action, version), text) : Button.secondary(CustomId.of(PREFIX, action, version), text);
 	}
 
 	static Modal retentionModal(GuildPolicy p) {
@@ -331,7 +360,7 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 				Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()), event.getGuild().getName(),
 				p.intelligenceEnabled(), channelSummary(p, false), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode,
 				aiStatus == null || !modelAvailable ? null : aiStatus.summary())                                             // DEV-17
-				.format();
+				.format() + "\nExtra sources: " + sourcesSummary(p);                                                         // DEV-27
 	}
 
 	static final String SHARE_NOTICE = """

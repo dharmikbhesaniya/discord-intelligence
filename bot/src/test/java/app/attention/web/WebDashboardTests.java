@@ -627,6 +627,24 @@ class WebDashboardTests {
 				.andExpect(jsonPath("$.policy.allChannels").value(true))
 				.andExpect(jsonPath("$.policy.excludePrivate").value(false));
 
+		// DEV-27: the extra sources start off and are saved with the policy
+		mvc.perform(get("/api/servers/{g}/admin", GUILD_ID).cookie(ownerCookie))
+				.andExpect(jsonPath("$.policy.sources.embeds").value(false))
+				.andExpect(jsonPath("$.policy.sources.scheduledEvents").value(false));
+		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
+						.cookie(ownerCookie)
+						.header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"version":2,"intelligenceEnabled":true,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":true,"excludePrivate":false,"retentionDays":14,"contentTtlHours":12,"includedChannelIds":[],"excludedChannelIds":["%d"],"sources":{"embeds":true,"attachmentNames":false,"forumTags":true,"scheduledEvents":false}}"""
+								.formatted(CH_NO_BOT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.policy.sources.embeds").value(true))
+				.andExpect(jsonPath("$.policy.sources.forumTags").value(true))
+				.andExpect(jsonPath("$.policy.sources.attachmentNames").value(false));
+		org.assertj.core.api.Assertions.assertThat(guilds.policy(GUILD_ID).sources())
+				.isEqualTo(new app.attention.guild.GuildPolicy.Sources(true, false, true, false));
+
 		// Stale version returns 409 CONFLICT
 		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
 						.cookie(ownerCookie)
