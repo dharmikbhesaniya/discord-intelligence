@@ -321,3 +321,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** a member on two servers remembers "something about Redis", and wants to keep one item for next week's retro.
 - **Output:** searching `redis` lists the Redis items from both servers they can open; a payments alert doesn't match. They save one; **Saved only** shows it even after it falls out of the 7-day inbox, until its message is deleted or they lose access.
 - **Evidence:** `SearchAndSavedTests` (4, the visibility re-check proven by mutation), `WebDashboardTests.searchAndSavedItemsOnTheWeb_DEV29`; live W-33, W-34.
+
+## UC-52 — "Would AI matching catch what the rules miss?" (DEV-30)
+- **Situation:** the owner wants to know whether matching by meaning would catch messages like *"the in-memory store is full and starts dropping entries"* for a member who follows Redis.
+- **Output:** a repeatable measurement. Rules catch 10% of such reworded messages; OpenAI embeddings catch 87%, but also attach topics to many more ordinary messages. The local fuzzy matcher only catches other spellings and adds false matches. Nothing changes in the bot until a method wins without extra false matches and passes the vendor review.
+- **Evidence:** `SemanticBenchmarkTests` (2, offline, numbers pinned), `SemanticEmbeddingsLiveTests` (live, on request), `bot/docs/benchmark-report.md` §4b.

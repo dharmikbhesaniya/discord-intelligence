@@ -1,0 +1,39 @@
+{
+  "model" : "text-embedding-3-small",
+  "threshold_from_tune" : 0.27,
+  "embeddings" : {
+    "f1" : 0.69,
+    "recall" : 0.889,
+    "by_kind" : {
+      "variant_recall" : 0.933,
+      "paraphrase_recall" : 0.867
+    },
+    "negatives_hit" : "1/16",
+    "precision" : 0.563,
+    "corpus_messages_with_a_false_topic" : 522
+  },
+  "rules" : {
+    "f1" : 0.226,
+    "recall" : 0.156,
+    "by_kind" : {
+      "variant_recall" : 0.267,
+      "paraphrase_recall" : 0.1
+    },
+    "negatives_hit" : "1/16",
+    "precision" : 0.412,
+    "corpus_messages_with_a_false_topic" : 305
+  },
+  "rules+embeddings" : {
+    "f1" : 0.65,
+    "recall" : 0.889,
+    "by_kind" : {
+      "variant_recall" : 0.933,
+      "paraphrase_recall" : 0.867
+    },
+    "negatives_hit" : "2/16",
+    "precision" : 0.513,
+    "corpus_messages_with_a_false_topic" : 661
+  },
+  "tokens" : 12467,
+  "corpus_messages" : 960
+}

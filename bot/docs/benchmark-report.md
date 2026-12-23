@@ -77,6 +77,19 @@ Process figures include the JUnit/Spring test runtime and the Testcontainers cli
 
 The held-out golden set was not used for tuning; rules were tuned on the separate development set (`contracts/dev/understanding-dev.json`), and the held-out numbers are what to expect on new messages of the same style. Real Discord conversations will be messier than the synthetic corpus; measure again on a live test server (see [live-testing.md](live-testing.md)).
 
+## 4b. Meaning matching of topics (DEV-30, 2026-12-23)
+A frozen synthetic held-out set (`contracts/semantic/topic-meaning.json`: 93 cases; 72 about one topic **without its lexicon words**, either the same word in another form or misspelled, or other words entirely; 24 unrelated; split *tune* / *holdout*). Plus the 960 corpus messages, to count false matches. Threshold for embeddings chosen on *tune* only.
+
+| Holdout (61 synthetic cases) | Rules (today) | Rules + local fuzzy | OpenAI embeddings | Rules + embeddings |
+|---|---|---|---|---|
+| F1 | 0.226 | 0.395 | **0.690** | 0.650 |
+| Recall: same word, other form or typo (15) | 0.267 | 0.933 | 0.933 | 0.933 |
+| Recall: other words (30) | 0.100 | 0.100 | **0.867** | 0.867 |
+| Unrelated chat matched (of 16) | 1 | 4 | 1 | 2 |
+| Corpus messages given a topic their labels lack (of 960) | 305 | 455 | 522 | 661 |
+
+Embeddings: `text-embedding-3-small`, threshold 0.27, top 2 topics, 12,467 tokens (well under a cent), synthetic text only. The corpus labels are incomplete (the rules already "miss" the labels on 305 messages), so that row counts *added* topics, not proven errors. Jev couldn't be measured (key rejected). Raw: [local](benchmarks/2026-12-23-semantic-local.json), [embeddings](benchmarks/2026-12-23-semantic-embeddings.json). Decision: neither is adopted (see the project report, DEV-30).
+
 ## 5. History
 
 | Run | Code | Decision p95 | First DM max | Fan-out | Raw |

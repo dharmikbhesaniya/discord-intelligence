@@ -18,8 +18,8 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<jda.version>6.7.0</jda.version>
-		<!-- Load/soak tests run only on request: ./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -->
-		<surefire.excludedGroups>load</surefire.excludedGroups>
+		<!-- Load/soak tests and live (paid, external) checks run only on request, e.g. ./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -->
+		<surefire.excludedGroups>load,live</surefire.excludedGroups>
 	</properties>
 
 	<dependencies>
