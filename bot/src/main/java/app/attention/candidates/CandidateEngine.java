@@ -15,12 +15,21 @@ import org.springframework.stereotype.Service;
 /**
  * Who might need to know about a message (blueprint §6.5, §6.6). Never scans all members: only members whose
  * own explicit rules hit, who were mentioned, or who marked the channel important. Then removes members by
- * their NEVER/IGNORE settings, the author, and anyone who cannot see the message (auth #1).
+ * their NEVER/IGNORE settings, the author, and anyone who cannot see the message (auth #1). DEV-19: up to 1000 members
+ * are kept, strongest first, in batches of 200.
  */
 @Service
 public class CandidateEngine {
 
+	/** DEV-19: members are handled in batches of this size, strongest first; each later batch's DMs wait a minute more. */
 	public static final int CAP = 200;
+	/** DEV-19: the most members one message can reach by DM (5 batches); beyond it, inbox only (V-AUTH-06). */
+	public static final int MAX_RECIPIENTS = 1000;
+
+	/** The batch (0 = first) of the member at this position in {@link CandidateResult#selected()}. */
+	public static int batch(int index) {
+		return index / CAP;
+	}
 
 	private final RuleIndexCache indexes;
 	private final MemberAccess access;
@@ -117,7 +126,7 @@ public class CandidateEngine {
 			eligible.add(new Candidate(user, List.copyOf(e.getValue())));
 		}
 		eligible.sort(Comparator.comparingDouble(Candidate::strength).reversed().thenComparingLong(Candidate::userId));
-		List<Candidate> selected = eligible.subList(0, Math.min(CAP, eligible.size()));
+		List<Candidate> selected = eligible.subList(0, Math.min(MAX_RECIPIENTS, eligible.size()));
 		List<Candidate> overflow = eligible.subList(selected.size(), eligible.size());
 		return new CandidateResult(List.copyOf(selected), List.copyOf(overflow), excluded, denied, noAccess);
 	}

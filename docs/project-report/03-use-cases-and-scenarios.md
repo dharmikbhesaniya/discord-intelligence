@@ -262,3 +262,8 @@ A member who loses access or switches to Quiet while the AI writer prepares a su
 
 ## UC-40 — Public parent, private discussion (DEV-02)
 A private thread inside a public team channel should not be collected when the administrator chooses all channels with skip-private enabled. Public threads in publicly visible channels remain eligible; restricted parents stay private. Explicitly enabled private sources still require correct user access. Regression cases authored; live validation pending.
+
+## UC-41 — A critical outage that matters to more than 200 members (DEV-19)
+- **Situation:** a Redis outage matches 250 opted-in members who follow incidents; one has muted "redis" and one can't open the channel.
+- **Output:** the 248 eligible members all get a DM decision. 200 DMs are ready at once and 48 wait about a minute (reason *batch 2*). The muted and blocked members get nothing. Nobody is moved to the inbox only because of rank.
+- **Evidence:** `FanOutBatchTests.membersPastTheFirst200GetTheAlertInALaterBatchNotOnlyInTheInbox_DEV19`, `CandidateEngineTests.everyoneUpToTheCeilingIsKeptInBatchesOf200_DEV19` (199/200/201/250/1000/1001).

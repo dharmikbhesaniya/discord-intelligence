@@ -27,7 +27,7 @@ final class Explanations {
 			Map.entry("QUIET_MODE_INBOX", "you chose Quiet mode"),
 			Map.entry("RELEVANCE_FLOOR_INBOX", "it matched your own settings, so it's kept in your inbox"),
 			Map.entry("RELEVANCE_FLOOR_DIGEST", "it strongly matched your settings, so it's in your digest"),
-			Map.entry("CANDIDATE_OVERFLOW", "very many members matched, so it went to your inbox"),
+			Map.entry("CANDIDATE_OVERFLOW", "more than 1000 members matched, so it went to your inbox"),
 			Map.entry("EDIT_ALREADY_NOTIFIED", "you were already notified before this edit"),
 			Map.entry("AI_CLOSE_CALL_UP", "it was close to the line for a DM, and Jev (the AI that judges close calls) said it needs your attention now"),
 			Map.entry("AI_CLOSE_CALL_DOWN", "it was close to the line for a DM, and Jev (the AI that judges close calls) said it can wait for your digest"),
@@ -60,6 +60,11 @@ final class Explanations {
 				case "CUSTOM_KIND" -> matched.add("your own kind of message **" + detail + "**");
 				case "MEANING" -> matched.add("it's about **" + detail + "**, which you follow (matched by meaning by Jev, an AI)");
 				case "CORROBORATED" -> because.add(detail + " different people reported the same problem within 30 minutes, so it was treated as a confirmed incident");
+				case "CANDIDATE_BATCH" -> {
+					int n = Integer.parseInt(detail);
+					because.add("very many members matched, so this was sent in batch " + n + " of 200 members, about " + (n - 1)
+							+ (n == 2 ? " minute" : " minutes") + " after the first");
+				}
 				case "SHARED_ALERT" -> because.add("your server's admins share urgent alerts from this channel with a role you have");
 				default -> {
 					String text = CODES.get(kv[0]);

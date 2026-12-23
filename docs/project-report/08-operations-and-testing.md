@@ -36,7 +36,7 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 493 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 500 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
@@ -114,3 +114,6 @@ After startup the log shows one line, e.g. `AI check: Jev (jev-1.16.0): key reje
 
 ## DEV-18: AI spending settings
 New settings (in `bot/.env`, `compose.yaml` and `application.yml` under `attention.model.governance`): `ATTENTION_AI_SERVER_SHARE` (default 0.5: the most of each daily ceiling one server may use; set 1 for a single-server bot), `ATTENTION_AI_MAX_CONCURRENT` (default 4 calls at once per AI service) and `ATTENTION_SUMMARY_TIMEOUT` (default 6s). A bad value (share 0 or above 1, concurrency below 1) stops the bot at startup with a clear message. The day's counts are in table `model_daily_usage`. To see today's usage: `select quota, guild_id, used from model_daily_usage where day = current_date order by quota, guild_id;` (guild 0 = all servers). Metric `attention.model.calls{result=SERVER_DAILY_LIMIT|BUSY}` counts calls stopped by the new rules. Live: A-27, A-28, plus chapter 11's R-AI-19…24.
+
+## DEV-19: large fan-outs
+Nothing to configure. In Grafana or `/actuator/prometheus` on the management port, `attention.candidates.deferred` counts DMs queued for a later batch and `attention.candidates.overflow` counts members past 1000 who got the message in their inbox only. The fan-out is tested only with synthetic members (`FanOutBatchTests`; benchmark `-Dload.fanout=N`). Don't test it on a real server: it would DM real accounts. Chapter 11's R-DEL-01…03 describe the fixture checks.

@@ -24,10 +24,15 @@ public class DeliveryService {
 
 	/** Idempotent (V-DLV-01): the same event revision is never queued twice for the same member. */
 	public void enqueue(UUID decisionId, UUID eventId, long guildId, long userId, int priority, String kind) {
+		enqueue(decisionId, eventId, guildId, userId, priority, kind, java.time.Duration.ZERO);
+	}
+
+	/** @param delay how long the DM waits before it may be sent (DEV-19: later batches of a large fan-out) */
+	public void enqueue(UUID decisionId, UUID eventId, long guildId, long userId, int priority, String kind, java.time.Duration delay) {
 		jdbc.sql("""
-				insert into delivery_outbox (decision_id, guild_id, user_id, priority, status, idempotency_key, kind)
-				values (?, ?, ?, ?, 'PENDING', ?, ?) on conflict (idempotency_key) do nothing""")
-				.params(decisionId, guildId, userId, priority, key(eventId, userId), kind).update();
+				insert into delivery_outbox (decision_id, guild_id, user_id, priority, status, idempotency_key, kind, next_attempt_at)
+				values (?, ?, ?, ?, 'PENDING', ?, ?, now() + make_interval(secs => ?)) on conflict (idempotency_key) do nothing""")
+				.params(decisionId, guildId, userId, priority, key(eventId, userId), kind, (double) delay.toSeconds()).update();
 		if (TransactionSynchronizationManager.isSynchronizationActive()) {
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
