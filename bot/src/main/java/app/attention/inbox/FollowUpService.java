@@ -84,16 +84,10 @@ public class FollowUpService {
 		for (long g : servers.usable()) {
 			Map<Long, InboxService.Item> byMessage = new LinkedHashMap<>();       // newest decision per message
 			List<DecisionView> alerted = new ArrayList<>();
-			for (int offset = 0; offset < PER_SERVER_SCAN; offset += 50) {
-				List<DecisionView> batch = decisions.recentForFollowUps(g, userId, DAYS, 50, offset);
-				for (DecisionView d : batch) {
-					inbox.visibleItem(d).ifPresent(i -> byMessage.putIfAbsent(i.message().messageId(), i));
-					if ("IMMEDIATE".equals(d.outcome()) && SEVERE.contains(d.eventType())) {
-						alerted.add(d);
-					}
-				}
-				if (batch.size() < 50) {
-					break;
+			for (DecisionView d : decisions.recentUpTo(g, userId, DAYS, PER_SERVER_SCAN, true)) {
+				inbox.visibleItem(d).ifPresent(i -> byMessage.putIfAbsent(i.message().messageId(), i));
+				if ("IMMEDIATE".equals(d.outcome()) && SEVERE.contains(d.eventType())) {
+					alerted.add(d);
 				}
 			}
 			Map<Long, String> states = states(g, userId);
@@ -174,20 +168,9 @@ public class FollowUpService {
 		if (state == null || !STATES.contains(state)) {
 			throw new UserError("State must be OPEN, DONE or DISMISSED.");
 		}
-		boolean theirs = false;
-		for (int offset = 0; offset < PER_SERVER_SCAN && !theirs; offset += 50) {
-			List<DecisionView> batch = decisions.recentForFollowUps(guildId, userId, DAYS, 50, offset);
-			for (DecisionView d : batch) {
-				Optional<InboxService.Item> i = inbox.visibleItem(d).filter(x -> x.message().messageId() == messageId);
-				if (i.isPresent() && followUp(userId, i.get(), "OPEN").isPresent()) {
-					theirs = true;
-					break;
-				}
-			}
-			if (batch.size() < 50) {
-				break;
-			}
-		}
+		boolean theirs = decisions.recentUpTo(guildId, userId, DAYS, PER_SERVER_SCAN, true).stream()
+				.map(d -> inbox.visibleItem(d).filter(x -> x.message().messageId() == messageId))
+				.anyMatch(i -> i.isPresent() && followUp(userId, i.get(), "OPEN").isPresent());
 		if (!theirs) {
 			throw new UserError("That message isn't one of your follow-ups.");
 		}

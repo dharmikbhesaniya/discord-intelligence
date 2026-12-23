@@ -29,6 +29,18 @@ public record GuildPolicy(long guildId, boolean intelligenceEnabled, boolean all
 		public Sources(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents) {
 			this(embeds, attachmentNames, forumTags, scheduledEvents, false);
 		}
+
+		/** The same switches with one flipped: embeds, files, tags, events or age. */
+		public Sources toggle(String key) {
+			return switch (key) {
+				case "embeds" -> new Sources(!embeds, attachmentNames, forumTags, scheduledEvents, ageRestricted);
+				case "files" -> new Sources(embeds, !attachmentNames, forumTags, scheduledEvents, ageRestricted);
+				case "tags" -> new Sources(embeds, attachmentNames, !forumTags, scheduledEvents, ageRestricted);
+				case "events" -> new Sources(embeds, attachmentNames, forumTags, !scheduledEvents, ageRestricted);
+				case "age" -> new Sources(embeds, attachmentNames, forumTags, scheduledEvents, !ageRestricted);
+				default -> throw new IllegalArgumentException("unknown source: " + key);
+			};
+		}
 	}
 
 	public GuildPolicy(long guildId, boolean intelligenceEnabled, boolean allowDm, int contentTtlHours, int retentionDays, int version,

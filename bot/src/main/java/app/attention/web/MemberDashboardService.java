@@ -165,8 +165,7 @@ class MemberDashboardService {
 
 	/** @param req duration 1h, 1d, 1w, forever (until resumed) or resume */
 	Map<String, String> snoozeRule(WebSession session, long guildId, String rawRuleId, SnoozeRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		java.util.UUID id = parseUuid(rawRuleId, "rule");
 		String d = req == null || req.duration() == null ? "" : req.duration().strip();
 		switch (d) {
@@ -181,8 +180,7 @@ class MemberDashboardService {
 	}
 
 	List<TemporaryInterestDto> addTemporary(WebSession session, long guildId, TemporaryRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		if (req == null) {
 			throw new UserError("Say what to follow, and for how many days.");
 		}
@@ -243,8 +241,7 @@ class MemberDashboardService {
 	}
 
 	TopicSaveResponse saveTopics(WebSession session, long guildId, TopicsRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		if (req.previous() != null) {
 			Profile now = profiles.profile(guildId, session.userId());
 			requireUnchanged(same(req.previous().topics(), now.topics()) && same(req.previous().mutedTopics(), now.mutedTopics()), "topics");
@@ -257,8 +254,7 @@ class MemberDashboardService {
 	}
 
 	ProfileDto saveKeywords(WebSession session, long guildId, KeywordsRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		if (req.previous() != null) {
 			Profile now = profiles.profile(guildId, session.userId());
 			requireUnchanged(same(req.previous().keywords(), now.keywords()) && same(req.previous().alwaysKeywords(), now.alwaysKeywords()),
@@ -269,8 +265,7 @@ class MemberDashboardService {
 	}
 
 	ProfileDto saveChannels(WebSession session, long guildId, ChannelsRequest req) {
-		MemberSnapshot member = guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		MemberSnapshot member = requireMemberEnrolled(guildId, session.userId());
 		if (req.previous() != null) {
 			ProfileDto now = toProfileDto(profiles.profile(guildId, session.userId()));
 			requireUnchanged(same(req.previous().highChannelIds(), now.highChannelIds())
@@ -284,8 +279,7 @@ class MemberDashboardService {
 	}
 
 	ProfileDto saveEvents(WebSession session, long guildId, EventsRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		if (req.previous() != null) {
 			ProfileDto now = toProfileDto(profiles.profile(guildId, session.userId()));
 			requireUnchanged(same(req.previous().eventTypes(), now.eventTypes())
@@ -302,22 +296,19 @@ class MemberDashboardService {
 	}
 
 	ProfileDto addPresetKind(WebSession session, long guildId, String key) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		profiles.addPresetKind(guildId, session.userId(), key);
 		return toProfileDto(profiles.profile(guildId, session.userId()));
 	}
 
 	ProfileDto addCustomKind(WebSession session, long guildId, AddCustomKindRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		profiles.addCustomKind(guildId, session.userId(), req == null ? null : req.name(), req == null ? null : req.words());
 		return toProfileDto(profiles.profile(guildId, session.userId()));
 	}
 
 	ProfileDto removeCustomKind(WebSession session, long guildId, String rawKindId) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		if (!profiles.removeCustomKind(guildId, session.userId(), parseUuid(rawKindId, "kind"))) {
 			throw new WebExceptions.NotFoundException("Kind not found.");
 		}
@@ -334,8 +325,7 @@ class MemberDashboardService {
 	}
 
 	EnrollmentDto saveNotifications(WebSession session, long guildId, NotificationsRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		if (req.previous() != null) {
 			EnrollmentDto now = toEnrollmentDto(enrollments.find(guildId, session.userId()).orElse(null));
 			EnrollmentDto was = req.previous();
@@ -357,8 +347,7 @@ class MemberDashboardService {
 	}
 
 	CustomRuleDto addRule(WebSession session, long guildId, CustomRuleRequest req) {
-		MemberSnapshot member = guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		MemberSnapshot member = requireMemberEnrolled(guildId, session.userId());
 		GuildSnapshot snap = directory.guild(guildId).orElse(null);
 		List<ChannelChoice> channels = toChannelChoices(req.channelIds(), member, snap);
 		Set<Long> channelIds = new LinkedHashSet<>();
@@ -375,8 +364,7 @@ class MemberDashboardService {
 	}
 
 	CustomRuleDto proposeRule(WebSession session, long guildId, ProposeRuleRequest req) {
-		MemberSnapshot member = guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		MemberSnapshot member = requireMemberEnrolled(guildId, session.userId());
 		GuildSnapshot snap = directory.guild(guildId).orElse(null);
 		Map<String, Long> visibleByName = new HashMap<>();
 		if (snap != null) {
@@ -396,8 +384,7 @@ class MemberDashboardService {
 	}
 
 	void removeRule(WebSession session, long guildId, String rawRuleId) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		UUID ruleId;
 		try {
 			ruleId = UUID.fromString(rawRuleId);
@@ -411,8 +398,7 @@ class MemberDashboardService {
 	}
 
 	InboxPageResponse inboxPage(WebSession session, long guildId, int page) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		int safePage = Math.max(0, page);
 		List<InboxService.Item> items = inbox.page(guildId, session.userId(), safePage);
 		boolean hasMore = !inbox.page(guildId, session.userId(), safePage + 1).isEmpty();
@@ -539,8 +525,7 @@ class MemberDashboardService {
 	}
 
 	FeedbackResultDto submitFeedback(WebSession session, long guildId, String rawDecisionId, FeedbackRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		DecisionView decision = requireOwnedDecision(guildId, session.userId(), rawDecisionId);
 		FeedbackService.Reason reason = req.useful() ? null : parseFeedbackReason(req.reason());
 		feedback.record(decision, req.useful(), reason);
@@ -552,16 +537,14 @@ class MemberDashboardService {
 	}
 
 	String applyFeedbackSuggestion(WebSession session, long guildId, String rawDecisionId, ApplyFeedbackRequest req) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		DecisionView decision = requireOwnedDecision(guildId, session.userId(), rawDecisionId);
 		return feedback.apply(decision, parseFeedbackReason(req.reason())).orElse("No setting change was needed.");
 	}
 
 	/** DEV-15: take back the suggestion applied for this notification. */
 	String undoFeedbackSuggestion(WebSession session, long guildId, String rawDecisionId) {
-		guard.requireMember(guildId, session.userId());
-		enrollments.requireEnrolled(guildId, session.userId());
+		requireMemberEnrolled(guildId, session.userId());
 		DecisionView decision = requireOwnedDecision(guildId, session.userId(), rawDecisionId);
 		return feedback.undo(decision).map(u -> "Undone: " + u + ".").orElse("Nothing to undo.");
 	}
@@ -696,5 +679,12 @@ class MemberDashboardService {
 		catch (IllegalArgumentException e) {
 			throw new UserError("Pick a valid feedback reason.");
 		}
+	}
+
+	/** The caller must still be in the server and opted in there. */
+	private MemberSnapshot requireMemberEnrolled(long guildId, long userId) {
+		MemberSnapshot member = guard.requireMember(guildId, userId);
+		enrollments.requireEnrolled(guildId, userId);
+		return member;
 	}
 }

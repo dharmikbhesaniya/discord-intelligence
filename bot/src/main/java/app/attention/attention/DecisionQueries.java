@@ -67,6 +67,15 @@ public class DecisionQueries {
 				.params(guildId, userId, days, limit, offset).query(this::map).list();
 	}
 
+	/**
+	 * A member's most recent decisions in one server (newest first, at most {@code max}), for cross-server pages.
+	 *
+	 * @param withNativePings also the decisions not shown because Discord already pinged them (DEV-26 follow-ups)
+	 */
+	public List<DecisionView> recentUpTo(long guildId, long userId, int days, int max, boolean withNativePings) {
+		return withNativePings ? recentForFollowUps(guildId, userId, days, max, 0) : recent(guildId, userId, days, max, 0);
+	}
+
 	/** DEV-26: the cluster a decision belongs to, if any. */
 	public Optional<UUID> clusterOf(UUID decisionId) {
 		return jdbc.sql("select cluster_id from decision where decision_id = ? and cluster_id is not null").param(decisionId)

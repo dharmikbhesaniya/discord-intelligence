@@ -48,6 +48,6 @@ public record MessageFacts(String deadline, String when, String movedFrom, Strin
 
 	/** As written, but it can't ping anyone or break markdown links. */
 	private static String safe(String s) {
-		return s.replace("@", "@\u200b").replace("[", "(").replace("]", ")").replace("`", "'");
+		return SafeText.inline(s).replace("`", "'");
 	}
 }

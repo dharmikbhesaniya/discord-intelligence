@@ -241,7 +241,7 @@ public class AiAssist {
 		String one = DISCORD_TOKEN.matcher(s).replaceAll(" ");
 		one = LINK.matcher(one).replaceAll(" ");
 		one = MARKUP.matcher(one).replaceAll("");
-		one = one.replace("@", "@​").replaceAll("\\s+", " ").strip();
+		one = app.attention.text.SafeText.noPings(one).replaceAll("\\s+", " ").strip();
 		return one.length() <= SUMMARY_MAX_CHARS ? one : one.substring(0, SUMMARY_MAX_CHARS - 1).stripTrailing() + "…";
 	}
 

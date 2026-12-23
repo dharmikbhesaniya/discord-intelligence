@@ -1120,3 +1120,17 @@ One entry per work session that changed something, oldest first. New entries go 
   - Items stored before an admin turns it off stay stored until their normal retention, though hidden.
   - Discord's own age verification isn't checked; the member's opt-in stands in for it.
 - **Status:** committed `93c5e7d` on `feature/capability-improvements`, merged into `main` and pushed. Open: live P-67, S-29.
+
+### W-67 · 2026-12-23 · Code organisation refactor (no behaviour change)
+- **Request:** "organize all the code properly, each and every file and folder, make sure reusable code, no duplication, one file not more than 500 to 600 lines … first do R&D how developers organize code". After the research the owner approved five steps: "go ahead with all five steps".
+- **Situation:** the backend already used package-by-feature (15 Spring Modulith modules). The problems were measured: 10 files over 476 lines (the largest `MemberWorkspace.tsx` 1,871, `WebDashboardTests` 800, `MemberDashboardService` 700); 7 copies of the "no pings / no links" escaping; 3 copies of the cross-server decision scan; 17 repeated member-plus-opt-in checks in the web service; a five-way copy of the admin source toggle; repeated test setup (38 files) and message building (47 times in 33 files); a duplicated inbox card and banner in the web UI.
+- **Use case:** developers find code by feature, read files that fit on a screen, and fix escaping or access checks in one place.
+- **Steps taken:**
+  - **Step 1 (shared helpers):**
+    - new `text/SafeText` (`noPings`, `noLinks`, `inline`, `quote`) replaces the 7 copies in `DmComposer`, `InboxService`, `ReminderService`, `MessageFacts` and `AiAssist`;
+    - `DecisionQueries.recentUpTo(...)` replaces the 3 scan loops in `InboxService` and `FollowUpService`;
+    - `MemberDashboardService.requireMemberEnrolled(...)` replaces the 17 check pairs;
+    - `GuildPolicy.Sources.toggle(key)` replaces the five source cases in `AdminCommands`.
+- **Verification:** step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+- **Pros / cons / limits:** same behaviour, less duplication; output text is byte-for-byte the same (the existing text tests pass unchanged).
+- **Status:** in progress on `feature/capability-improvements` (step 1 committed; steps 2–5 follow). Not merged into `main` yet.
