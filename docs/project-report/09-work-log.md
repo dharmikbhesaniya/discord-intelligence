@@ -772,4 +772,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-RULE-15 (per member), 16 (undo, per member and server), 17 (new reason; already knew / too many unchanged), 18 (unchanged guards).
 - **Verification:** clean build `./mvnw clean test` → **477 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** the web undo path (no automated test possible in the current web test setup) and live Discord/web (F-16, F-17, W-26).
 - **Pros / cons / limits:** exact, targeted undo; suggestions applied before this change can't be undone; the new reason doesn't capture the right kind.
-- **Status:** not committed.
+- **Status:** committed `d578a96` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-16, F-17, W-26 and R-RULE-15…18.
