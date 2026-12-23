@@ -840,6 +840,266 @@
         ],
         "score": 0.445
       }
+    },
+    {
+      "id": "D040",
+      "description": "DEV-13: score 0.449 (just under the inbox line), weak match below the floors: suppressed",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.5,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 0.5,
+        "X": 0.245,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "SUPPRESS",
+        "reasons": [
+          "SCORE_SUPPRESS"
+        ],
+        "score": 0.449
+      }
+    },
+    {
+      "id": "D041",
+      "description": "DEV-13: score exactly 0.450 reaches the inbox",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.5,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 0.5,
+        "X": 0.25,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "SCORE_INBOX"
+        ],
+        "score": 0.45
+      }
+    },
+    {
+      "id": "D042",
+      "description": "DEV-13: score 0.649 (just under the digest line) stays in the inbox",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.8,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 0.5,
+        "X": 0.57,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "SCORE_INBOX"
+        ],
+        "score": 0.649
+      }
+    },
+    {
+      "id": "D043",
+      "description": "DEV-13: score exactly 0.650 reaches the digest",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.8,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 0.5,
+        "X": 0.575,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_DIGEST"
+        ],
+        "score": 0.65
+      }
+    },
+    {
+      "id": "D044",
+      "description": "DEV-13: raw 0.8495 rounds HALF_UP to 0.850 and pushes (decimal arithmetic, not binary floats)",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.9,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 0.8,
+        "X": 0.8225,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.85
+      }
+    },
+    {
+      "id": "D045",
+      "description": "DEV-13: raw 0.849498 rounds to 0.849 and goes to the digest",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.9,
+        "A": 0.0,
+        "C": 0.9,
+        "R": 0.8,
+        "X": 0.82249,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_DIGEST"
+        ],
+        "score": 0.849
+      }
+    },
+    {
+      "id": "D046",
+      "description": "DEV-13 (R-RULE-04): QUIET mode wins over an ALWAYS rule: inbox, no forced notification",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.5,
+        "A": 0.2,
+        "C": 0.9,
+        "R": 0.3,
+        "X": 1.0,
+        "user": {
+          "rule_always": true,
+          "delivery_mode": "QUIET"
+        }
+      },
+      "expected": {
+        "outcome": "INBOX",
+        "reasons": [
+          "RULE_ALWAYS",
+          "QUIET_MODE_INBOX"
+        ],
+        "score": 0.53
+      }
+    },
+    {
+      "id": "D047",
+      "description": "DEV-13 (R-RULE-07): the hourly cap defers an ALWAYS push that isn't critical",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.5,
+        "A": 0.2,
+        "C": 0.9,
+        "R": 0.3,
+        "X": 1.0,
+        "user": {
+          "rule_always": true,
+          "hourly_cap_reached": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "RULE_ALWAYS",
+          "HOURLY_CAP_DEFERRED"
+        ],
+        "score": 0.53
+      }
+    },
+    {
+      "id": "D048",
+      "description": "DEV-13 (R-RULE-08): a caught-up (backfilled) message is never pushed, even by an ALWAYS rule",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.5,
+        "A": 0.2,
+        "C": 0.9,
+        "R": 0.3,
+        "X": 1.0,
+        "origin": "BACKFILL",
+        "age_minutes": 40,
+        "user": {
+          "rule_always": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "RULE_ALWAYS",
+          "BACKFILL_DEFERRED"
+        ],
+        "score": 0.53
+      }
+    },
+    {
+      "id": "D049",
+      "description": "DEV-13 (R-RULE-08): a cooldown merges a repeated ALWAYS match when nothing escalated",
+      "input": {
+        "event_type": "TASK",
+        "U": 0.5,
+        "A": 0.2,
+        "C": 0.9,
+        "R": 0.3,
+        "X": 1.0,
+        "user": {
+          "rule_always": true,
+          "cooldown_active": true
+        }
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "RULE_ALWAYS",
+          "COOLDOWN_MERGED"
+        ],
+        "score": 0.53
+      }
+    },
+    {
+      "id": "D050",
+      "description": "DEV-13 (R-RULE-06): IMPORTANT_ONLY keeps a critical push",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.85,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {
+          "delivery_mode": "IMPORTANT_ONLY"
+        }
+      },
+      "expected": {
+        "outcome": "IMMEDIATE",
+        "reasons": [
+          "SCORE_IMMEDIATE"
+        ],
+        "score": 0.88
+      }
+    },
+    {
+      "id": "D051",
+      "description": "DEV-13 (R-RULE-08): a critical alert the rules aren't confident about is not pushed (critical exempts quiet hours and caps, not low confidence)",
+      "input": {
+        "event_type": "INCIDENT",
+        "U": 0.95,
+        "A": 0.4,
+        "C": 0.5,
+        "R": 0.95,
+        "X": 0.6,
+        "user": {}
+      },
+      "expected": {
+        "outcome": "DIGEST",
+        "reasons": [
+          "SCORE_IMMEDIATE",
+          "LOW_CONFIDENCE_DEFERRED"
+        ],
+        "score": 0.88
+      }
     }
   ]
 }

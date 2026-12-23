@@ -215,7 +215,7 @@ How:
      - The DM and **Why?** say "3 people reported this in the last 30 minutes".
 9. **Every decision is stored** with its score, components and reason codes, so **Why?** can explain it later.
 
-Reference: 39 hand-written decision cases that the Java code and an independent Python implementation must both reproduce exactly.
+Reference: 51 hand-written decision cases that the Java code and an independent Python implementation must both reproduce exactly.
 
 ---
 
@@ -417,3 +417,6 @@ Members can now follow kinds the bot didn't have — job postings, internships, 
 
 ## DEV-12: language coverage (2026-12-23)
 The rule classifier now understands a first set of romanised Hindi and Gujarati incident, negation and past-tense phrases, common typos and full-width text, and ignores links, code samples and quoted old messages when deciding whether something is happening now. Examples: "Production API down chhe" is an outage; "kal outage hua tha" (happened yesterday) is not urgent; a code block with `'production is down'` in a unit-test message is not an outage; a bare status-page link is not one either; "redis still down" (P71) is. Unknown languages still stay low-confidence. The Hindi/Gujarati list was written by the developer and needs a native speaker's review.
+
+## DEV-13: the decision rules pinned at every edge (2026-12-23)
+No behaviour changed. The contract now pins the exact edges of each band (0.449 → not shown, 0.450 → inbox, 0.649 → inbox, 0.650 → digest, 0.849 → digest, 0.850 → DM, with half-up rounding of the exact decimal score) and how an always-notify rule meets Quiet mode, the hourly limit, caught-up messages and cooldowns, how "Important only" keeps critical alerts, and that a critical alert the rules aren't confident about isn't pushed. Mutes and ignored channels beat an always-notify keyword until both are removed. Per-kind thresholds were not adopted: there is no held-out evidence that they would help.

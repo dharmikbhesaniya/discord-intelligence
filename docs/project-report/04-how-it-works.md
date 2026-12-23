@@ -75,7 +75,7 @@ The policy lives in a language-neutral file (`bot/contracts/policy/policy-v1.jso
 - **Relevance (R):** mention 1.0; topic, keyword, role mention, important channel or own *important* rule 0.8; *notify right away* rule 1.0; @everyone 0.3. A critical event in a followed kind gives 0.8.
 - **Explicit (X):** always keyword or *notify* rule 1.0; keyword or *important* rule 0.8; followed kind or important channel 0.6.
 
-39 golden decision cases are reproduced exactly by the Java decision table **and** by an independent Python implementation (`check_contracts.py`). This proves the spec, the cases and the code agree.
+51 golden decision cases are reproduced exactly by the Java decision table **and** by an independent Python implementation (`check_contracts.py`). This proves the spec, the cases and the code agree.
 
 ## 4.5 Data model (PostgreSQL)
 
@@ -181,3 +181,6 @@ Flyway **V11** adds `event_cluster.entities` (specific names seen, ≤ 40), `den
 
 ## DEV-12 implementation note
 `SignalClassifier.prepare(text)` runs first in `classify`: NFKC normalisation; URLs removed; fenced and inline code and `>` quoted lines removed **only if** other text remains (a message that is only a code block, such as a monitoring alert, is still read); then `context.json` `aliases` (longest first, whole words, case-insensitive) and `postposition_negators` ("X nathi/nahi" → "not X"). New data: `aliases` and `postposition_negators` in `contracts/lexicon/context.json`; Hindi/Gujarati past markers; INCIDENT cues "still down", "down again", "errors climbing" and "<prod/production/database/db/server(s)/site/website/api/app/service/checkout> down" in `event-types.json`. Topic and keyword matching (candidates) is unchanged and already whole-word.
+
+## DEV-13 implementation note
+`contracts/golden/decision-cases.json` grew from 39 to 51 cases (D040…D051), reproduced by `GoldenDecisionTests` (Java) and `tools/check_contracts.py` (Python). Mutation check: with the inbox threshold compared with `>` and rounding `DOWN`, 14 cases fail, including D041 (the only one guarding the inbox edge) and D044 (half-up at the DM edge). `CandidateEngineTests.muteAndIgnoreBeatAnAlwaysKeywordUntilBothAreRemoved_DEV13` pins the exclusion order before scoring. The global policy (v2) is unchanged.
