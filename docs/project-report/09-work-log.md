@@ -969,4 +969,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - External events are skipped.
   - Whatever is turned on is stored and shown like message text.
   - The new (non-privileged) intent needs a restart.
-- **Status:** not committed. Open: live S-20, S-21.
+- **Status:** committed `d580fdf` on `feature/capability-improvements`, merged into `main` and pushed. Open: live S-20, S-21.
