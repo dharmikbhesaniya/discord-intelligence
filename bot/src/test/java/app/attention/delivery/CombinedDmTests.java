@@ -151,6 +151,23 @@ class CombinedDmTests {
 		String main = DmComposer.compose("INCIDENT", "Server", 1, null, longText, List.of("TOPIC:redis"));
 		List<DmComposer.Item> items = java.util.stream.IntStream.range(0, Dispatcher.MAX_COMBINED)
 				.mapToObj(i -> new DmComposer.Item("INCIDENT", 1, null, longText, "https://discord.com/channels/1/2/3", false)).toList();
-		assertThat(DmComposer.combine(main, items).length()).isLessThanOrEqualTo(2000);
+		assertThat(DmComposer.combine(main, items).text().length()).isLessThanOrEqualTo(2000);
+	}
+
+	/** DEV-20 (R-DEL-05, R-DEL-06): a many-line alert plus queued ones: every DM fits Discord's limit and nothing queued is lost. */
+	@Test
+	void manyLineAlertsStillGoOutAndNothingQueuedIsLost_DEV20() {
+		post("incidents", FIRST + "\n" + ".\n".repeat(80));
+		post("backend", SECOND);
+		post("devops", THIRD);
+		for (int round = 0; round < 4; round++) {
+			gapPasses();
+			dispatcher.dispatchOnce();
+		}
+		List<FakeDmSender.Sent> got = dmsTo(backend);
+		assertThat(got).isNotEmpty().allSatisfy(s -> assertThat(s.message().text().length()).isLessThanOrEqualTo(2000));
+		assertThat(count(jdbc, "select count(*) from delivery_outbox where user_id = ? and status <> 'SENT'", backend)).as("nothing lost").isZero();
+		String all = String.join("\n", got.stream().map(s -> s.message().text()).toList());
+		assertThat(all).contains("Production Redis is down", "payments API", "postgres primary");
 	}
 }

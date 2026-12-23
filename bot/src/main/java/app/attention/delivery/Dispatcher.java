@@ -288,7 +288,16 @@ public class Dispatcher implements SmartLifecycle {
 			if ("UPDATE".equals(c.kind())) {
 				text = "**Updated:** " + text;
 			}
-			result = sender.send(c.userId(), new DmSender.DmMessage(DmComposer.combine(text, items), shared ? null : m.jumpUrl(), actions(c)));
+			DmComposer.Combined combined = DmComposer.combine(text, items);
+			// DEV-20: items that didn't fit Discord's limit go back to the queue and leave with the member's next DM.
+			if (combined.included() < companions.size()) {
+				List<Claim> leftOver = new java.util.ArrayList<>(companions.subList(combined.included(), companions.size()));
+				release(leftOver);
+				claimed.removeAll(leftOver);
+				companionMessages.subList(combined.included(), companions.size()).clear();
+				companions.subList(combined.included(), companions.size()).clear();
+			}
+			result = sender.send(c.userId(), new DmSender.DmMessage(combined.text(), shared ? null : m.jumpUrl(), actions(c)));
 		}
 		catch (RuntimeException ex) {
 			release(claimed);

@@ -3,6 +3,9 @@ package app.attention.delivery;
 /** Sends one direct message. The JDA implementation talks to Discord; tests use a fake. */
 public interface DmSender {
 
+	/** Discord refuses message content longer than this (DEV-20); every DM is composed to fit. */
+	int MAX_CHARS = 2000;
+
 	SendResult send(long userId, DmMessage message);
 
 	/** @param actions extra buttons (custom id, label); ids are signed by the caller */

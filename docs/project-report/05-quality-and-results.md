@@ -4,7 +4,7 @@ All numbers are from real runs. The date of each measurement is given.
 
 ## 5.1 Automated tests (2026-12-17)
 
-- **500 tests, 0 failures, 1 skipped** (2026-12-23, after DEV-19, clean build; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
+- **509 tests, 0 failures, 1 skipped** (2026-12-23, after DEV-20, clean build; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
 - **AI roles (P69):** Jev decides, Claude or ChatGPT writes. New or reworked tests: `AiHelpTests` (19, pipeline with a scripted Jev and writer: consent, second opinion, meaning match and its limits, one Jev call per message, no call for short or caught-up messages, redacted labels, five close-call cases, drafts, summaries, ChatGPT as writer, an AI outage), `CloseCallTableTests` (5), `JevModelTests` (10, against a local fake Jev: only the needed questions, yes/no answers, partial answers, close calls, tokens), `OpenAiGatewayTests` (5, against a local fake OpenAI server: request shape, tokens, cut-off/refused/empty answers, HTTP errors, timeout), `ModelGateTests` (5, daily ceilings, token counts, a used-up ceiling never sticks the breaker, unexpected errors never escape), `ModelPropertiesTests` (5), `WriterAnswerTests` (4), `CloseCallExplanationTests` (2), `AiNoticeTests` (1). `AiHelpTests` has 20 and `OpenAiGatewayTests` 7 after the review (a stalled answer body times out; a bad base URL is "unavailable", not a crash; a meaning match is credited to Jev in **Why?**). No test calls a real service. **Accuracy, latency and cost with real Jev, Claude or ChatGPT are not measured yet** (no keys).
 - **AI help (P68, as first built; reworked in P69 above):** 18 new tests: 7 answer-checking tests and 11 pipeline tests with a scripted Claude: consent, second opinion, invalid answers, meaning match (and its confidence and access limits), AI rule drafts and their fallback, summaries (cleaned, written once, never for shared alerts), and an AI outage. No test calls the real service. **Accuracy with real Claude is not measured yet** (needs a key; see §5.3).
 - **Database:** the tests run on a real PostgreSQL database (Testcontainers). Only Discord is replaced, at the edges.
@@ -79,7 +79,7 @@ Details: [benchmark report](../../bot/docs/benchmark-report.md).
 | Errors / warnings in logs | none |
 | Prometheus | scraping; 8 rules loaded; none firing |
 
-Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 248 manual scenarios (including the AI cases A-01…A-28), own rules, server topics and sharing.
+Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 250 manual scenarios (including the AI cases A-01…A-28), own rules, server topics and sharing.
 
 ## 5.6 Security checks (2026-12-06)
 
@@ -150,3 +150,13 @@ New tests: `ModelGateTests.oneServerCanUseAtMostItsShareOfADailyLimit_DEV18` (li
 
 ## DEV-19 verification — 2026-12-23
 `FanOutBatchTests.membersPastTheFirst200GetTheAlertInALaterBatchNotOnlyInTheInbox_DEV19` (250 synthetic members, one muted, one blocked) first failed: only 200 of the 248 eligible members got a DM decision. It now passes: 248 `IMMEDIATE`, none `CANDIDATE_OVERFLOW`, members 201–248 in batch 2, 200 DMs ready at once and 48 due 50–70 s later. A mutation that sends every batch at once makes it fail. `CandidateEngineTests.everyoneUpToTheCeilingIsKeptInBatchesOf200_DEV19` runs 199, 200, 201, 250, 1000 and 1001 members (it replaces the old 200-cap test). `SharedExplanationTests.aLaterBatchIsExplained_DEV19` checks the **Why?** text. Clean build: **500 tests, 0 failures, 1 skipped**; `check_contracts.py` → ALL CHECKS PASSED. Not measured: real send times for 1000 members (the 190-member benchmark of 2026-12-06 is unchanged: all sent in 6.5 s), and no real-Discord fan-out (it would spam real accounts).
+
+## DEV-20 verification — 2026-12-23
+The test fake now refuses DMs over 2,000 characters, as JDA does. Failed first:
+- `LifecycleTests.aDigestOfAnySizeFitsOneDiscordMessage_DEV20`: with 15 and 16 items, "Content may not be longer than 2000 characters". The 1- and 8-item cases already passed.
+- `digestAndInboxLinesCantCarryAFakeLink_DEV20`: the digest kept `](https://evil.example`.
+- `oneFailingDigestDoesntStopTheOthers_DEV20`: the error escaped `runDue`.
+- `DmComposerTests.aManyLineMessageStillFitsOneDiscordMessage_DEV20` and `aCombinedDmTakesOnlyTheItemsThatFit_DEV20`.
+- `CombinedDmTests.manyLineAlertsStillGoOutAndNothingQueuedIsLost_DEV20`.
+
+All pass now, and every existing test passes under the new length check. Clean build: **509 tests, 0 failures, 1 skipped**; `check_contracts.py` → ALL CHECKS PASSED. Not run live (F-18, F-19).

@@ -40,9 +40,16 @@ final class DmComposer {
 		String why = explain(reasons);
 		String inShort = summary == null || summary.isBlank() ? "" : "✨ **In short (AI):** " + summary + "\n";
 		String facts = app.attention.text.FactExtractor.extract(text).line();                 // DEV-10, as written
-		return "%s %s in %s · %s\n%s%s%s\n-# Why you're seeing this: %s"
-				.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort, preview,
-						facts.isEmpty() ? "" : "\n" + facts, why);
+		String format = "%s %s in %s · %s\n%s%s%s\n-# Why you're seeing this: %s";
+		String dm = format.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort, preview,
+				facts.isEmpty() ? "" : "\n" + facts, why);
+		if (dm.length() > MAX_CHARS && jumpUrl != null && text != null && !text.isBlank()) {
+			// DEV-20: every quoted line is a link, so a message of many short lines can pass Discord's limit. Quote it plainly
+			// instead; the headline and the "Open message" button still link to it.
+			dm = format.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort,
+					quote(truncate(text).replace("[", "(").replace("]", ")")), facts.isEmpty() ? "" : "\n" + facts, why);
+		}
+		return dm.length() <= MAX_CHARS ? dm : dm.substring(0, MAX_CHARS - 1) + "…";
 	}
 
 	/** Each quoted line is a link to the message; brackets are replaced so member text can't break or fake the link. */
@@ -65,19 +72,36 @@ final class DmComposer {
 	}
 
 	/** The main notification followed by one line per other queued urgent item; stays within Discord's 2,000 characters. */
-	static String combine(String main, List<Item> items) {
-		if (items.isEmpty()) {
-			return main;
-		}
-		StringBuilder sb = new StringBuilder(main).append("\n\n**Also urgent (").append(items.size()).append(" more):**");
+	static final int MAX_CHARS = DmSender.MAX_CHARS;
+
+	/** @param included how many of the items fit; the rest stay queued for the member's next DM (DEV-20) */
+	record Combined(String text, int included) {
+	}
+
+	/** The main notification followed by one line per other queued urgent item, as many as fit Discord's 2,000 characters. */
+	static Combined combine(String main, List<Item> items) {
+		List<String> lines = new ArrayList<>();
+		int length = main.length();
 		for (Item i : items) {
 			String preview = i.text() == null || i.text().isBlank() ? "" : ": " + inline(i.text());
-			sb.append("\n• ").append(ICON.getOrDefault(i.eventType(), "💬")).append(i.update() ? " Updated: " : " ")
-					.append(EventTypes.LABELS.getOrDefault(i.eventType(), "Message"))
-					.append(" in <#").append(i.threadId() != null ? i.threadId() : i.channelId()).append(">")
-					.append(preview).append(i.jumpUrl() == null ? " · shared summary" : " · [open](<" + i.jumpUrl() + ">)");
+			String line = "\n• " + ICON.getOrDefault(i.eventType(), "💬") + (i.update() ? " Updated: " : " ")
+					+ EventTypes.LABELS.getOrDefault(i.eventType(), "Message")
+					+ " in <#" + (i.threadId() != null ? i.threadId() : i.channelId()) + ">"
+					+ preview + (i.jumpUrl() == null ? " · shared summary" : " · [open](<" + i.jumpUrl() + ">)");
+			if (length + line.length() + alsoUrgent(lines.size() + 1).length() > MAX_CHARS) {
+				break;                                                         // keep the order: later items wait for the next DM
+			}
+			lines.add(line);
+			length += line.length();
 		}
-		return sb.toString();
+		if (lines.isEmpty()) {
+			return new Combined(main, 0);
+		}
+		return new Combined(main + alsoUrgent(lines.size()) + String.join("", lines), lines.size());
+	}
+
+	private static String alsoUrgent(int n) {
+		return "\n\n**Also urgent (" + n + " more):**";
 	}
 
 	private static String inline(String s) {

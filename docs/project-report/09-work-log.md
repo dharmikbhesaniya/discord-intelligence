@@ -831,3 +831,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **500 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on real Discord (it would DM real accounts).
 - **Pros / cons / limits:** nobody misses an alert only because of rank; spam protection by pacing. Members 201–1000 wait 1–4 minutes; past 1000 still inbox only; Jev close calls only for the first 200.
 - **Status:** committed `7672bcd` on `feature/capability-improvements`, merged into `main` and pushed.
+
+### W-51 · 2026-12-23 · DEV-20: digests and combined DMs always fit Discord
+- **Request:** "start working on DEV-20".
+- **Situation:** nothing kept a DM within Discord's 2,000 characters. A digest of about 9 or more items was too long, so it never arrived and blocked later members' digests that minute (P73). A many-line message could make a DM too long. Digest and inbox lines could show a disguised link from member text. The test fake accepted any length.
+- **Use case:** every member gets their digest and urgent DMs, however busy the day, and nothing in them is misleading.
+- **Steps taken:**
+  - Tests first (all failed): digest with 1/8/15/16 items, fake-link line, one failing digest, many-line DM, combined DM that would pass the limit, end-to-end combined DMs with a many-line alert. The test fake refuses over 2,000 characters.
+  - `DmSender.MAX_CHARS`. `DmComposer`: plain-quote fallback and `combine` → `Combined(text, included)`. `Dispatcher` re-queues companions that didn't fit. `DigestService.compose` fits the digest, `runDue` isolates each member, and a `Fatal` result skips the day. `InboxService.line` makes text safe. `JdaDmSender` treats JDA's refusal as final.
+  - Docs: chapters 02, 03 (UC-42), 04, 05, 06, 07, 08, 10; review finding P73; live cases F-18, F-19 (checklist 248 → 250).
+- **Output:** a 16-item digest → one DM *Your daily digest · Acme (16)* with the lines that fit, then *…and N more in `/attention inbox`*; a 60-line outage still arrives, quoted plainly.
+- **Scenarios covered:** R-DEL-04 (1/8/15/16 items, all counted, all in the inbox, under the limit, sent once), R-DEL-05 (long, multi-line, links, emoji; safe Markdown; per-item links), R-DEL-06 (combined items tracked; none lost), R-DEL-07 (items keep their own decision; Why/feedback in the inbox; access re-checked before sending, unchanged), R-DEL-08 (a failed send re-queues companions, unchanged; refusals not retried), R-DEL-09 (one digest per local date, unchanged, existing tests).
+- **Verification:** clean build `./mvnw clean test` → **509 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** digests and DMs can't get stuck on length. A digest shows about 8–9 linked items; the rest are counted and wait in the inbox. Combined items have no buttons of their own.
+- **Status:** not committed. Open: live F-18, F-19.
