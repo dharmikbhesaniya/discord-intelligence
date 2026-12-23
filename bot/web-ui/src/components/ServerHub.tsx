@@ -9,6 +9,7 @@ import {
   Server,
   Shield,
   Sliders,
+  Inbox,
 } from 'lucide-react';
 import type { ServerListResponse } from '../types';
 import { ServerAvatar } from './Ui';
@@ -41,6 +42,10 @@ export function ServerHub({
         </div>
 
         <div className="row">
+          <button type="button" className="btn" onClick={() => onNavigate('/inbox')}>
+            <Inbox size={15} />
+            All servers inbox
+          </button>
           <button type="button" className="btn" onClick={onRefresh} disabled={loading}>
             <RefreshCw size={15} />
             {loading ? 'Refreshing…' : 'Refresh Servers'}

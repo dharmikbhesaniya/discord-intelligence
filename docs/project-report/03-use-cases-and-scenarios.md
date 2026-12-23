@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 258 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 260 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -292,3 +292,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** a member has the web page open, then adds a topic with `/attention topics` in Discord, then edits topics in the old page and clicks **Save Topics**.
 - **Output:** the save is refused with a plain reason and nothing changes; the page reloads showing the Discord change; saving again works. A page with current data, or a client without the check, saves normally.
 - **Evidence:** `WebDashboardTests.aStalePageCantOverwriteNewerSettings_DEV24` (failed first: the stale save returned 200); live W-27, W-28.
+
+## UC-47 — Several servers, one place (DEV-25)
+- **Situation:** a member is opted in on two servers, left a third, and the bot was removed from a fourth. They also turned on **Combine my digests**.
+- **Output:** the web's **All servers inbox** shows the first two servers' items together, newest first, with filters; the other two are listed as unavailable with the reason, without items. At the earliest digest time, one DM lists both servers' digest items under their own headings; no second digest that day.
+- **Evidence:** `CrossServerInboxTests` (5: combined list and filters, unavailable servers, combined digest, per-server digests when off, the preference deleted with the last server), `WebDashboardTests.theAllServersInboxAndDigestChoiceAreTheMembersOwn_DEV25`; live W-29, W-30.

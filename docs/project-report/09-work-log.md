@@ -902,3 +902,29 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **546 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser.
 - **Pros / cons / limits:** no lost changes. A refused save must be redone; Discord menus left open aren't checked; no automated accessibility test.
 - **Status:** committed `4a9ddb4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-27, W-28.
+
+### W-56 · 2026-12-23 · DEV-25: one inbox across your servers, and an optional combined digest
+- **Request:** "start working on DEV-25". Asked two questions; the owner chose **web only** for the cross-server inbox and an **optional combined digest**.
+- **Situation:** the inbox and the digest were per server only; a member on several servers had to open each server's page and got one digest DM per server.
+- **Use case:** members active on several servers see everything that matters to them in one place, and can choose one daily digest instead of several.
+- **Steps taken:**
+  - Tests first: `CrossServerInboxTests` (5; the combined digest proven by mutation), plus a web test for the API (auth, validation, CSRF, preference).
+  - V14 `member_preference`; `MemberPreferences` (deleted with the last server); `EnrollmentService.allFor`.
+  - `InboxService.everywhere` (`Filter`, `Everywhere`, `Unavailable`).
+  - `DigestService`: `prepare` / `deliver`, `sendCombined`, `composeCombined`.
+  - Web: `GET /api/me/inbox`, `PUT /api/me/preferences`, `/inbox` forward; `AllServersInbox` page, route and server-list button; bundle `index-KEXzALe_.js`.
+  - Docs: chapters 02, 03 (UC-47), 04, 05, 06, 07 (incl. V14), 08, 10, 11 (FUT-01/02 now implemented); live cases W-29, W-30 (checklist 258 → 260).
+- **Output:**
+  - **All servers inbox** with filters, and unavailable servers named.
+  - **Combine my digests**: one DM *Your daily digest (2 servers, N items)* with a heading per server.
+- **Scenarios covered:**
+  - only authorized installed servers with opt-in;
+  - filters by server, kind, outcome and time;
+  - every item re-checked per server, with no cross-server context;
+  - left, uninstalled or no-longer-member servers clearly unavailable;
+  - the combined digest keeps each server's checks and is sent once a day;
+  - per-server digests unchanged when combining is off;
+  - the preference deleted with the member's last server.
+- **Verification:** clean build `./mvnw clean test` → **552 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser or on Discord.
+- **Pros / cons / limits:** one place for everything, with fewer digest DMs if wanted. Web only; the combined digest uses the earliest digest time; the page cost grows with the number of servers.
+- **Status:** committed `e1abcbc` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-29, W-30.

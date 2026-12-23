@@ -29,10 +29,12 @@ public class InboxService {
 	private final MemberAccess access;
 	private final app.attention.guild.GuildService guilds;
 	private final app.attention.delivery.DeliveryService deliveries;
+	private final app.attention.enrollment.EnrollmentService enrollments;
 
 	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access, app.attention.guild.GuildService guilds,
-			app.attention.delivery.DeliveryService deliveries) {
+			app.attention.delivery.DeliveryService deliveries, app.attention.enrollment.EnrollmentService enrollments) {
 		this.deliveries = deliveries;
+		this.enrollments = enrollments;
 		this.decisions = decisions;
 		this.journal = journal;
 		this.access = access;
@@ -56,6 +58,78 @@ public class InboxService {
 		}
 		int from = Math.min(page * PAGE_SIZE, visible.size());
 		return visible.subList(from, Math.min(from + PAGE_SIZE, visible.size()));
+	}
+
+	/**
+	 * DEV-25: what to show in the cross-server inbox.
+	 *
+	 * @param guildId   one server, or null for all
+	 * @param eventType one kind of message, or null for all
+	 * @param outcome   IMMEDIATE, DIGEST or INBOX, or null for all
+	 * @param days      how far back, 1 to {@link #DAYS}
+	 */
+	public record Filter(Long guildId, String eventType, String outcome, int days) {
+
+		public static final Filter ANY = new Filter(null, null, null, DAYS);
+
+		public Filter {
+			days = Math.max(1, Math.min(DAYS, days));
+		}
+	}
+
+	/** A server the member has settings in but can't use now: LEFT, BOT_REMOVED or NOT_A_MEMBER. Its items aren't shown. */
+	public record Unavailable(long guildId, String reason) {
+	}
+
+	public record Everywhere(List<Item> items, boolean hasMore, List<Unavailable> unavailable) {
+	}
+
+	/** DEV-25: items per page in the cross-server inbox. */
+	public static final int EVERYWHERE_PAGE_SIZE = 20;
+	/** At most this many recent decisions are read per server for one page. */
+	static final int PER_SERVER_SCAN = 500;
+
+	/**
+	 * DEV-25: one inbox across the member's servers, newest first. Only servers where they opted in (or paused) and the bot
+	 * is still installed, and where {@code stillMember} says they still are; every item is checked exactly as in the
+	 * per-server inbox (message still there, the member can still open it). Nothing from one server is used in another.
+	 */
+	public Everywhere everywhere(long userId, java.util.function.LongPredicate stillMember, Filter f, int page) {
+		List<Item> all = new ArrayList<>();
+		List<Unavailable> unavailable = new ArrayList<>();
+		for (app.attention.enrollment.Enrollment e : enrollments.allFor(userId)) {
+			long g = e.guildId();
+			if (f.guildId() != null && f.guildId() != g) {
+				continue;
+			}
+			if (e.status() == app.attention.enrollment.Enrollment.Status.LEFT) {
+				unavailable.add(new Unavailable(g, "LEFT"));
+				continue;
+			}
+			if (guilds.activePolicy(g).isEmpty()) {
+				unavailable.add(new Unavailable(g, "BOT_REMOVED"));
+				continue;
+			}
+			if (!stillMember.test(g)) {
+				unavailable.add(new Unavailable(g, "NOT_A_MEMBER"));
+				continue;
+			}
+			for (int offset = 0; offset < PER_SERVER_SCAN; offset += 50) {
+				List<DecisionView> batch = decisions.recent(g, userId, f.days(), 50, offset);
+				for (DecisionView d : batch) {
+					if ((f.eventType() == null || f.eventType().equals(d.eventType())) && (f.outcome() == null || f.outcome().equals(d.outcome()))) {
+						visibleItem(d).ifPresent(all::add);
+					}
+				}
+				if (batch.size() < 50) {
+					break;
+				}
+			}
+		}
+		all.sort(java.util.Comparator.comparing((Item i) -> i.decision().createdAt()).reversed());
+		int from = Math.min(Math.max(0, page) * EVERYWHERE_PAGE_SIZE, all.size());
+		int to = Math.min(from + EVERYWHERE_PAGE_SIZE, all.size());
+		return new Everywhere(List.copyOf(all.subList(from, to)), to < all.size(), List.copyOf(unavailable));
 	}
 
 	/** One decision, if the message still exists and the member can still see it. */

@@ -43,6 +43,22 @@ class DashboardController {
 		return members.listServers(session);
 	}
 
+	// ------------------------------------------------------------------ DEV-25: across the member's servers
+
+	@GetMapping("/me/inbox")
+	EverywhereResponse everywhere(@RequestParam(required = false) String server, @RequestParam(required = false) String kind,
+			@RequestParam(required = false) String outcome, @RequestParam(defaultValue = "7") int days,
+			@RequestParam(defaultValue = "0") int page, HttpServletRequest request) {
+		WebSession session = sessions.requireSession(request);
+		return members.everywhere(session, server, kind, outcome, days, page);
+	}
+
+	@PutMapping("/me/preferences")
+	PreferencesDto savePreferences(@RequestBody PreferencesRequest body, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return members.savePreferences(session, body);
+	}
+
 	// ------------------------------------------------------------------ member workspace
 
 	@GetMapping("/servers/{guildId}/member")

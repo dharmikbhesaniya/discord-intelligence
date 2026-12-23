@@ -219,3 +219,34 @@ export interface AdminWorkspace {
   shares: ShareRule[];
   auditLog: AuditEntry[];
 }
+
+// DEV-25: the inbox across all of a member's servers.
+export interface EverywhereItem {
+  guildId: string;
+  guildName: string;
+  item: InboxItem;
+}
+
+export interface UnavailableServer {
+  guildId: string;
+  guildName: string;
+  reason: 'LEFT' | 'BOT_REMOVED' | 'NOT_A_MEMBER';
+  message: string;
+}
+
+export interface EverywhereResponse {
+  page: number;
+  hasMore: boolean;
+  items: EverywhereItem[];
+  unavailable: UnavailableServer[];
+  servers: { guildId: string; name: string }[];
+  kinds: OptionItem[];
+  combineDigests: boolean;
+}
+
+export interface EverywhereFilter {
+  server: string;
+  kind: string;
+  outcome: string;
+  days: number;
+}

@@ -3,7 +3,6 @@ package app.attention.inbox;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -37,10 +36,12 @@ public class DigestService {
 	private final GuildService guilds;
 	private final DmSender sender;
 	private final AiAssist ai;
+	private final app.attention.enrollment.MemberPreferences preferences;
 	private final boolean enabled;
 
 	DigestService(EnrollmentService enrollments, DecisionQueries decisions, InboxService inbox, GuildService guilds, DmSender sender,
-			AiAssist ai, @Value("${attention.digest.enabled:true}") boolean enabled) {
+			AiAssist ai, app.attention.enrollment.MemberPreferences preferences, @Value("${attention.digest.enabled:true}") boolean enabled) {
+		this.preferences = preferences;
 		this.ai = ai;
 		this.enrollments = enrollments;
 		this.decisions = decisions;
@@ -60,27 +61,66 @@ public class DigestService {
 	/** Sends every digest that is due at {@code now}. Returns how many DMs were sent. */
 	public int runDue(Instant now) {
 		int sent = 0;
+		java.util.Set<Long> combining = preferences.combiningDigests();
+		java.util.Map<Long, List<Enrollment>> byMember = new java.util.LinkedHashMap<>();
 		for (Enrollment e : enrollments.digestCandidates()) {
-			ZonedDateTime local = now.atZone(ZoneId.of(e.timezone()));
-			LocalDate today = local.toLocalDate();
-			if (local.toLocalTime().isBefore(e.digestTime())
-					|| enrollments.lastDigestOn(e.guildId(), e.userId()).filter(d -> !d.isBefore(today)).isPresent()) {
-				continue;
-			}
+			byMember.computeIfAbsent(e.userId(), u -> new ArrayList<>()).add(e);
+		}
+		for (List<Enrollment> theirs : byMember.values()) {
+			long user = theirs.getFirst().userId();
 			try {
-				sent += send(e, today) ? 1 : 0;
+				if (combining.contains(user) && theirs.size() > 1) {
+					// DEV-25: one DM at the earliest of their digest times, covering every server not done today.
+					List<Enrollment> open = theirs.stream().filter(e -> !doneToday(e, now)).toList();
+					if (open.stream().anyMatch(e -> due(e, now))) {
+						sent += sendCombined(open, now) ? 1 : 0;
+					}
+					continue;
+				}
 			}
 			catch (RuntimeException ex) {
-				// DEV-20: one member's problem doesn't stop the others' digests; theirs is tried again next minute.
-				log.warn("Digest for member {} in guild {} failed ({}); will retry next minute", e.userId(), e.guildId(), ex.toString());
+				log.warn("Combined digest for member {} failed ({}); will retry next minute", user, ex.toString());
+				continue;
+			}
+			for (Enrollment e : theirs) {
+				if (!due(e, now) || doneToday(e, now)) {
+					continue;
+				}
+				try {
+					sent += send(e, today(e, now)) ? 1 : 0;
+				}
+				catch (RuntimeException ex) {
+					// DEV-20: one member's problem doesn't stop the others' digests; theirs is tried again next minute.
+					log.warn("Digest for member {} in guild {} failed ({}); will retry next minute", e.userId(), e.guildId(), ex.toString());
+				}
 			}
 		}
 		return sent;
 	}
 
-	private boolean send(Enrollment e, LocalDate today) {
+	private static LocalDate today(Enrollment e, Instant now) {
+		return now.atZone(ZoneId.of(e.timezone())).toLocalDate();
+	}
+
+	private static boolean due(Enrollment e, Instant now) {
+		return !now.atZone(ZoneId.of(e.timezone())).toLocalTime().isBefore(e.digestTime());
+	}
+
+	private boolean doneToday(Enrollment e, Instant now) {
+		LocalDate today = today(e, now);
+		return enrollments.lastDigestOn(e.guildId(), e.userId()).filter(d -> !d.isBefore(today)).isPresent();
+	}
+
+	/**
+	 * One server's digest, checked and ready (auth #3): {@code lines} empty means there's nothing to send (done for today);
+	 * null means "not now" (DMs not allowed, or the settings changed meanwhile).
+	 */
+	private record Section(Enrollment e, LocalDate today, String guild, List<String> lines, List<UUID> handled, boolean dmAvailable) {
+	}
+
+	private Section prepare(Enrollment e, LocalDate today) {
 		var policy = guilds.activePolicy(e.guildId()).filter(p -> p.intelligenceEnabled() && p.allowDm());
-		if (policy.isEmpty()) return false;
+		if (policy.isEmpty()) return null;
 		List<DecisionView> due = decisions.pendingDigest(e.guildId(), e.userId());
 		List<UUID> handled = new ArrayList<>();
 		record Prepared(String original, String summary) {}
@@ -96,7 +136,7 @@ public class DigestService {
 				.filter(x -> x.status() == Enrollment.Status.OPTED_IN && x.deliveryMode() != Enrollment.DeliveryMode.QUIET);
 		var currentPolicy = guilds.activePolicy(e.guildId()).filter(p -> p.intelligenceEnabled() && p.allowDm());
 		if (current.isEmpty() || currentPolicy.isEmpty()
-				|| !current.get().timezone().equals(e.timezone()) || !current.get().digestTime().equals(e.digestTime())) return false;
+				|| !current.get().timezone().equals(e.timezone()) || !current.get().digestTime().equals(e.digestTime())) return null;
 		List<String> lines = new ArrayList<>();
 		var stillPending = decisions.pendingDigest(e.guildId(), e.userId()).stream()
 				.filter(d -> handled.contains(d.decisionId())).toList();
@@ -108,37 +148,101 @@ public class DigestService {
 				lines.add(InboxService.line(item, summary));
 			});
 		}
-		if (lines.isEmpty() || !current.get().dmAvailable()) {
-			decisions.markDigested(handled);
-			enrollments.markDigestSent(e.guildId(), e.userId(), today);
+		return new Section(e, today, guilds.name(e.guildId()).orElse("your server"), lines, handled, current.get().dmAvailable());
+	}
+
+	private void done(Section s) {
+		decisions.markDigested(s.handled());
+		enrollments.markDigestSent(s.e().guildId(), s.e().userId(), s.today());
+	}
+
+	private boolean send(Enrollment e, LocalDate today) {
+		Section s = prepare(e, today);
+		if (s == null) return false;
+		if (s.lines().isEmpty() || !s.dmAvailable()) {
+			done(s);
 			return false;
 		}
-		String guild = guilds.name(e.guildId()).orElse("your server");
-		String text = compose(guild, lines);
-		String jump = "https://discord.com/channels/" + e.guildId();
-		DmSender.SendResult r = sender.send(e.userId(), new DmSender.DmMessage(text, jump));
+		return deliver(List.of(s), compose(s.guild(), s.lines()), "https://discord.com/channels/" + e.guildId());
+	}
+
+	/** DEV-25: the member's servers in one DM, each under its own heading; each server's checks as for its own digest. */
+	private boolean sendCombined(List<Enrollment> theirs, Instant now) {
+		List<Section> sending = new ArrayList<>();
+		for (Enrollment e : theirs) {
+			Section s = prepare(e, today(e, now));
+			if (s == null) continue;
+			if (s.lines().isEmpty() || !s.dmAvailable()) {
+				done(s);
+			}
+			else {
+				sending.add(s);
+			}
+		}
+		if (sending.isEmpty()) return false;
+		if (sending.size() == 1) {
+			Section only = sending.getFirst();
+			return deliver(sending, compose(only.guild(), only.lines()), "https://discord.com/channels/" + only.e().guildId());
+		}
+		return deliver(sending, composeCombined(sending.stream().map(s -> java.util.Map.entry(s.guild(), s.lines())).toList()),
+				"https://discord.com/channels/@me");
+	}
+
+	private boolean deliver(List<Section> sections, String text, String jump) {
+		Enrollment first = sections.getFirst().e();
+		DmSender.SendResult r = sender.send(first.userId(), new DmSender.DmMessage(text, jump));
 		switch (r) {
-			case DmSender.SendResult.Sent s -> {
-				decisions.markDigested(handled);
-				enrollments.markDigestSent(e.guildId(), e.userId(), today);
+			case DmSender.SendResult.Sent sent -> {
+				sections.forEach(this::done);
 				return true;
 			}
 			case DmSender.SendResult.DmClosed c -> {
-				enrollments.markDmUnavailable(e.guildId(), e.userId());
-				enrollments.markDigestSent(e.guildId(), e.userId(), today);
+				sections.forEach(s -> {
+					enrollments.markDmUnavailable(s.e().guildId(), s.e().userId());
+					enrollments.markDigestSent(s.e().guildId(), s.e().userId(), s.today());
+				});
 				return false;
 			}
 			case DmSender.SendResult.Fatal f -> {
 				// The same digest would fail again; today's is skipped and the items stay in the inbox (and the next digest).
-				log.warn("Digest for member {} in guild {} can't be sent ({}); skipped today", e.userId(), e.guildId(), f.error());
-				enrollments.markDigestSent(e.guildId(), e.userId(), today);
+				log.warn("Digest for member {} can't be sent ({}); skipped today", first.userId(), f.error());
+				sections.forEach(s -> enrollments.markDigestSent(s.e().guildId(), s.e().userId(), s.today()));
 				return false;
 			}
 			default -> {
-				log.warn("Digest for member {} in guild {} not sent ({}); will retry next minute", e.userId(), e.guildId(), r);
+				log.warn("Digest for member {} not sent ({}); will retry next minute", first.userId(), r);
 				return false;
 			}
 		}
+	}
+
+	/**
+	 * DEV-25: one Discord message for several servers: a heading per server, then as many lines (up to {@link #MAX_LINES}
+	 * in all) as fit 2,000 characters; the rest are counted and wait in each server's inbox.
+	 */
+	static String composeCombined(List<java.util.Map.Entry<String, List<String>>> servers) {
+		int total = servers.stream().mapToInt(s -> s.getValue().size()).sum();
+		String footerMax = "…and " + total + " more in the web inbox (All servers)";
+		StringBuilder text = new StringBuilder("**Your daily digest** (%d servers, %d items)".formatted(servers.size(), total));
+		int shown = 0;
+		for (var server : servers) {
+			String heading = "\n\n**" + server.getKey() + "** (" + server.getValue().size() + ")";
+			if (text.length() + heading.length() + 1 + footerMax.length() > DmSender.MAX_CHARS) {
+				break;
+			}
+			text.append(heading);
+			for (String l : server.getValue()) {
+				if (shown == MAX_LINES || text.length() + 1 + l.length() + 1 + footerMax.length() > DmSender.MAX_CHARS) {
+					break;
+				}
+				text.append('\n').append(l);
+				shown++;
+			}
+		}
+		if (shown < total) {
+			text.append("\n…and ").append(total - shown).append(" more in the web inbox (All servers)");
+		}
+		return text.length() <= DmSender.MAX_CHARS ? text.toString() : text.substring(0, DmSender.MAX_CHARS - 1) + "…";
 	}
 
 	/**

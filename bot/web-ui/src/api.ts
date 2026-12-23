@@ -3,6 +3,8 @@ import type {
   AuthState,
   CustomRule,
   Enrollment,
+  EverywhereFilter,
+  EverywhereResponse,
   FeedbackResult,
   InboxPageResponse,
   MemberProfile,
@@ -83,6 +85,21 @@ export const api = {
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
 
   listServers: () => request<ServerListResponse>('/api/servers'),
+
+  // DEV-25: across all of the member's servers
+  everywhere: (f: EverywhereFilter, page: number) => {
+    const q = new URLSearchParams({ days: String(f.days), page: String(page) });
+    if (f.server) q.set('server', f.server);
+    if (f.kind) q.set('kind', f.kind);
+    if (f.outcome) q.set('outcome', f.outcome);
+    return request<EverywhereResponse>(`/api/me/inbox?${q.toString()}`);
+  },
+
+  savePreferences: (combineDigests: boolean) =>
+    request<{ combineDigests: boolean }>('/api/me/preferences', {
+      method: 'PUT',
+      body: JSON.stringify({ combineDigests }),
+    }),
 
   // Member endpoints
   memberWorkspace: (guildId: string) =>
