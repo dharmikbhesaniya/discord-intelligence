@@ -886,4 +886,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-UI-01 (tier, matched rule, reason on DM, digest and inbox items), R-UI-02 (confidence, quiet hours, cooldown, cap, mode: no misleading DM label), R-UI-03 (native ping suppressed vs bot DM), R-UI-04 (other account or lost access: no details, unchanged), R-UI-05 (rules / Jev meaning / close call / second opinion named; writer never named as decider, unchanged).
 - **Verification:** clean build `./mvnw clean test` → **545 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** explanations match what happened. The DM's own short line is unchanged; **Why?** doesn't mention the AI summary.
-- **Status:** not committed. Open: live F-20, F-21.
+- **Status:** committed `86f1c63` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-20, F-21.
