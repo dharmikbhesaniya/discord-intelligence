@@ -858,4 +858,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-DEL-10 (same event twice: one revision, one outcome), R-DEL-11 (calm → severe escalation and typo fixes: existing tests; severe → calm before sending: no DM), R-DEL-12 (delete removes from the inbox; several deletes cancel every queued DM; a sent DM can't be recalled), R-DEL-13 (late older edit ignored), R-DEL-14 (no text → no decision), R-DEL-15 (downtime: new messages from the last hour caught up as before; missed edits and deletes not recovered, documented).
 - **Verification:** clean build `./mvnw clean test` → **514 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** no phantom decisions, no wasted AI calls on empty text. Edits and deletes during downtime are still not recovered.
-- **Status:** not committed. Open: live L-13, L-14.
+- **Status:** committed `e6911f4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live L-13, L-14.
