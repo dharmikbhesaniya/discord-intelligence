@@ -745,3 +745,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **470 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
 - **Pros / cons / limits:** stronger guard rails, no behaviour change. Two current-policy choices recorded for the owner: low-confidence critical → digest; always-notify still deferred by limit, cooldown and catch-up.
 - **Status:** committed `3b27553` on `feature/capability-improvements`, merged into `main` and pushed.
+
+### W-45 · 2026-12-23 · DEV-14: duplicate and conflicting rules
+- **Request:** "start working on DEV-14".
+- **Situation:** checked chapter 11's R-RULE-09…14 against the code: AND across a rule's parts, any/all words, validation and limits, drafts that expire and save nothing until Save, and channel access checked at save time (Discord and web) were already in place. Gaps: the same rule could be saved twice, and a rule that a *never* rule, mute or ignored channel would overrule was saved without a word — the override was silent.
+- **Use case:** members understand why a rule they just made won't fire, and don't collect duplicates.
+- **Steps taken:**
+  - Tests first: duplicate refused; conflicts explained (and none for rules that share nothing, nor for a watched topic); the web returns `warnings` on draft and save and refuses a duplicate — 3 failed; guard: every part of a rule must match (R-RULE-09).
+  - `ProfileService.addRule` duplicate check; `ProfileService.conflicts` (overlap = a shared specific part and no part set on both but different; warn only when one side is *never*; mutes/ignored channels vs alerting rules; always keywords vs *never* rules). Discord: warnings on the *Describe in words* draft and both save replies; web: `CustomRuleDto.warnings` on propose and save, shown as a warning notice (bundle `index-DSBccEpD.js`).
+  - Docs: chapters 02 (§2.4, DEV-14), 04, 05, 06, 08, 10; change log; live cases R-16, W-25 (checklist 238 → 240); test counts 470 → 474.
+- **Output:** e.g. with *“staging” → never notify me*, drafting *alert me right away when "staging" is down* shows *⚠️ Your rule “staging” (never notify me) covers some of the same messages, and never wins: those won't reach you.*; saving R-06's rule again: *You already have this rule: …*.
+- **Scenarios covered:** R-RULE-09 (pinned), 10–13 (already in place), 14 (conflicts explained per member; decisions per member and server unchanged).
+- **Verification:** `npm run build` OK; clean build `./mvnw clean test` → **474 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord and web (R-16, W-25).
+- **Pros / cons / limits:** warnings, not blocks; overlap by shared parts, not exact message analysis; negative phrases and rule priority left for an approved spec.
+- **Status:** not committed.

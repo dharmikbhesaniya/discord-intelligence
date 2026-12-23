@@ -113,9 +113,10 @@ class RulesCommands implements SubcommandContributor, ComponentHandler {
 			case "edit" -> event.replyModal(RuleForm.modal(id.arg(0), draft(id.arg(0), g, u), topicOptions(g))).queue();
 			case "save" -> {
 				CustomRule d = draft(id.arg(0), g, u);
+				List<String> warnings = profiles.conflicts(g, u, d, d.channels());            // DEV-14
 				CustomRule saved = profiles.addRule(g, u, d, choices(event.getGuild(), event.getMember(), d.channels()));
 				drafts.remove(id.arg(0));
-				event.editMessage("Saved: " + saved.describe()).setComponents().queue();
+				event.editMessage(withWarnings("Saved: " + saved.describe(), warnings)).setComponents().queue();
 			}
 			case "cancel" -> {
 				drafts.remove(id.arg(0));
@@ -146,11 +147,13 @@ class RulesCommands implements SubcommandContributor, ComponentHandler {
 				RuleForm.Submitted s = RuleForm.parse(event);
 				List<ProfileService.ChannelChoice> chosen = s.channels().stream()
 						.map(c -> new ProfileService.ChannelChoice(c.getIdLong(), c.getAsMention(), event.getMember().hasAccess(c))).toList();
+				List<String> warnings = profiles.conflicts(g, u, s.rule(),                      // DEV-14
+						chosen.stream().map(ProfileService.ChannelChoice::id).collect(java.util.stream.Collectors.toSet()));
 				CustomRule saved = profiles.addRule(g, u, s.rule(), chosen);
 				if (!"new".equals(id.arg(0))) {
 					drafts.remove(id.arg(0));
 				}
-				reply(event, "Saved: " + saved.describe() + "\nSee all with `/attention rules`.");
+				reply(event, withWarnings("Saved: " + saved.describe() + "\nSee all with `/attention rules`.", warnings));
 			}
 			case "describemodal" -> {
 				String words = event.getValue("what").getAsString();
@@ -168,7 +171,9 @@ class RulesCommands implements SubcommandContributor, ComponentHandler {
 				String key = drafts.put(g, u, draft.rule());
 				var reply = new MessageCreateBuilder()
 						.setContent((draft.byAi() ? "Here's the rule I drafted with AI help (check it before saving):\n> "
-								: "Here's the rule I understood:\n> ") + draft.rule().describe() + "\nSave it as it is, or **Edit** to adjust it first.")
+								: "Here's the rule I understood:\n> ") + draft.rule().describe()
+								+ withWarnings("", profiles.conflicts(g, u, draft.rule(), draft.rule().channels()))   // DEV-14
+								+ "\nSave it as it is, or **Edit** to adjust it first.")
 						.setComponents(ActionRow.of(Button.success(CustomId.of(RuleForm.PREFIX, "save", key), "Save"),
 								Button.primary(CustomId.of(RuleForm.PREFIX, "edit", key), "Edit…"),
 								Button.secondary(CustomId.of(RuleForm.PREFIX, "cancel", key), "Cancel")))
@@ -236,5 +241,10 @@ class RulesCommands implements SubcommandContributor, ComponentHandler {
 
 	private static String cut(String s, int max) {
 		return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+	}
+
+	/** DEV-14: conflicts are said out loud, one per line, after the text (nothing added when there are none). */
+	static String withWarnings(String text, List<String> warnings) {
+		return warnings.isEmpty() ? text : text + "\n" + String.join("\n", warnings);
 	}
 }

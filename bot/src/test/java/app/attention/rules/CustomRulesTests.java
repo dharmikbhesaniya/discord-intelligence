@@ -171,4 +171,61 @@ class CustomRulesTests {
 				CustomRule.Action.NOTIFY);
 		assertThat(r.describe()).isEqualTo("“deploy failed” or “build failed” · Releases & deploys · in <#5> → notify me right away");
 	}
+
+	CustomRule named(String name, List<String> phrases, Set<String> topics, CustomRule.Action action) {
+		return new CustomRule(null, name, phrases, false, topics, Set.of(), Set.of(), action);
+	}
+
+	/** DEV-14 (R-RULE-11): the same rule twice is refused, not silently stored again. */
+	@Test
+	void anIdenticalRuleIsRefused_DEV14() {
+		long b = g.member("p-backend");
+		profiles.addRule(g.guildId, b, named("“build failed”", List.of("build failed"), Set.of(), CustomRule.Action.NOTIFY), List.of(visible("general")));
+		assertThatThrownBy(() -> profiles.addRule(g.guildId, b, named("“build failed”", List.of("Build Failed"), Set.of(), CustomRule.Action.NOTIFY),
+				List.of(visible("general")))).isInstanceOf(app.attention.discordadapter.UserError.class).hasMessageContaining("already have");
+		assertThat(profiles.rules(g.guildId, b)).hasSize(1);
+		// the same words in another channel, or with another action, are different rules
+		profiles.addRule(g.guildId, b, named("“build failed”", List.of("build failed"), Set.of(), CustomRule.Action.NOTIFY), List.of(visible("backend")));
+		assertThat(profiles.rules(g.guildId, b)).hasSize(2);
+	}
+
+	/** DEV-14 (R-RULE-14): a rule that a "never" rule, a mute or an ignored channel would silently overrule says so. */
+	@Test
+	void conflictsAreExplainedNotSilent_DEV14() {
+		long b = g.member("p-backend");
+		profiles.addRule(g.guildId, b, named("“staging”", List.of("staging"), Set.of(), CustomRule.Action.NEVER), List.of());
+		List<String> w = profiles.conflicts(g.guildId, b, named("“staging” & “down”", List.of("staging", "down"), Set.of(), CustomRule.Action.NOTIFY), Set.of());
+		assertThat(w).singleElement().asString().contains("“staging”", "never notify me", "wins");
+
+		assertThat(profiles.conflicts(g.guildId, b, named("“deploy failed”", List.of("deploy failed"), Set.of(), CustomRule.Action.NOTIFY), Set.of()))
+				.as("nothing shared, no warning").isEmpty();
+
+		List<String> silencing = profiles.conflicts(g.guildId, b, named("“redis”", List.of(), Set.of("redis"), CustomRule.Action.NEVER), Set.of());
+		assertThat(silencing).as("watching a topic is no override: a never rule on it is a plain choice, no warning").isEmpty();
+
+		profiles.setTopics(g.guildId, b, Set.of("backend"), Set.of("redis"));
+		assertThat(profiles.conflicts(g.guildId, b, named("redis", List.of(), Set.of("redis"), CustomRule.Action.NOTIFY), Set.of()))
+				.singleElement().asString().contains("muted", "redis");
+
+		profiles.setKeywords(g.guildId, b, List.of(), List.of("pagination"));
+		assertThat(profiles.conflicts(g.guildId, b, named("“pagination”", List.of("pagination"), Set.of(), CustomRule.Action.NEVER), Set.of()))
+				.singleElement().asString().contains("always-notify keyword", "pagination");
+
+		profiles.setChannels(g.guildId, b, List.of(), List.of(visible("random")));
+		assertThat(profiles.conflicts(g.guildId, b, named("in #random", List.of("deploy"), Set.of(), CustomRule.Action.NOTIFY), Set.of(g.channel("random"))))
+				.anyMatch(x -> x.contains("ignored"));
+	}
+
+	/** DEV-14 (R-RULE-09): every part of a rule must match — words, topic, kind and channel. */
+	@Test
+	void everyPartMustMatch_DEV14() {
+		long designer = g.member("p-designer");
+		profiles.addRule(g.guildId, designer, new CustomRule(null, "all four", List.of("rollout"), false, Set.of("release"), Set.of("RELEASE"),
+				Set.of(), CustomRule.Action.NOTIFY), List.of(visible("announcements")));
+		assertThat(reasons(post("announcements", "p-pm", "v2.4 rollout is released, deploy finished for all regions"))).containsKey("p-designer");
+		assertThat(reasons(post("general", "p-pm", "v2.5 rollout is released, deploy finished for all regions")).getOrDefault("p-designer", ""))
+				.as("wrong channel").doesNotContain("CUSTOM_NOTIFY");
+		assertThat(reasons(post("announcements", "p-pm", "v2.6 is released, deploy finished for all regions")).getOrDefault("p-designer", ""))
+				.as("word missing").doesNotContain("CUSTOM_NOTIFY");
+	}
 }

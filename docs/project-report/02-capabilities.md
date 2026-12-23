@@ -81,6 +81,7 @@ Members who never opted in are never considered, and their user ids are not even
   - **Treat as important**: strongly relevant, and the usual urgency rules choose DM, digest or inbox.
   - **Never notify me**: beats everything, even critical alerts.
 - **Limits:** at least one condition; up to 20 rules per member; names up to 60 characters (generated automatically).
+- **Duplicates and conflicts (DEV-14):** the same rule twice is refused (*You already have this rule…*). When a new rule shares a word, topic, kind or channel with something that would silently overrule it — a *never* rule, a muted topic, an ignored channel — or that it would silence (a *notify*/*important* rule, an always-notify keyword), the draft and the save reply say so with a ⚠️ line, in Discord and on the web. It's a warning, not a block.
 - **Output example:** `“deploy failed” or “build failed” · Releases & deploys · in #qa-alerts → notify me right away`. A DM sent because of a rule says *Why you're seeing this: your rule “deploy failed” +2*.
 
 ### Right-click a message → Apps → **Alert me like this**
@@ -330,7 +331,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 238 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 240 manual cases.
 
 ---
 
@@ -420,3 +421,6 @@ The rule classifier now understands a first set of romanised Hindi and Gujarati 
 
 ## DEV-13: the decision rules pinned at every edge (2026-12-23)
 No behaviour changed. The contract now pins the exact edges of each band (0.449 → not shown, 0.450 → inbox, 0.649 → inbox, 0.650 → digest, 0.849 → digest, 0.850 → DM, with half-up rounding of the exact decimal score) and how an always-notify rule meets Quiet mode, the hourly limit, caught-up messages and cooldowns, how "Important only" keeps critical alerts, and that a critical alert the rules aren't confident about isn't pushed. Mutes and ignored channels beat an always-notify keyword until both are removed. Per-kind thresholds were not adopted: there is no held-out evidence that they would help.
+
+## DEV-14: duplicate and conflicting rules (2026-12-23)
+Members' own rules already combined their parts with AND and checked channel access when saved. Now an identical rule can't be saved twice, and a rule that would be silently overruled — or would silence another — says so when it's drafted and saved (Discord and web). Example: with a rule *“staging” → never notify me*, drafting *alert me right away when "staging" is down* shows *⚠️ Your rule “staging” (never notify me) covers some of the same messages, and never wins*.

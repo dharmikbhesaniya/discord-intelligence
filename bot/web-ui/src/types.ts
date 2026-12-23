@@ -76,6 +76,8 @@ export interface CustomRule {
   description: string;
   /** true when the optional AI drafted it from the member's words */
   aiDrafted?: boolean;
+  /** DEV-14: what would silently overrule this rule, or be silenced by it */
+  warnings?: string[];
 }
 
 export interface Enrollment {
