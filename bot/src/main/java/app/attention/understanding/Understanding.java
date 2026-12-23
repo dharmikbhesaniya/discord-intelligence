@@ -42,13 +42,16 @@ public class Understanding {
 	/** At most this many close-call questions per message. */
 	public static final int MAX_CLOSE_CALLS = 5;
 
+	private final AiHealth health;
 	private final SignalClassifier rules;
 	private final ObjectProvider<DecisionModel> model;
 	private final ModelProperties props;
 	private final GuildService guilds;
 	private final ModelGate gate;
 
-	Understanding(SignalClassifier rules, ObjectProvider<DecisionModel> model, ModelProperties props, GuildService guilds, ModelGate gate) {
+	Understanding(SignalClassifier rules, ObjectProvider<DecisionModel> model, ModelProperties props, GuildService guilds, ModelGate gate,
+			AiHealth health) {
+		this.health = health;
 		this.rules = rules;
 		this.model = model;
 		this.props = props;
@@ -106,7 +109,7 @@ public class Understanding {
 
 	/** Jev is configured and this server's admin allowed AI. */
 	public boolean decisionsAvailable(long guildId) {
-		return model.getIfAvailable() != null && props.decisionsEnabled()
+		return model.getIfAvailable() != null && props.decisionsEnabled() && health.jevUsable()             // DEV-17
 				&& guilds.activePolicy(guildId).map(GuildPolicy::allowModel).orElse(false);
 	}
 

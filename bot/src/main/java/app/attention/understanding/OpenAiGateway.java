@@ -36,6 +36,12 @@ final class OpenAiGateway implements WriterGateway {
 		this.endpoint = URI.create(config.baseUrl().replaceAll("/+$", "") + "/v1/chat/completions");
 	}
 
+	/** DEV-17: the free model list tells a rejected key (401) from a working one. */
+	@Override
+	public ProviderHealth check(Duration timeout) {
+		return ProviderHealth.get(config.baseUrl().replaceAll("/+$", "") + "/v1/models", timeout, "Authorization", "Bearer " + config.apiKey());
+	}
+
 	@Override
 	public String provider() {
 		return "openai";

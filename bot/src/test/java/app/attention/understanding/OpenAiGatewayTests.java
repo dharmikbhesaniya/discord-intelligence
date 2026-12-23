@@ -172,4 +172,22 @@ class OpenAiGatewayTests {
 				new ModelUsage(meters));
 		assertThatThrownBy(() -> bad.ask(ASK, Duration.ofMillis(300))).isInstanceOf(DecisionModel.ModelUnavailable.class);
 	}
+
+	/** DEV-17: the writer's key is checked with the free model list; 401 rejected, 200 working, no server unreachable. */
+	@Test
+	void checkTellsARejectedKeyFromAWorkingOne_DEV17() {
+		server.createContext("/v1/models", ex -> {
+			auth.set(ex.getRequestHeaders().getFirst("Authorization"));
+			byte[] out = "{\"data\":[{\"id\":\"gpt-6-luna\"}]}".getBytes(StandardCharsets.UTF_8);
+			ex.sendResponseHeaders(status, out.length);
+			ex.getResponseBody().write(out);
+			ex.close();
+		});
+		assertThat(gateway.check(Duration.ofSeconds(2)).state()).isEqualTo(ProviderHealth.State.WORKING);
+		status = 401;
+		assertThat(gateway.check(Duration.ofSeconds(2)).state()).isEqualTo(ProviderHealth.State.KEY_REJECTED);
+		OpenAiGateway nowhere = new OpenAiGateway(new ModelProperties.OpenAi("gpt-6-luna", "sk-test-only", "http://127.0.0.1:9", "none"),
+				new ModelUsage(meters));
+		assertThat(nowhere.check(Duration.ofSeconds(2)).state()).isEqualTo(ProviderHealth.State.UNREACHABLE);
+	}
 }

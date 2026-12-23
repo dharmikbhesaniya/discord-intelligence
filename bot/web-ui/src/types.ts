@@ -205,6 +205,8 @@ export interface AdminWorkspace {
   limitedMode: boolean;
   modelAvailable: boolean;
   modelNotice: string;
+  /** DEV-17: whether each configured AI service really works */
+  aiStatus?: string | null;
   optedInMembers: number;
   gatewayPingMs: number;
   connectedServers: number;

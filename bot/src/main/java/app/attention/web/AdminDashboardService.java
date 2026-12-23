@@ -61,6 +61,14 @@ class AdminDashboardService {
 	private final DiscordDirectory directory;
 	private final String modelNotice;
 
+	/** DEV-17: whether each configured AI service really works; null when the AI module isn't there. */
+	private app.attention.guild.AiStatusSource aiStatus;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void aiStatus(app.attention.guild.AiStatusSource aiStatus) {
+		this.aiStatus = aiStatus;
+	}
+
 	AdminDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
 			TopicCatalog topics, AuditLog audit, DiscordDirectory directory,
 			@org.springframework.beans.factory.annotation.Value("${attention.model.decision:auto}") String decision,
@@ -187,7 +195,8 @@ class AdminDashboardService {
 						policy.allChannels(), policy.excludePrivate(), policy.contentTtlHours(), policy.retentionDays(),
 						policy.includedChannels().stream().map(String::valueOf).sorted().toList(),
 						policy.excludedChannels().stream().map(String::valueOf).sorted().toList()),
-				channels, roles, topics.defaultIds(), serverTopics(guildId), shares(guildId, snap), auditEntries);
+				channels, roles, topics.defaultIds(), serverTopics(guildId), shares(guildId, snap), auditEntries,
+				aiStatus == null || !runtime.modelAvailable() ? null : aiStatus.summary());
 	}
 
 	private List<ServerTopicDto> serverTopics(long guildId) {

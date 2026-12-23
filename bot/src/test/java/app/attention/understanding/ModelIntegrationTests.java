@@ -156,7 +156,7 @@ class ModelIntegrationTests {
 				new ModelProperties.Claude("claude-haiku-5-5", null, "https://api.anthropic.com", Duration.ofSeconds(10)),
 				new ModelProperties.OpenAi("gpt-6-luna", null, "https://api.openai.com", "none"), new ModelProperties.Features(true, true, true, true));
 		var small = new Understanding(new SignalClassifier(topics()), providerOf(model), props, guilds,
-				new ModelGate(props, new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
+				new ModelGate(props, new io.micrometer.core.instrument.simple.SimpleMeterRegistry()), new AiHealth((DecisionModel) null, null));
 		for (int i = 0; i < 5; i++) {
 			small.understand(g.guildId, UNCLEAR, false);
 		}

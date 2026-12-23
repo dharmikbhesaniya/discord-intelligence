@@ -26,13 +26,22 @@ import com.anthropic.models.messages.ThinkingConfigDisabled;
 final class AnthropicGateway implements WriterGateway {
 
 	private final AnthropicClient client;
+	private final ModelProperties.Claude config;
 	private final String model;
 	private final ModelUsage usage;
 
 	AnthropicGateway(ModelProperties.Claude config, Duration timeout, ModelUsage usage) {
+		this.config = config;
 		this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).baseUrl(config.baseUrl()).timeout(timeout).maxRetries(0).build();
 		this.model = config.model();
 		this.usage = usage;
+	}
+
+	/** DEV-17: the free model list tells a rejected key (401) from a working one. */
+	@Override
+	public ProviderHealth check(Duration timeout) {
+		return ProviderHealth.get(config.baseUrl().replaceAll("/+$", "") + "/v1/models", timeout, "x-api-key", config.apiKey(),
+				"anthropic-version", "2023-06-01");
 	}
 
 	@Override

@@ -787,3 +787,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **482 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** with real Jev (A-25).
 - **Pros / cons / limits:** in-process workers (a restart mid-hold falls back to the digest after 2 minutes); the held member still waits up to Jev's timeout for a possible DM.
 - **Status:** committed `9118b8a` on `feature/capability-improvements`, merged into `main` and pushed. Open: live A-25 and R-AI-09…13 with real Jev.
+
+### W-48 · 2026-12-23 · DEV-17: the bot checks its AI keys
+- **Request:** "start working on DEV-17".
+- **Situation:** the bot couldn't tell whether an AI key worked: with the rejected Jev key (found by hand in W-28) every Jev call failed until the breaker opened, and nothing told the admin. The writer never stood in for Jev already (only Jev decides).
+- **Use case:** the owner and admins see at once whether each AI service works, and a bad key costs no wasted calls.
+- **Steps taken:**
+  - Tests (they first failed to compile; then proven by mutation): `AiHealthTests` (rejected Jev → rules only, working writer stays on; unreachable ≠ rejected; nothing configured), Jev and OpenAI checks against the fake servers (200 / 401 / 503 / nothing listening), R-AI-14 in `AiHelpTests` (no Jev calls with a rejected key; summaries still work), `/admin status` line.
+  - New `understanding.ProviderHealth`, `DecisionModel.check` / `WriterGateway.check` (Jev: one tiny noul question; OpenAI/Claude: free `/v1/models`), `DecisionModel.model()`, `understanding.AiHealth` (startup + every 6 h, one log line) implementing new `guild.AiStatusSource`; `Understanding` and `AiAssist` skip a service whose key was rejected; `/admin status` and the web admin page show the line (bundle `index-CQMycYBi.js`).
+  - Ran the checks with the owner's real keys (temporary test, deleted; no key printed).
+  - Docs: chapters 02 (§2.1, DEV-17), 04, 05, 06, 08, 10; change log; live cases A-26, O-08 (checklist 244 → 246); test counts 482 → 489.
+- **Output:** `AI check: Jev (jev-1.16.0): key rejected (HTTP 401) — the rules decide alone · ChatGPT (gpt-6-luna): working`.
+- **Scenarios covered:** R-AI-14 (Jev rejected, writer working), 15 (Jev only: no writer features — unchanged), 16 (writer only never decides — unchanged), 17 (Claude check by shared code, no key to test), 18 BLOCKED (no working Jev key).
+- **Verification:** clean build `./mvnw clean test` → **489 tests, 0 failures, 1 skipped**; `ModularityTests` pass; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED; real keys: Jev 401, ChatGPT working.
+- **Pros / cons / limits:** a new key needs a restart or the next check; one tiny Jev call per check; accuracy with Jev still unmeasured.
+- **Status:** not committed.

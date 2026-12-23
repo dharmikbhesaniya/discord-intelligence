@@ -52,6 +52,11 @@ class JevModel implements DecisionModel {
 	}
 
 	@Override
+	public String model() {
+		return config.model();
+	}
+
+	@Override
 	public Understood understand(UnderstandRequest req, Duration timeout) {
 		JsonNode root = post(request(req));
 		Optional<ModelSignals> signals = Optional.empty();
@@ -108,6 +113,26 @@ class JevModel implements DecisionModel {
 					+ "small talk or a joke doesn't." + AS_DATA));
 		}
 		return Map.of("model", config.model(), "state", Map.of("message", req.text()), "questions", questions);
+	}
+
+	/** DEV-17: one tiny synthetic question; HTTP 401/403 means the key is rejected. The key never appears in the result. */
+	@Override
+	public ProviderHealth check(Duration timeout) {
+		try {
+			post(Map.of("model", config.model(), "state", Map.of("message", "health check"),
+					"questions", Map.of("ok", Map.of("type", "noul", "instructions", "Is this message a health check?"))));
+			return ProviderHealth.working();
+		}
+		catch (ModelUnavailable e) {
+			String m = e.getMessage() == null ? "error" : e.getMessage();
+			if (m.matches("HTTP \\d{3}")) {
+				return ProviderHealth.fromStatus(Integer.parseInt(m.substring(5)));
+			}
+			return ProviderHealth.unreachable(m);
+		}
+		catch (RuntimeException e) {
+			return ProviderHealth.unreachable(e.getClass().getSimpleName());
+		}
 	}
 
 	private JsonNode post(Map<String, Object> request) {
