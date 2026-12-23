@@ -1054,3 +1054,24 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **590 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** faster, explicit setup and better screen-reader support. English only; no automated accessibility test.
 - **Status:** committed `588652b` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-96, W-35.
+
+### W-63 · 2026-12-23 · Live test scenarios reviewed for missing cases
+- **Request:** "review the live test scenarios file for missing cases".
+- **Situation:** the checklist had 270 cases. DEV-01, DEV-07 and DEV-13 had no case. Several DEV-18…31 features were covered on one surface only, or not at all.
+- **Use case:** whoever runs the live tests can check every feature that a real Discord server can show, without guessing.
+- **Steps taken:**
+  - Compared every feature and DEV item with the cases (ids, item tags and key behaviours), and checked each table row's column count against its header.
+  - **Fixed:**
+    - S-20, S-21 (one cell short) and U-94…U-96 (one cell too many) rendered in the wrong columns.
+    - Cases W-31…W-33, F-22, S-24, A-27 and A-29 used C as an opted-in member, but the accounts table defines C as never opted in. Added account **D** (a second opted-in receiver) and used it there; W-32's D now pauses first so it isn't alerted.
+  - **Added 16 cases:** S-22 (forum tags), S-23 (link previews and non-allowed bots never read), S-24 (event in a private voice channel), S-25 (stale admin edit), U-97 (snooze an own kind), U-98 (temporary topic), U-99/U-100 (record current behaviour for the owner's DEV-13 decision), U-101 (Important only while a DM waits), R-17 (*Only in my digest* from Discord), L-15 (bulk delete), F-24 (Discord ping vs bot DM, plus Follow-ups), F-25 (dismiss, and a reminder after an edit), W-36 (combined digest with one server's DMs off, bot removed), A-29 (DEV-01: access removed while the AI summary is prepared), O-09 (DEV-07: token reset).
+  - Added a note on what isn't tested live on purpose (DEV-19 large fan-outs, the DEV-30 benchmark).
+  - Updated the counts in the report (270 → 286) and the A and O ranges.
+- **Output:** 286 cases, every table row with the right number of columns, no duplicate ids.
+- **Scenarios covered:** see the list above. Expected results were checked against the code (e.g. W-36: a combined digest with one server left is that server's normal digest).
+- **Verification:** a script checked the column counts, duplicates and totals (286). No code changed, so the test suite is unchanged (590 passing at its last run, 2026-12-23).
+- **Pros / cons / limits:**
+  - **Found:** members can't turn off "skip a second notification when Discord pings" (no control exists); noted in chapter 06.
+  - L-15 needs a bot that bulk-deletes.
+  - The cases are still not run.
+- **Status:** not committed.
