@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 252 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 254 manual cases.
 
 ---
 
@@ -461,3 +461,12 @@ Before, when more than 200 members matched one message, only the strongest 200 c
   - deleting a delivered message removes it from the inbox;
   - deleting several messages at once (bulk delete) cancels all their queued DMs.
 - **Unchanged limit:** edits and deletes made while the bot was offline aren't recovered; the catch-up after a restart only fetches new messages from the last hour.
+
+## DEV-22: a member's current choices win over queued DMs (2026-12-23)
+- **Switching to Digest only or Important only now applies to DMs already waiting to be sent.** Such a DM moves to the digest instead of going out (P75). The same rule as for new messages applies: a critical outage still interrupts, and in Important-only mode an always-notify item does too.
+- Checked end to end, and already working (now covered by tests):
+  - pausing in one server stops its DMs while another server keeps working;
+  - resume brings them back;
+  - `/attention forget` in one server leaves the other server's settings and history alone;
+  - a member who left the server gets nothing until they opt in again, while others are unaffected.
+- Already in place: Quiet mode, pausing, an admin turning DMs or intelligence off, removing a channel from scope, and losing access all cancel a queued DM before it's sent. A refused DM stops further tries until the member turns DMs back on and resumes, in Discord or on the web (P70).

@@ -859,3 +859,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **514 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** no phantom decisions, no wasted AI calls on empty text. Edits and deletes during downtime are still not recovered.
 - **Status:** committed `e6911f4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live L-13, L-14.
+
+### W-53 · 2026-12-23 · DEV-22: a member's current choices win over queued DMs
+- **Request:** "start working on DEV-22".
+- **Situation:** just before sending, the dispatcher re-checked policy, scope, opt-in, quiet mode, closed DMs and access, but not a switch to Digest only or Important only (P75). Pause, forget, leave and the P70 recovery (Discord and web) already worked.
+- **Use case:** a member who says "only the digest from now on" isn't interrupted by something queued a moment earlier; members on several servers control each separately.
+- **Steps taken:**
+  - New `MemberControlTests` (4, end to end, including a second server). The mode-switch test failed first; the others pin behaviour that already worked.
+  - `Dispatcher.sendable` + `heldBackByMode`: the decision table's own rule at send time; a held-back DM moves to the digest (`DELIVERY_MODE_DEFERRED`, outbox `MOVED_TO_DIGEST`).
+  - Docs: chapters 02, 03 (UC-44), 04, 05, 06, 07, 08, 10; review finding P75; live cases U-94, U-95 (checklist 252 → 254).
+- **Output:** always-notify DM queued, member switches to Digest only → no DM, the item is in the next digest; a critical outage still arrives.
+- **Scenarios covered:** R-DEL-16 (pause in S1, S2 unaffected, resume restores), R-DEL-17 (forget in S1 keeps S2; old buttons refused: existing F-14 test), R-DEL-18 (leave → nothing until opt-in again; others unaffected), R-DEL-19 (P70: existing tests; real-account check still open, U-75/U-76), R-DEL-20 (admin DMs/scope/intelligence off cancels queued DMs: existing; member mode change now applied before sending).
+- **Verification:** clean build `./mvnw clean test` → **518 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** the current mode always wins. Other setting changes (mute, keywords, quiet hours) apply to new messages only. The critical threshold now lives in two places.
+- **Status:** committed `542e517` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-94, U-95; P70 on a real account.

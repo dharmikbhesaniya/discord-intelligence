@@ -197,6 +197,15 @@ public class Dispatcher implements SmartLifecycle {
 			finish(c, "CANCELLED", "QUIET_MODE");
 			return Optional.empty();
 		}
+		if (heldBackByMode(c, e.get().deliveryMode())) {
+			// DEV-22: the member chose "digest only" or "important only" after this DM was queued. Their current choice wins:
+			// the item moves to their digest (the same rule as the decision table), nothing is sent now.
+			jdbc.sql("""
+					update decision set outcome = 'DIGEST', reason_codes = array_append(reason_codes, 'DELIVERY_MODE_DEFERRED')
+					where decision_id = ? and outcome = 'IMMEDIATE'""").param(c.decisionId()).update();
+			finish(c, "CANCELLED", "MOVED_TO_DIGEST");
+			return Optional.empty();
+		}
 		if (!e.get().dmAvailable()) {
 			finish(c, "FAILED_DM_CLOSED", "DM_CLOSED_EARLIER");
 			return Optional.empty();
@@ -214,6 +223,21 @@ public class Dispatcher implements SmartLifecycle {
 			return Optional.empty();
 		}
 		return msg;
+	}
+
+	/**
+	 * DEV-22: would the member's current mode keep this DM back? Same rule as the decision table: "important only" lets
+	 * critical and always-notify items through, "digest only" only critical ones (incident or security alert, urgency ≥ 0.9).
+	 */
+	private boolean heldBackByMode(Claim c, Enrollment.DeliveryMode mode) {
+		if (mode != Enrollment.DeliveryMode.IMPORTANT_ONLY && mode != Enrollment.DeliveryMode.DIGEST_ONLY) {
+			return false;
+		}
+		boolean critical = jdbc.sql("""
+				select coalesce(components->>'event_type' in ('INCIDENT', 'SECURITY_ALERT') and (components->>'U')::float8 >= 0.9, false)
+				from decision where decision_id = ?""").param(c.decisionId()).query(Boolean.class).optional().orElse(false);
+		boolean forced = c.reasons().stream().anyMatch(r -> r.startsWith("ALWAYS_KEYWORD") || r.startsWith("CUSTOM_NOTIFY"));
+		return mode == Enrollment.DeliveryMode.DIGEST_ONLY ? !critical : !(critical || forced);
 	}
 
 	private void handle(Claim c) {
