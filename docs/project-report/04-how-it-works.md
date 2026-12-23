@@ -283,3 +283,20 @@ Web:
 - `PUT …/member/rules/{id}/snooze {duration: 1h|1d|1w|forever|resume}`, `POST`/`DELETE …/member/temporary`, `PUT`/`DELETE /api/me/reminders/{guild}/{message} {at}`.
 - The workspace gains `snoozedUntil` and `temporary`, and follow-ups gain `reminderAt`.
 - Bundle `index-B56_XNqw.js`. Discord: `RuleForm` adds *Only in my digest*.
+
+## DEV-29 implementation note
+`InboxService.Filter` gains `text`, `topic` and `savedOnly` (`withSearch(words, topic, saved)`; words must be 2–100 characters, else `UserError` → 400).
+
+`everywhere`:
+- **Normal mode:** the same scan as DEV-25, plus `matches` (kind, outcome, `TOPIC:<topic>` reason) and `searched` (the stored, decrypted text contains the words, case-insensitive; never when the text is gone).
+- **Saved mode:** for each usable server it reads `saved_item` (up to 500, newest first), then `DecisionQueries.latestFor`, then the same filters and `visibleItem`. That's why saved items aren't bound to the 7-day window.
+
+Flyway **V18**: `saved_item(guild_id → guild on delete cascade, user_id, message_id, saved_at)`. There's no text column.
+
+`inbox.SavedItems`:
+- `save` (opted in, and the message is the member's own and visible) and `unsave`;
+- `keys` (for the ★ flag);
+- an hourly `purgeGone` (no live `source_event` left);
+- forget → delete.
+
+Web: `GET /api/me/inbox?q=&topic=&saved=` and `PUT`/`DELETE /api/me/saved/{guild}/{message}` (CSRF). `EverywhereItemDto` gains `messageId` and `saved`. Bundle `index-BPHaGv6z.js`.

@@ -71,6 +71,7 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V15 | a member's marks on follow-ups: `follow_up_state` (DEV-26) |
 | V16 | optional message sources on `guild_policy` (embeds, attachment names, forum tags, scheduled events) and origin `SCHEDULED_EVENT` (DEV-27) |
 | V17 | snooze and temporary interests on `attention_rule` (`snoozed_until`, `expires_at`, kind `TEMPORARY`, action `DIGEST`) and `reminder` (DEV-28) |
+| V18 | a member's saved items: `saved_item` (references only, DEV-29) |
 
 
 ## Capability development and manual QA planning (2026-12-22)
@@ -109,3 +110,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `5372935` | **DEV-26** web **Follow-ups**: requests that @mention you, stated deadlines, action items and changes (as written, nothing guessed; Done / Dismiss / Reopen are yours; V15) and **timelines** of incidents you were alerted about (reported → fixed, only messages you can open); live cases W-31, W-32 | 560 |
 | 2026-12-23 | `d580fdf` | **DEV-27** four optional message sources, each off until an admin turns it on (`/admin setup`, web, `/admin status`; V16): **embed text** (rich embeds only), **attachment file names**, **forum post tags**, **scheduled events** (create / move / cancel; external events skipped; new intent `SCHEDULED_EVENTS`); live cases S-20, S-21 | 572 |
 | 2026-12-23 | `5cf7a43` | **DEV-28** your own timing controls: **snooze** a rule or kind, **temporary interests** (a topic or keyword for 1–30 days), rule priority **only in my digest** (never a DM by itself; critical still interrupts), **remind me** on follow-ups (your time zone; cancelled if deleted or cancelled; waits out quiet hours; none in Quiet mode); V17; live cases F-22, F-23 | 579 |
+| 2026-12-23 | `3c53506` | **DEV-29** web **search** in the All servers inbox (text and topic, only items you can open and text still kept) and **saved items** (references only; kept past 7 days while the message exists; gone when deleted, hidden or forgotten; V18); live cases W-33, W-34 | 584 |

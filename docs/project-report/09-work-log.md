@@ -993,3 +993,22 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **579 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** precise control without new noise. Ends take up to 5 minutes; snooze is for own rules and kinds only; mostly web only.
 - **Status:** committed `5cf7a43` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-22, F-23.
+
+### W-60 · 2026-12-23 · DEV-29: search and saved items
+- **Request:** "start working on DEV-29". One sensible design (web, the All servers inbox from DEV-25), stated and built.
+- **Situation:** a member could filter their inbox (DEV-25) but not search it, and couldn't keep an item past the 7-day inbox.
+- **Use case:** find "that Redis thing" across servers, and keep a few items for later, without the bot copying message text or showing anything the member can't open.
+- **Steps taken:**
+  - Tests first: `SearchAndSavedTests` (4; visibility re-check proven by mutation) and a web test.
+  - `InboxService.Filter` (text, topic, saved) and the search and saved paths in `everywhere`; V18 `saved_item`; `SavedItems` (save, unsave, keys, hourly purge, forget).
+  - Web: `q`/`topic`/`saved` parameters, `PUT`/`DELETE /api/me/saved`, `EverywhereItemDto.messageId` and `saved`; search box, topic filter, *Saved only*, ☆/★ Save; bundle rebuilt.
+  - Docs: chapters 02, 03 (UC-51), 04, 05, 06, 07 (incl. V18), 08, 10, 11 (FUT-06); live cases W-33, W-34 (checklist 266 → 268).
+- **Output:** search `redis` → the Redis items from both servers; **Saved only** → the saved item, even after the 7 days, until its message is deleted.
+- **Scenarios covered (FUT-06):**
+  - search by kind, server, topic and time;
+  - someone who can't open the channel doesn't find its messages;
+  - after a role is revoked or a message deleted, results are gone;
+  - saved items follow the source's retention and are references only.
+- **Verification:** clean build `./mvnw clean test` → **584 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser.
+- **Pros / cons / limits:** no second copy of text, everything re-checked. Search is read-time (cost grows with servers); kept text only; last 7 days or saved items; web only.
+- **Status:** committed `3c53506` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-33, W-34.

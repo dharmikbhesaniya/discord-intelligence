@@ -95,8 +95,16 @@ export const api = {
     if (f.server) q.set('server', f.server);
     if (f.kind) q.set('kind', f.kind);
     if (f.outcome) q.set('outcome', f.outcome);
+    if (f.q.trim()) q.set('q', f.q.trim());
+    if (f.topic.trim()) q.set('topic', f.topic.trim());
+    if (f.saved) q.set('saved', 'true');
     return request<EverywhereResponse>(`/api/me/inbox?${q.toString()}`);
   },
+
+  setSaved: (guildId: string, messageId: string, saved: boolean) =>
+    request<void>(`/api/me/saved/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, {
+      method: saved ? 'PUT' : 'DELETE',
+    }),
 
   savePreferences: (combineDigests: boolean) =>
     request<{ combineDigests: boolean }>('/api/me/preferences', {

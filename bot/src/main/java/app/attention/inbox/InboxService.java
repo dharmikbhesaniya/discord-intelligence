@@ -30,9 +30,12 @@ public class InboxService {
 	private final app.attention.guild.GuildService guilds;
 	private final app.attention.delivery.DeliveryService deliveries;
 	private final app.attention.enrollment.EnrollmentService enrollments;
+	private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
 	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access, app.attention.guild.GuildService guilds,
-			app.attention.delivery.DeliveryService deliveries, app.attention.enrollment.EnrollmentService enrollments) {
+			app.attention.delivery.DeliveryService deliveries, app.attention.enrollment.EnrollmentService enrollments,
+			org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+		this.jdbc = jdbc;
 		this.deliveries = deliveries;
 		this.enrollments = enrollments;
 		this.decisions = decisions;
@@ -68,12 +71,31 @@ public class InboxService {
 	 * @param outcome   IMMEDIATE, DIGEST or INBOX, or null for all
 	 * @param days      how far back, 1 to {@link #DAYS}
 	 */
-	public record Filter(Long guildId, String eventType, String outcome, int days) {
+	public record Filter(Long guildId, String eventType, String outcome, int days, String text, String topic, boolean savedOnly) {
 
 		public static final Filter ANY = new Filter(null, null, null, DAYS);
+		/** DEV-29: search words, at least 2 and at most 100 characters. */
+		public static final int MIN_SEARCH = 2, MAX_SEARCH = 100;
 
 		public Filter {
 			days = Math.max(1, Math.min(DAYS, days));
+			text = text == null || text.isBlank() ? null : text.strip();
+			topic = topic == null || topic.isBlank() ? null : topic.strip();
+			if (text != null && (text.length() < MIN_SEARCH || text.length() > MAX_SEARCH)) {
+				throw new app.attention.discordadapter.UserError("Search for 2 to 100 characters.");
+			}
+		}
+
+		public Filter(Long guildId, String eventType, String outcome, int days) {
+			this(guildId, eventType, outcome, days, null, null, false);
+		}
+
+		/**
+		 * DEV-29: also words in the message text (case-insensitive; only text the bot still keeps), a topic it matched, and
+		 * only the member's saved items (those are kept past the inbox's 7 days, as long as the message is).
+		 */
+		public Filter withSearch(String words, String topicId, boolean saved) {
+			return new Filter(guildId, eventType, outcome, days, words, topicId, saved);
 		}
 	}
 
@@ -98,11 +120,18 @@ public class InboxService {
 		List<Item> all = new ArrayList<>();
 		Servers servers = usableServers(userId, stillMember, f.guildId());
 		for (long g : servers.usable()) {
+			if (f.savedOnly()) {
+				for (long messageId : savedMessages(userId, g)) {
+					decisions.latestFor(userId, messageId).filter(d -> d.guildId() == g).filter(d -> matches(f, d)).flatMap(this::visibleItem)
+							.filter(i -> searched(f, i)).ifPresent(all::add);
+				}
+				continue;
+			}
 			for (int offset = 0; offset < PER_SERVER_SCAN; offset += 50) {
 				List<DecisionView> batch = decisions.recent(g, userId, f.days(), 50, offset);
 				for (DecisionView d : batch) {
-					if ((f.eventType() == null || f.eventType().equals(d.eventType())) && (f.outcome() == null || f.outcome().equals(d.outcome()))) {
-						visibleItem(d).ifPresent(all::add);
+					if (matches(f, d)) {
+						visibleItem(d).filter(i -> searched(f, i)).ifPresent(all::add);
 					}
 				}
 				if (batch.size() < 50) {
@@ -114,6 +143,23 @@ public class InboxService {
 		int from = Math.min(Math.max(0, page) * EVERYWHERE_PAGE_SIZE, all.size());
 		int to = Math.min(from + EVERYWHERE_PAGE_SIZE, all.size());
 		return new Everywhere(List.copyOf(all.subList(from, to)), to < all.size(), servers.unavailable());
+	}
+
+	private static boolean matches(Filter f, DecisionView d) {
+		return (f.eventType() == null || f.eventType().equals(d.eventType())) && (f.outcome() == null || f.outcome().equals(d.outcome()))
+				&& (f.topic() == null || d.reasons().stream().anyMatch(r -> r.equalsIgnoreCase("TOPIC:" + f.topic())));
+	}
+
+	/** DEV-29: the search words appear in the text the bot still keeps (never searched once the text has expired). */
+	private static boolean searched(Filter f, Item i) {
+		return f.text() == null || (i.message().text() != null
+				&& i.message().text().toLowerCase(java.util.Locale.ROOT).contains(f.text().toLowerCase(java.util.Locale.ROOT)));
+	}
+
+	/** DEV-29: the member's saved messages in this server, newest saved first. */
+	private List<Long> savedMessages(long userId, long guildId) {
+		return jdbc.sql("select message_id from saved_item where guild_id = ? and user_id = ? order by saved_at desc limit 500")
+				.params(guildId, userId).query(Long.class).list();
 	}
 
 	/** The member's servers that can be shown now, and those that can't (with why). */

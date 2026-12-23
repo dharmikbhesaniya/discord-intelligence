@@ -275,6 +275,19 @@ class WebDashboardTests {
 				.andExpect(status().isBadRequest());                                                         // not their message
 	}
 
+	/** DEV-29: search and saved items on the web: signed-in only, checked input, the member's own items, CSRF on saving. */
+	@Test
+	void searchAndSavedItemsOnTheWeb_DEV29() throws Exception {
+		mvc.perform(get("/api/me/inbox").param("q", "redis")).andExpect(status().isUnauthorized());
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		mvc.perform(get("/api/me/inbox").param("q", "r").cookie(session)).andExpect(status().isBadRequest());
+		mvc.perform(get("/api/me/inbox").param("q", "redis").param("saved", "true").cookie(session))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+		mvc.perform(put("/api/me/saved/{g}/{m}", GUILD_ID, 123456789L).cookie(session)).andExpect(status().isForbidden());
+		mvc.perform(put("/api/me/saved/{g}/{m}", GUILD_ID, 123456789L).cookie(session).header("X-Requested-With", "AttentionWeb"))
+				.andExpect(status().isBadRequest());                                                         // not opted in / not theirs
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {

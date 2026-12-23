@@ -151,7 +151,7 @@ final class DashboardDtos {
 	}
 
 	/** DEV-25: one item of the cross-server inbox, with the server it came from. */
-	record EverywhereItemDto(String guildId, String guildName, InboxItemDto item) {
+	record EverywhereItemDto(String guildId, String guildName, String messageId, InboxItemDto item, boolean saved) {
 	}
 
 	/** DEV-25: a server the member has settings in but can't use now; its items aren't shown. */
