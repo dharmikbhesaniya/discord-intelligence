@@ -9,6 +9,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/attention}
     username: ${DB_USER:attention}
     password: ${DB_PASSWORD:attention}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema; Hibernate only checks the entities match it
 
 attention:
   discord:
