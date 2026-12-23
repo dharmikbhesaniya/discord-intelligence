@@ -167,7 +167,7 @@ public class AiAssist {
 				WriterGateway g = gateway.getObject();
 				String user = "<message>\n" + Redactor.redact(text) + "\n</message>";
 				summary = gate.call(guildId, "summary", g.provider(), ModelGate.Quota.WRITER, () -> cleanSummary(parseSummary(
-						g.ask(new WriterGateway.Ask("summary", SUMMARY_SYSTEM, user, SUMMARY_SCHEMA, 512), props.timeout()))));
+						g.ask(new WriterGateway.Ask("summary", SUMMARY_SYSTEM, user, SUMMARY_SCHEMA, 512), props.governance().summaryTimeout()))));
 				int ttlHours = guilds.policy(guildId).contentTtlHours();
 				if (ttlHours > 0) {
 					summary.ifPresent(s -> summaries.put(key, new Cached(guildId, messageId, s,

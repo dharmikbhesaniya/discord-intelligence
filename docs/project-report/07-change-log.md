@@ -66,6 +66,7 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V10 | server-side web sessions (`web_session`, DEV-05) |
 | V11 | incident identity: `event_cluster.entities`, `deniers`, `resolved_at` (DEV-09) |
 | V12 | feedback reason `WRONG_CLASSIFICATION`, `feedback.undo` (DEV-15) |
+| V13 | daily AI counts per day, job and server: `model_daily_usage` (DEV-18) |
 
 
 ## Capability development and manual QA planning (2026-12-22)
@@ -93,3 +94,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `d578a96` | **DEV-15** feedback: new reason *Wrong kind or urgency* (recorded, changes nothing); an applied suggestion can be undone exactly with one click, in Discord and on the web (V12); live cases F-16, F-17, W-26 | 477 |
 | 2026-12-23 | `9118b8a` | **DEV-16** AI close calls: never for a critical alert; Jev asked on separate bounded workers so no message waits (busy → rules' outcome); a held item stays out of the digest while judged and falls back to it after 2 minutes; a late answer can't add a DM to a digested item (closes R18); live case A-25 | 482 |
 | 2026-12-23 | `f9a7d6e` | **DEV-17** the bot checks each AI key privately at startup and every 6 hours (working / key rejected / unreachable) and shows it in the log, `/admin status` and the web admin page; a rejected key is no longer called. Real keys: Jev rejected (HTTP 401), ChatGPT working. Live cases A-26, O-08 | 489 |
+| 2026-12-23 | not committed | **DEV-18** AI spending rules: daily ceilings counted in the database (a restart doesn't reset them, V13), one server may use at most half of each ceiling, at most 4 calls at once per AI service (beyond it skipped, the rules decide), summaries get their own 6 s timeout; live cases A-27, A-28 | 493 |

@@ -154,7 +154,7 @@ class ModelIntegrationTests {
 		var props = new ModelProperties("jev", "none", Duration.ofMillis(800), 0.7, 2, 0.05, new ModelProperties.DailyLimits(3000, 1000, 300),
 				new ModelProperties.Jev("http://x", "jev-latest", "k"),
 				new ModelProperties.Claude("claude-haiku-5-5", null, "https://api.anthropic.com", Duration.ofSeconds(10)),
-				new ModelProperties.OpenAi("gpt-6-luna", null, "https://api.openai.com", "none"), new ModelProperties.Features(true, true, true, true));
+				new ModelProperties.OpenAi("gpt-6-luna", null, "https://api.openai.com", "none"), new ModelProperties.Features(true, true, true, true), new ModelProperties.Governance(java.time.Duration.ofSeconds(6), 1.0, 4));
 		var small = new Understanding(new SignalClassifier(topics()), providerOf(model), props, guilds,
 				new ModelGate(props, new io.micrometer.core.instrument.simple.SimpleMeterRegistry()), new AiHealth((DecisionModel) null, null));
 		for (int i = 0; i < 5; i++) {

@@ -53,6 +53,10 @@ attention:
       close-calls: ${ATTENTION_AI_CLOSE_CALLS:true}
       rule-drafts: ${ATTENTION_AI_RULE_DRAFTS:true}
       summaries: ${ATTENTION_AI_SUMMARIES:true}
+    governance:                                    # DEV-18; daily counts are kept in the database, so a restart doesn't reset them
+      summary-timeout: ${ATTENTION_SUMMARY_TIMEOUT:6s}
+      per-server-share: ${ATTENTION_AI_SERVER_SHARE:0.5}   # the most of each daily ceiling one server may use
+      max-concurrent: ${ATTENTION_AI_MAX_CONCURRENT:4}     # calls at once per AI service; beyond it skipped, rules decide
   delivery:
     dispatcher-enabled: true
     global-per-second: 30

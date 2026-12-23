@@ -23,8 +23,53 @@ class ModelGateTests {
 		var props = new ModelProperties("auto", "auto", Duration.ofSeconds(3), 0.7, 1000, 0.05,
 				new ModelProperties.DailyLimits(jev, closeCalls, writer), new ModelProperties.Jev("u", "jev-1.16.0", ""),
 				new ModelProperties.Claude("claude-haiku-5-5", "", "u", Duration.ofSeconds(10)), new ModelProperties.OpenAi("gpt-6-luna", "", "u", "none"),
-				new ModelProperties.Features(true, true, true, true));
+				new ModelProperties.Features(true, true, true, true), new ModelProperties.Governance(Duration.ofSeconds(6), 1.0, 4));
 		return new ModelGate(props, meters);
+	}
+
+	ModelGate gate(int writer, double serverShare, int maxConcurrent) {
+		var props = new ModelProperties("auto", "auto", Duration.ofSeconds(3), 0.7, 1000, 0.05,
+				new ModelProperties.DailyLimits(100, 100, writer), new ModelProperties.Jev("u", "jev-1.16.0", ""),
+				new ModelProperties.Claude("claude-haiku-5-5", "", "u", Duration.ofSeconds(10)), new ModelProperties.OpenAi("gpt-6-luna", "", "u", "none"),
+				new ModelProperties.Features(true, true, true, true), new ModelProperties.Governance(Duration.ofSeconds(6), serverShare, maxConcurrent));
+		return new ModelGate(props, meters);
+	}
+
+	/** DEV-18 (R-AI-20): one busy server can use at most its share of a daily ceiling; others still get theirs. */
+	@Test
+	void oneServerCanUseAtMostItsShareOfADailyLimit_DEV18() {
+		ModelGate gate = gate(4, 0.5, 4);
+		assertThat(gate.call(1, "summary", "claude", ModelGate.Quota.WRITER, () -> "a")).isPresent();
+		assertThat(gate.call(1, "summary", "claude", ModelGate.Quota.WRITER, () -> "b")).isPresent();
+		assertThat(gate.call(1, "summary", "claude", ModelGate.Quota.WRITER, () -> "c")).as("server 1 used its half").isEmpty();
+		assertThat(meters.counter("attention.model.calls", "feature", "summary", "result", "SERVER_DAILY_LIMIT").count()).isEqualTo(1);
+		assertThat(gate.call(2, "summary", "claude", ModelGate.Quota.WRITER, () -> "d")).as("server 2 isn't starved").isPresent();
+		assertThat(gate.call(2, "summary", "claude", ModelGate.Quota.WRITER, () -> "e")).isPresent();
+		assertThat(gate.call(3, "summary", "claude", ModelGate.Quota.WRITER, () -> "f")).as("the shared ceiling is used up").isEmpty();
+		assertThat(meters.counter("attention.model.calls", "feature", "summary", "result", "DAILY_LIMIT").count()).isEqualTo(1);
+	}
+
+	/** DEV-18: beyond the concurrency limit a call is skipped (the rules decide), not queued, and costs no daily unit. */
+	@Test
+	void callsBeyondTheConcurrencyLimitAreSkippedNotQueued_DEV18() throws Exception {
+		ModelGate gate = gate(2, 1.0, 1);
+		java.util.concurrent.CountDownLatch inCall = new java.util.concurrent.CountDownLatch(1), release = new java.util.concurrent.CountDownLatch(1);
+		var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> gate.call(1, "summary", "claude", ModelGate.Quota.WRITER, () -> {
+			inCall.countDown();
+			try {
+				release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return "slow";
+		}));
+		assertThat(inCall.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+		assertThat(gate.call(1, "summary", "claude", ModelGate.Quota.WRITER, () -> "second")).as("busy: skipped").isEmpty();
+		assertThat(meters.counter("attention.model.calls", "feature", "summary", "result", "BUSY").count()).isEqualTo(1);
+		release.countDown();
+		assertThat(first.get(5, java.util.concurrent.TimeUnit.SECONDS)).contains("slow");
+		assertThat(gate.call(1, "summary", "claude", ModelGate.Quota.WRITER, () -> "third")).as("the skipped call cost no daily unit").contains("third");
 	}
 
 	@Test

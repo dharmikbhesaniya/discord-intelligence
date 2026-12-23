@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 246 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 248 manual cases.
 
 ---
 
@@ -434,3 +434,10 @@ When Jev judges a close call, nothing else waits for it: the question is asked o
 
 ## DEV-17: the bot checks its AI keys (2026-12-23)
 At startup and every 6 hours the bot checks each configured AI service privately — Jev with one tiny synthetic question, ChatGPT or Claude with their free model list — and reports **working**, **key rejected** or **unreachable** in the log, in `/admin status` and on the web admin page. A rejected key is no longer used: without Jev the rules decide alone (no wasted failing calls); without the writer there are no AI drafts or summaries. A temporary network problem isn't treated as a rejected key. The writer never stands in for Jev. Checked on 2026-12-23 with the owner's real keys: *Jev: key rejected (HTTP 401) · ChatGPT: working*.
+
+## DEV-18: AI spending rules that hold (2026-12-23)
+- **A restart no longer resets the day.** The daily AI ceilings (Jev 3000, close calls 1000, writer 300 by default) are now counted in the database per UTC day, per job and per server, so restarting the bot doesn't hand out a fresh day's budget.
+- **One busy server can't use up the day.** A server may use at most half of each daily ceiling (`ATTENTION_AI_SERVER_SHARE`, default 0.5). Once it reaches its share, that server's AI job stops until 00:00 UTC (the rules decide alone) while other servers keep theirs.
+- **A slow AI service can't hold up the bot.** At most 4 calls per AI service run at once (`ATTENTION_AI_MAX_CONCURRENT`). Beyond that the call is skipped, the rules decide and nothing waits; a skipped call doesn't count against the day.
+- **Summaries get their own time limit:** 6 s (`ATTENTION_SUMMARY_TIMEOUT`) instead of the 3 s meant for Jev's quick judgments. A real ChatGPT summary took about 2.8 s.
+- Already in place and unchanged: no AI call without the admin's consent, one summary per message shared by parallel DMs and cached, redacted input only, answers checked against a schema, and a fallback to the rules on any failure.

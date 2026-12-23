@@ -802,3 +802,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **489 tests, 0 failures, 1 skipped**; `ModularityTests` pass; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED; real keys: Jev 401, ChatGPT working.
 - **Pros / cons / limits:** a new key needs a restart or the next check; one tiny Jev call per check; accuracy with Jev still unmeasured.
 - **Status:** committed `f9a7d6e` on `feature/capability-improvements`, merged into `main` and pushed. Open: a working Jev key (R-AI-18), live A-26, O-08.
+
+### W-49 · 2026-12-23 · DEV-18: AI spending rules that hold
+- **Request:** "start working on DEV-18".
+- **Situation:** the daily AI ceilings were counted in memory, so a restart started the day again from zero. One busy server could use the whole day's ceiling for every server. Any number of AI calls could run at once. Summaries had the same 3 s limit as Jev, while a real ChatGPT summary took about 2.8 s.
+- **Use case:** the owner's AI spend stays within the set ceilings whatever happens; every server gets a fair share; a slow AI service never holds up the bot; summaries rarely time out.
+- **Steps taken:**
+  - Tests first: per-server share and `BUSY` in `ModelGateTests` (both failed first), restart in `DailyUsageTests`, summary timeout in `AiHelpTests` (both proven by mutation); `ScriptedWriter` records the timeout; `TestData.clean` empties `model_daily_usage`.
+  - `ModelProperties.Governance` (summary timeout 6 s, per-server share 0.5, 4 at once; checked at startup); V13 `model_daily_usage`; new `understanding.DailyUsage` (database, or memory for unit tests); `ModelGate` uses it plus a per-provider semaphore (new results `SERVER_DAILY_LIMIT`, `BUSY`); `AiAssist.summarize` uses the summary timeout.
+  - Settings `ATTENTION_AI_SERVER_SHARE`, `ATTENTION_AI_MAX_CONCURRENT` and `ATTENTION_SUMMARY_TIMEOUT` added to `application.yml`, `.env.example` and `compose.yaml`.
+  - Docs: chapters 02, 04, 05, 06, 07 (incl. V13), 08, 10; live cases A-27, A-28 (checklist 246 → 248); test counts 489 → 493.
+- **Output:** e.g. with the writer ceiling at 300, server A gets at most 150 summaries and drafts a day, then *rules alone* until 00:00 UTC (metric `result=SERVER_DAILY_LIMIT`), while server B still gets its own. Restarting the bot keeps the counts. A fifth call while 4 are running is skipped (`result=BUSY`).
+- **Scenarios covered:** R-AI-19 (restart keeps the day's count), R-AI-20 (server share; other servers not starved until the shared ceiling), R-AI-21 (one summary per message for parallel DMs: unchanged, existing tests), R-AI-22 (schema checks on answers: unchanged, existing tests), R-AI-23 (timeout / breaker / busy → rules), R-AI-24 (feature switches: unchanged).
+- **Verification:** clean build `./mvnw clean test` → **493 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** spend is bounded across restarts and spread fairly. A single-server bot gets only half of each ceiling unless the share is set to 1. Two small database updates per AI call. The concurrency limit is per instance. Old rows are kept.
+- **Status:** not committed. Open: live A-27, A-28.

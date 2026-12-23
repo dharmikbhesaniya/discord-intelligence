@@ -452,6 +452,8 @@ Setup and failure cases. Each needs a change in `bot/.env` and a restart; put th
 | A-24 | AI on; server text retention set to **1 h** | A-07, then A deletes that message | the summary isn't reused afterwards (it went with the message); after an hour no summary of it is kept (DEV-06) | |
 | A-25 | AI on (Jev key) | A posts A-09's message, and within a second M-CRIT in another channel | B gets the M-CRIT DM at once (no wait for Jev); the A-09 item settles a few seconds later (DM or digest); `attention_model_calls_total{feature="close_call"}` rose by at most 1; an outage is never a close call (DEV-16) | |
 | A-26 | AI keys in `bot/.env` (one deliberately wrong, e.g. a typo in `TYPESAFE_API_KEY`), restart | A: `/admin status`, then the web admin page | both show *AI: Jev (…): key rejected (HTTP 401) — the rules decide alone · ChatGPT (…): working*; A-01 gets no Jev reason; A-07 still gets **In short** (DEV-17) | |
+| A-27 | `ATTENTION_WRITER_DAILY_LIMIT=1` and `ATTENTION_AI_SERVER_SHARE=1` in `bot/.env`, AI on, restart | B: post a long message (over 200 characters) that alerts C, restart the bot, post another | C's first DM has **In short**; the second doesn't (the day's one writer call is used, even after the restart) (DEV-18, R-AI-19) | |
+| A-28 | `ATTENTION_WRITER_DAILY_LIMIT=2` (share 0.5), two servers S1 and S2 with AI on, restart | in S1 post two long alerting messages, then one in S2 | in S1 only the first gets **In short** (S1's half is 1); S2's message still gets one (DEV-18, R-AI-20) | |
 
 ## 11. Running the bot (operator checks)
 

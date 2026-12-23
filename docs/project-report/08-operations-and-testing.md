@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 489 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 493 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (246 cases, incl. AI cases A-01…A-26 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (248 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -111,3 +111,6 @@ Automated part done 2026-12-23 (482 passing, clean build). Settings: `attention.
 
 ## DEV-17: checking the AI keys
 After startup the log shows one line, e.g. `AI check: Jev (jev-1.16.0): key rejected (HTTP 401) — the rules decide alone · ChatGPT (gpt-6-luna): working` (repeated every 6 hours). The same line appears in `/admin status` and on the web admin page. After replacing a key in `bot/.env`, restart the bot. Live: A-26 and O-08 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-AI-14…18.
+
+## DEV-18: AI spending settings
+New settings (in `bot/.env`, `compose.yaml` and `application.yml` under `attention.model.governance`): `ATTENTION_AI_SERVER_SHARE` (default 0.5: the most of each daily ceiling one server may use; set 1 for a single-server bot), `ATTENTION_AI_MAX_CONCURRENT` (default 4 calls at once per AI service) and `ATTENTION_SUMMARY_TIMEOUT` (default 6s). A bad value (share 0 or above 1, concurrency below 1) stops the bot at startup with a clear message. The day's counts are in table `model_daily_usage`. To see today's usage: `select quota, guild_id, used from model_daily_usage where day = current_date order by quota, guild_id;` (guild 0 = all servers). Metric `attention.model.calls{result=SERVER_DAILY_LIMIT|BUSY}` counts calls stopped by the new rules. Live: A-27, A-28, plus chapter 11's R-AI-19…24.
