@@ -927,4 +927,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - the preference deleted with the member's last server.
 - **Verification:** clean build `./mvnw clean test` → **552 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser or on Discord.
 - **Pros / cons / limits:** one place for everything, with fewer digest DMs if wanted. Web only; the combined digest uses the earliest digest time; the page cost grows with the number of servers.
-- **Status:** not committed. Open: live W-29, W-30.
+- **Status:** committed `e1abcbc` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-29, W-30.
