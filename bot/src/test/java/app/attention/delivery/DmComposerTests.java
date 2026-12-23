@@ -30,7 +30,7 @@ class DmComposerTests {
 
 	@Test
 	void globalBucketLimitsBursts() {
-		Dispatcher.TokenBucket bucket = new Dispatcher.TokenBucket(3);
+		TokenBucket bucket = new TokenBucket(3);
 		assertThat(bucket.tryTake()).isTrue();
 		assertThat(bucket.tryTake()).isTrue();
 		assertThat(bucket.tryTake()).isTrue();

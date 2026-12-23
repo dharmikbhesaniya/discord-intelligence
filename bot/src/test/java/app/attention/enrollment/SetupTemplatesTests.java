@@ -40,14 +40,14 @@ class SetupTemplatesTests {
 	@Test
 	void setupOffersTemplatesAndShowsADraftsChoices_DEV31() {
 		List<String> options = List.of("api", "backend", "ci", "deploy", "redis", "design", "ui");
-		var empty = AttentionCommands.setupRows(options, null);
+		var empty = AttentionViews.setupRows(options, null);
 		assertThat(empty).hasSize(5);
 		StringSelectMenu templates = (StringSelectMenu) empty.getFirst().getComponents().getFirst();
 		assertThat(templates.getCustomId()).isEqualTo("attn:setup-template");
 		assertThat(templates.getOptions()).extracting(o -> o.getValue()).containsExactly("developer", "designer", "moderator", "founder", "student");
 
 		var dev = SetupTemplates.find("developer").orElseThrow();
-		var rows = AttentionCommands.setupRows(options, new SetupDrafts.Draft(Set.copyOf(dev.topics()), Set.copyOf(dev.eventTypes()), dev.mode(),
+		var rows = AttentionViews.setupRows(options, new SetupDrafts.Draft(Set.copyOf(dev.topics()), Set.copyOf(dev.eventTypes()), dev.mode(),
 				java.time.Instant.now()));
 		StringSelectMenu topics = (StringSelectMenu) rows.get(1).getComponents().getFirst();
 		assertThat(topics.getOptions().stream().filter(o -> o.isDefault()).map(o -> o.getValue()))

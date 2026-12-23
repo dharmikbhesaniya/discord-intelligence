@@ -30,11 +30,16 @@ class DashboardController {
 
 	private final WebSessionService sessions;
 	private final MemberDashboardService members;
+	private final MemberSettingsService settings;
+	private final MemberInboxService memberInbox;
 	private final AdminDashboardService admins;
 
-	DashboardController(WebSessionService sessions, MemberDashboardService members, AdminDashboardService admins) {
+	DashboardController(WebSessionService sessions, MemberDashboardService members, MemberSettingsService settings,
+			MemberInboxService memberInbox, AdminDashboardService admins) {
 		this.sessions = sessions;
 		this.members = members;
+		this.settings = settings;
+		this.memberInbox = memberInbox;
 		this.admins = admins;
 	}
 
@@ -52,20 +57,20 @@ class DashboardController {
 			@RequestParam(defaultValue = "0") int page, @RequestParam(required = false) String q,
 			@RequestParam(required = false) String topic, @RequestParam(defaultValue = "false") boolean saved, HttpServletRequest request) {
 		WebSession session = sessions.requireSession(request);
-		return members.everywhere(session, server, kind, outcome, days, page, q, topic, saved);
+		return memberInbox.everywhere(session, server, kind, outcome, days, page, q, topic, saved);
 	}
 
 	@PutMapping("/me/saved/{guildId}/{messageId}")
 	ResponseEntity<Void> saveItem(@PathVariable String guildId, @PathVariable String messageId, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		members.saveItem(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), true);
+		memberInbox.saveItem(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), true);
 		return ResponseEntity.noContent().build();
 	}
 
 	@DeleteMapping("/me/saved/{guildId}/{messageId}")
 	ResponseEntity<Void> unsaveItem(@PathVariable String guildId, @PathVariable String messageId, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		members.saveItem(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), false);
+		memberInbox.saveItem(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), false);
 		return ResponseEntity.noContent().build();
 	}
 
@@ -78,14 +83,14 @@ class DashboardController {
 	@GetMapping("/me/follow-ups")
 	FollowUpsResponse followUps(@RequestParam(defaultValue = "false") boolean all, HttpServletRequest request) {
 		WebSession session = sessions.requireSession(request);
-		return members.followUps(session, all);
+		return memberInbox.followUps(session, all);
 	}
 
 	@PutMapping("/me/follow-ups/{guildId}/{messageId}")
 	ResponseEntity<Void> setFollowUpState(@PathVariable String guildId, @PathVariable String messageId, @RequestBody FollowUpStateRequest body,
 			HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		members.setFollowUpState(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body);
+		memberInbox.setFollowUpState(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body);
 		return ResponseEntity.noContent().build();
 	}
 
@@ -93,13 +98,13 @@ class DashboardController {
 	Map<String, String> setReminder(@PathVariable String guildId, @PathVariable String messageId, @RequestBody ReminderRequest body,
 			HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return Map.of("at", members.setReminder(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body));
+		return Map.of("at", memberInbox.setReminder(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body));
 	}
 
 	@DeleteMapping("/me/reminders/{guildId}/{messageId}")
 	ResponseEntity<Void> cancelReminder(@PathVariable String guildId, @PathVariable String messageId, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		members.cancelReminder(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"));
+		memberInbox.cancelReminder(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"));
 		return ResponseEntity.noContent().build();
 	}
 
@@ -107,19 +112,19 @@ class DashboardController {
 	Map<String, String> snoozeRule(@PathVariable String guildId, @PathVariable String ruleId, @RequestBody SnoozeRequest body,
 			HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.snoozeRule(session, guild(guildId), ruleId, body);
+		return settings.snoozeRule(session, guild(guildId), ruleId, body);
 	}
 
 	@PostMapping("/servers/{guildId}/member/temporary")
 	List<TemporaryInterestDto> addTemporary(@PathVariable String guildId, @RequestBody TemporaryRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.addTemporary(session, guild(guildId), body);
+		return settings.addTemporary(session, guild(guildId), body);
 	}
 
 	@DeleteMapping("/servers/{guildId}/member/temporary/{id}")
 	List<TemporaryInterestDto> removeTemporary(@PathVariable String guildId, @PathVariable String id, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.removeTemporary(session, guild(guildId), id);
+		return settings.removeTemporary(session, guild(guildId), id);
 	}
 
 	// ------------------------------------------------------------------ member workspace
@@ -157,74 +162,74 @@ class DashboardController {
 	@PutMapping("/servers/{guildId}/member/topics")
 	TopicSaveResponse saveTopics(@PathVariable String guildId, @RequestBody TopicsRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.saveTopics(session, guild(guildId), body);
+		return settings.saveTopics(session, guild(guildId), body);
 	}
 
 	@PutMapping("/servers/{guildId}/member/keywords")
 	ProfileDto saveKeywords(@PathVariable String guildId, @RequestBody KeywordsRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.saveKeywords(session, guild(guildId), body);
+		return settings.saveKeywords(session, guild(guildId), body);
 	}
 
 	@PutMapping("/servers/{guildId}/member/channels")
 	ProfileDto saveChannels(@PathVariable String guildId, @RequestBody ChannelsRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.saveChannels(session, guild(guildId), body);
+		return settings.saveChannels(session, guild(guildId), body);
 	}
 
 	@PutMapping("/servers/{guildId}/member/events")
 	ProfileDto saveEvents(@PathVariable String guildId, @RequestBody EventsRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.saveEvents(session, guild(guildId), body);
+		return settings.saveEvents(session, guild(guildId), body);
 	}
 
 	@PostMapping("/servers/{guildId}/member/custom-kinds/presets/{key}")
 	ProfileDto addPresetKind(@PathVariable String guildId, @PathVariable String key, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.addPresetKind(session, guild(guildId), key);
+		return settings.addPresetKind(session, guild(guildId), key);
 	}
 
 	@PostMapping("/servers/{guildId}/member/custom-kinds")
 	ProfileDto addCustomKind(@PathVariable String guildId, @RequestBody AddCustomKindRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.addCustomKind(session, guild(guildId), body);
+		return settings.addCustomKind(session, guild(guildId), body);
 	}
 
 	@DeleteMapping("/servers/{guildId}/member/custom-kinds/{kindId}")
 	ProfileDto removeCustomKind(@PathVariable String guildId, @PathVariable String kindId, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.removeCustomKind(session, guild(guildId), kindId);
+		return settings.removeCustomKind(session, guild(guildId), kindId);
 	}
 
 	@PutMapping("/servers/{guildId}/member/notifications")
 	EnrollmentDto saveNotifications(@PathVariable String guildId, @RequestBody NotificationsRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.saveNotifications(session, guild(guildId), body);
+		return settings.saveNotifications(session, guild(guildId), body);
 	}
 
 	@PostMapping("/servers/{guildId}/member/rules")
 	CustomRuleDto addRule(@PathVariable String guildId, @RequestBody CustomRuleRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.addRule(session, guild(guildId), body);
+		return settings.addRule(session, guild(guildId), body);
 	}
 
 	@PostMapping("/servers/{guildId}/member/rules/propose")
 	CustomRuleDto proposeRule(@PathVariable String guildId, @RequestBody ProposeRuleRequest body, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.proposeRule(session, guild(guildId), body);
+		return settings.proposeRule(session, guild(guildId), body);
 	}
 
 	@DeleteMapping("/servers/{guildId}/member/rules/{ruleId}")
 	ResponseEntity<Void> removeRule(@PathVariable String guildId, @PathVariable String ruleId, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		members.removeRule(session, guild(guildId), ruleId);
+		settings.removeRule(session, guild(guildId), ruleId);
 		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping("/servers/{guildId}/member/inbox")
 	InboxPageResponse inbox(@PathVariable String guildId, @RequestParam(defaultValue = "0") int page, HttpServletRequest request) {
 		WebSession session = sessions.requireSession(request);
-		return members.inboxPage(session, guild(guildId), page);
+		return memberInbox.inboxPage(session, guild(guildId), page);
 	}
 
 	@PostMapping("/servers/{guildId}/member/inbox/{decisionId}/feedback")
@@ -234,13 +239,13 @@ class DashboardController {
 			@RequestBody FeedbackRequest body,
 			HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return members.submitFeedback(session, guild(guildId), decisionId, body);
+		return memberInbox.submitFeedback(session, guild(guildId), decisionId, body);
 	}
 
 	@PostMapping("/servers/{guildId}/member/inbox/{decisionId}/undo-feedback")
 	MessageResponse undoFeedback(@PathVariable String guildId, @PathVariable String decisionId, HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return new MessageResponse(members.undoFeedbackSuggestion(session, guild(guildId), decisionId));
+		return new MessageResponse(memberInbox.undoFeedbackSuggestion(session, guild(guildId), decisionId));
 	}
 
 	@PostMapping("/servers/{guildId}/member/inbox/{decisionId}/apply-feedback")
@@ -250,7 +255,7 @@ class DashboardController {
 			@RequestBody ApplyFeedbackRequest body,
 			HttpServletRequest request) {
 		WebSession session = requireMutation(request);
-		return new MessageResponse(members.applyFeedbackSuggestion(session, guild(guildId), decisionId, body));
+		return new MessageResponse(memberInbox.applyFeedbackSuggestion(session, guild(guildId), decisionId, body));
 	}
 
 	// ------------------------------------------------------------------ server owner / admin workspace

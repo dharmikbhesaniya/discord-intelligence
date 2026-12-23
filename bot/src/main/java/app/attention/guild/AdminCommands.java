@@ -161,16 +161,8 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 			case "dm" -> guilds.setAllowDm(guildId, actor, version, !current.allowDm());
 			case "scope" -> guilds.setAllChannels(guildId, actor, version, !current.allChannels());
 			case "private" -> guilds.setExcludePrivate(guildId, actor, version, !current.excludePrivate());
-			case "src-embeds", "src-files", "src-tags", "src-events", "src-age" -> {       // DEV-27, age-restricted channels
-				GuildPolicy.Sources s = current.sources();
-				yield guilds.setSources(guildId, actor, version, switch (id.action()) {
-					case "src-embeds" -> new GuildPolicy.Sources(!s.embeds(), s.attachmentNames(), s.forumTags(), s.scheduledEvents(), s.ageRestricted());
-					case "src-files" -> new GuildPolicy.Sources(s.embeds(), !s.attachmentNames(), s.forumTags(), s.scheduledEvents(), s.ageRestricted());
-					case "src-tags" -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), !s.forumTags(), s.scheduledEvents(), s.ageRestricted());
-					case "src-events" -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), s.forumTags(), !s.scheduledEvents(), s.ageRestricted());
-					default -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), s.forumTags(), s.scheduledEvents(), !s.ageRestricted());
-				});
-			}
+			case "src-embeds", "src-files", "src-tags", "src-events", "src-age" ->                 // DEV-27, age-restricted channels
+					guilds.setSources(guildId, actor, version, current.sources().toggle(id.action().substring(4)));
 			case "retention" -> {
 				event.replyModal(retentionModal(current)).queue();
 				yield null;

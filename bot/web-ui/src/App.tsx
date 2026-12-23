@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { AdminWorkspace } from './components/AdminWorkspace';
-import { AllServersInbox } from './components/AllServersInbox';
-import { FollowUps } from './components/FollowUps';
+import { AdminWorkspace } from './features/admin/AdminWorkspace';
+import { AllServersInbox } from './features/inbox/AllServersInbox';
+import { FollowUps } from './features/followups/FollowUps';
 import { LandingPage } from './components/LandingPage';
-import { MemberWorkspace } from './components/MemberWorkspace';
+import { MemberWorkspace } from './features/member/MemberWorkspace';
 import { ServerHub } from './components/ServerHub';
 import { TopBar } from './components/TopBar';
-import { ToastRegion, type ToastMessage } from './components/Ui';
+import { ToastRegion, type ToastMessage } from './shared/Ui';
 import type { AuthState, ServerListResponse } from './types';
 
 interface Route {

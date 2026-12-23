@@ -1,126 +1,16 @@
 import type {
-  AdminWorkspace,
-  AuthState,
   CustomRule,
   Enrollment,
-  EverywhereFilter,
-  EverywhereResponse,
-  FollowUpsResponse,
   FeedbackResult,
   InboxPageResponse,
-  MessageSources,
   MemberProfile,
   MemberWorkspace,
-  ServerListResponse,
-  ServerTopic,
-  ShareRule,
   TemporaryInterest,
   TopicSaveResponse,
-} from './types';
+} from '../types';
+import { request } from './client';
 
-export class ApiError extends Error {
-  status: number;
-  code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
-
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const method = (init.method ?? 'GET').toUpperCase();
-  const headers = new Headers(init.headers);
-  if (method !== 'GET' && method !== 'HEAD') {
-    headers.set('X-Requested-With', 'AttentionWeb');
-  }
-  if (init.body !== undefined && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const res = await fetch(path, {
-    ...init,
-    method,
-    headers,
-    credentials: 'same-origin',
-  });
-
-  if (res.status === 204) {
-    return undefined as T;
-  }
-
-  const text = await res.text();
-  const data = text ? safeJson(text) : null;
-
-  if (!res.ok) {
-    const msg =
-      data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
-        ? data.error
-        : `Request failed with status ${res.status}`;
-    const code =
-      data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
-        ? data.code
-        : 'ERROR';
-    throw new ApiError(res.status, code, msg);
-  }
-
-  return data as T;
-}
-
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
-export const api = {
-  authMe: () => request<AuthState>('/api/auth/me'),
-
-  devLogin: (userId: string, username: string) =>
-    request<AuthState>('/api/auth/dev-login', {
-      method: 'POST',
-      body: JSON.stringify({ userId, username }),
-    }),
-
-  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
-
-  listServers: () => request<ServerListResponse>('/api/servers'),
-
-  // DEV-25: across all of the member's servers
-  everywhere: (f: EverywhereFilter, page: number) => {
-    const q = new URLSearchParams({ days: String(f.days), page: String(page) });
-    if (f.server) q.set('server', f.server);
-    if (f.kind) q.set('kind', f.kind);
-    if (f.outcome) q.set('outcome', f.outcome);
-    if (f.q.trim()) q.set('q', f.q.trim());
-    if (f.topic.trim()) q.set('topic', f.topic.trim());
-    if (f.saved) q.set('saved', 'true');
-    return request<EverywhereResponse>(`/api/me/inbox?${q.toString()}`);
-  },
-
-  setSaved: (guildId: string, messageId: string, saved: boolean) =>
-    request<void>(`/api/me/saved/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, {
-      method: saved ? 'PUT' : 'DELETE',
-    }),
-
-  savePreferences: (combineDigests: boolean) =>
-    request<{ combineDigests: boolean }>('/api/me/preferences', {
-      method: 'PUT',
-      body: JSON.stringify({ combineDigests }),
-    }),
-
-  // DEV-26
-  followUps: (all: boolean) => request<FollowUpsResponse>(`/api/me/follow-ups?all=${all}`),
-
-  setFollowUpState: (guildId: string, messageId: string, state: 'OPEN' | 'DONE' | 'DISMISSED') =>
-    request<void>(`/api/me/follow-ups/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ state }),
-    }),
-
+export const memberApi = {
   // DEV-28
   snoozeRule: (guildId: string, ruleId: string, duration: '1h' | '1d' | '1w' | 'forever' | 'resume') =>
     request<Record<string, string>>(
@@ -139,15 +29,6 @@ export const api = {
       `/api/servers/${encodeURIComponent(guildId)}/member/temporary/${encodeURIComponent(id)}`,
       { method: 'DELETE' }
     ),
-
-  setReminder: (guildId: string, messageId: string, at: string) =>
-    request<{ at: string }>(`/api/me/reminders/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ at }),
-    }),
-
-  cancelReminder: (guildId: string, messageId: string) =>
-    request<void>(`/api/me/reminders/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
 
   // Member endpoints
   memberWorkspace: (guildId: string) =>
@@ -284,58 +165,5 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ reason }),
       }
-    ),
-
-  // Admin / Server Owner endpoints
-  adminWorkspace: (guildId: string) =>
-    request<AdminWorkspace>(`/api/servers/${encodeURIComponent(guildId)}/admin`),
-
-  updateAdminPolicy: (
-    guildId: string,
-    body: {
-      version: number;
-      intelligenceEnabled: boolean;
-      allowDm: boolean;
-      allowModel: boolean;
-      confirmModelNotice: boolean;
-      allChannels: boolean;
-      excludePrivate: boolean;
-      retentionDays: number;
-      contentTtlHours: number;
-      includedChannelIds: string[];
-      excludedChannelIds: string[];
-      sources: MessageSources;
-    }
-  ) =>
-    request<AdminWorkspace>(`/api/servers/${encodeURIComponent(guildId)}/admin/policy`, {
-      method: 'PUT',
-      body: JSON.stringify(body),
-    }),
-
-  upsertServerTopic: (guildId: string, topicId: string, words: string) =>
-    request<ServerTopic[]>(
-      `/api/servers/${encodeURIComponent(guildId)}/admin/topics/${encodeURIComponent(topicId)}`,
-      {
-        method: 'PUT',
-        body: JSON.stringify({ words }),
-      }
-    ),
-
-  removeServerTopic: (guildId: string, topicId: string) =>
-    request<ServerTopic[]>(
-      `/api/servers/${encodeURIComponent(guildId)}/admin/topics/${encodeURIComponent(topicId)}`,
-      { method: 'DELETE' }
-    ),
-
-  addShare: (guildId: string, channelId: string, roleId: string) =>
-    request<ShareRule[]>(`/api/servers/${encodeURIComponent(guildId)}/admin/shares`, {
-      method: 'POST',
-      body: JSON.stringify({ channelId, roleId }),
-    }),
-
-  removeShare: (guildId: string, channelId: string, roleId: string) =>
-    request<ShareRule[]>(
-      `/api/servers/${encodeURIComponent(guildId)}/admin/shares/${encodeURIComponent(channelId)}/${encodeURIComponent(roleId)}`,
-      { method: 'DELETE' }
     ),
 };

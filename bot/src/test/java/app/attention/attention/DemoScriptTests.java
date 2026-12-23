@@ -48,11 +48,7 @@ class DemoScriptTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		// The demo runs in the daytime; without this, outcomes depend on the clock (quiet hours have their own tests).
 		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null").update();

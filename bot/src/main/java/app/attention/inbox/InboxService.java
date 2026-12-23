@@ -127,15 +127,9 @@ public class InboxService {
 				}
 				continue;
 			}
-			for (int offset = 0; offset < PER_SERVER_SCAN; offset += 50) {
-				List<DecisionView> batch = decisions.recent(g, userId, f.days(), 50, offset);
-				for (DecisionView d : batch) {
-					if (matches(f, d)) {
-						visibleItem(d).filter(i -> searched(f, i)).ifPresent(all::add);
-					}
-				}
-				if (batch.size() < 50) {
-					break;
+			for (DecisionView d : decisions.recentUpTo(g, userId, f.days(), PER_SERVER_SCAN, false)) {
+				if (matches(f, d)) {
+					visibleItem(d).filter(i -> searched(f, i)).ifPresent(all::add);
 				}
 			}
 		}
@@ -260,7 +254,7 @@ public class InboxService {
 		}
 		String where = "<#" + (i.message().threadId() != null ? i.message().threadId() : i.message().channelId()) + ">";
 		// DEV-20: member text can't ping anyone or pose as a link (the only link is "open", to the message itself).
-		String safe = text.replace("@", "@​").replace("[", "(").replace("]", ")");
+		String safe = app.attention.text.SafeText.inline(text);
 		return "• %s %s — %s · [open](%s)".formatted(icon(i.decision().eventType()), safe, where, i.message().jumpUrl());
 	}
 

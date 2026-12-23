@@ -69,11 +69,7 @@ class LoadTests {
 		int burstSeconds = Integer.getInteger("load.burstSeconds", 10);
 		dms.sendDelayMs = Long.getLong("load.sendDelayMs", 150);
 
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		List<JsonNode> corpus = new ArrayList<>();
 		JsonMapper json = JsonMapper.builder().build();

@@ -1,11 +1,10 @@
 package app.attention.rules;
 
+import app.attention.TestMessages;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,7 +21,6 @@ import app.attention.delivery.Dispatcher;
 import app.attention.discordadapter.UserError;
 import app.attention.enrollment.EnrollmentService;
 import app.attention.enrollment.OptedInMembers;
-import app.attention.events.IncomingMessage;
 import app.attention.events.IngestService;
 import app.attention.guild.GuildService;
 import app.attention.profile.CustomRule;
@@ -54,11 +52,7 @@ class CustomRulesTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null").update();   // outcomes independent of the clock
 		optedInCache.clear();
@@ -66,8 +60,7 @@ class CustomRulesTests {
 
 	long post(String channel, String author, String text) {
 		long id = nextMessageId++;
-		ingest.onCreate(new IncomingMessage(g.guildId, g.channel(channel), null, id, g.member(author), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(g.guildId, g.channel(channel), null, id, g.member(author), text), true);
 		return id;
 	}
 

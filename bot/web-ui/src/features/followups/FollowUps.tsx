@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, ExternalLink, ListChecks, RefreshCw, RotateCcw, X } from 'lucide-react';
-import { api } from '../api';
-import type { FollowUp, FollowUpsResponse } from '../types';
-import { formatRelativeTime } from './Ui';
+import { ArrowLeft, Check, ListChecks, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { api } from '../../api';
+import type { FollowUp, FollowUpsResponse } from '../../types';
+import { MessagePreview, OpenInDiscord } from '../../shared/InboxItemParts';
+import { formatRelativeTime } from '../../shared/Ui';
+import { UnavailableBanner } from '../../shared/UnavailableBanner';
 
 const KIND_LABEL: Record<FollowUp['kinds'][number], string> = {
   ASKS_YOU: 'Asks you',
@@ -100,18 +102,7 @@ export function FollowUps({
         </div>
       </div>
 
-      {data && data.unavailable.length > 0 && (
-        <div className="banner banner-warning" role="status">
-          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div className="stack-sm">
-            {data.unavailable.map((u) => (
-              <div key={u.guildId}>
-                <strong>{u.guildName}:</strong> {u.message}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {data && <UnavailableBanner servers={data.unavailable} />}
 
       <section className="stack-md" aria-live="polite" aria-busy={loading} aria-label="Follow-ups">
         {loading && !data && <div className="card">Loading your follow-ups…</div>}
@@ -129,18 +120,14 @@ export function FollowUps({
               </div>
               <span className="subtle">{formatRelativeTime(f.createdAt)}</span>
             </div>
-            <p style={{ fontSize: 14.5 }}>
-              {f.text ?? <span className="subtle">(Message preview expired per server retention policy.)</span>}
-            </p>
+            <MessagePreview text={f.text} />
             <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
               {f.evidence.map((e) => (
                 <li key={e} className="subtle">{e}</li>
               ))}
             </ul>
             <div className="row">
-              <a href={f.jumpUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                Open in Discord <ExternalLink size={13} />
-              </a>
+              <OpenInDiscord href={f.jumpUrl} />
               {f.reminderAt ? (
                 <>
                   <span className="subtle">Reminder: {new Date(f.reminderAt).toLocaleString()}</span>

@@ -1120,3 +1120,43 @@ One entry per work session that changed something, oldest first. New entries go 
   - Items stored before an admin turns it off stay stored until their normal retention, though hidden.
   - Discord's own age verification isn't checked; the member's opt-in stands in for it.
 - **Status:** committed `93c5e7d` on `feature/capability-improvements`, merged into `main` and pushed. Open: live P-67, S-29.
+
+### W-67 · 2026-12-23 · Code organisation refactor (no behaviour change)
+- **Request:** "organize all the code properly, each and every file and folder, make sure reusable code, no duplication, one file not more than 500 to 600 lines … first do R&D how developers organize code". After the research the owner approved five steps: "go ahead with all five steps".
+- **Situation:** the backend already used package-by-feature (15 Spring Modulith modules). The problems were measured: 10 files over 476 lines (the largest `MemberWorkspace.tsx` 1,871, `WebDashboardTests` 800, `MemberDashboardService` 700); 7 copies of the "no pings / no links" escaping; 3 copies of the cross-server decision scan; 17 repeated member-plus-opt-in checks in the web service; a five-way copy of the admin source toggle; repeated test setup (38 files) and message building (47 times in 33 files); a duplicated inbox card and banner in the web UI.
+- **Use case:** developers find code by feature, read files that fit on a screen, and fix escaping or access checks in one place.
+- **Steps taken:**
+  - **Step 1 (shared helpers):**
+    - new `text/SafeText` (`noPings`, `noLinks`, `inline`, `quote`) replaces the 7 copies in `DmComposer`, `InboxService`, `ReminderService`, `MessageFacts` and `AiAssist`;
+    - `DecisionQueries.recentUpTo(...)` replaces the 3 scan loops in `InboxService` and `FollowUpService`;
+    - `MemberDashboardService.requireMemberEnrolled(...)` replaces the 17 check pairs;
+    - `GuildPolicy.Sources.toggle(key)` replaces the five source cases in `AdminCommands`.
+  - **Step 2 (split large Java files):**
+    - `web/MemberDashboardService` (700 → 172: server list, workspace, opt-in, pause, resume, forget, preferences) plus `MemberSettingsService` (255: topics, keywords, channels, kinds, notifications, rules, snoozes, temporary interests), `MemberInboxService` (245: inbox pages, saved items, follow-ups, reminders, feedback), `MemberChecks` (the member-and-opted-in check and server names) and `MemberViews` (static mapping and parsing); `DashboardController` routes to the three services, with the same URLs;
+    - `enrollment/AttentionCommands` (605 → 370: command and component handlers) plus `AttentionViews` (268: text, menus, buttons, forms);
+    - `profile/ProfileService` (584 → 462) plus a new public `ProfileTimingService` (155: DEV-28 snoozes and temporary interests);
+    - `delivery/Dispatcher` (501 → 473): its nested `TokenBucket` moved to its own file. (Extracting the send checks was planned, but they share five dependencies and the delivery state with the loop, so the split would only add wiring; the file is under 500 without it.)
+    - tests updated only for the moved names (`AttentionViews.*`, `ProfileTimingService`, `TokenBucket`).
+  - **Step 3 (tests):**
+    - `TestMessages.live(...)` builds a plain live message (19 hand-written 19-argument constructions in 17 files replaced; the 28 that differ on purpose (edits, replies, backfill, extras) stay explicit so the test shows what's special);
+    - `TestData.reset(...)` replaces the same five reset lines in 25 test classes;
+    - `WebDashboardTests` (801) split into `WebTestSupport` (shared setup) plus `WebMemberSettingsTests` (8), `WebMemberInboxTests` (3), `WebSessionTests` (10) and `WebAdminTests` (1): 22 tests, as before;
+    - `AiHelpTests` (594) split into `AiTestSupport` plus `AiMatchingTests` (11), `AiCloseCallTests` (8) and `AiSummaryTests` (13): 32 tests, as before;
+    - `bot/docs/security-review.md` points to the new class names. Older report entries keep the names they had then.
+  - **Step 4 (web UI), done in a separate worktree in parallel and then brought in:**
+    - `features/member/` (`MemberWorkspace` shell 198 lines, `useMemberWorkspace` hook, one file per tab, `OptInPanel`, `ModeChoices`) replaces the 1,871-line `MemberWorkspace.tsx`;
+    - `features/admin/` (shell, hook, Policy, Topics, Sharing and Audit tabs) replaces the 790-line `AdminWorkspace.tsx`;
+    - `features/inbox/`, `features/followups/`; `shared/` for the duplicated pieces (`TabButton`, `OptionCard`, `ChannelLabel`, `UnavailableBanner`, `InboxItemParts`, `toggle()`, which replaced 9 identical toggles; the 4 add-only cases stay as they were);
+    - `api.ts` and `types.ts` split into `api/` and `types/` by area; `index.css` into `styles/`.
+    - Unsaved edits keep their state across tabs because the state stays in the page hook.
+  - **Step 5 (Python tools):** checked; the largest is `check_contracts.py` at 398 lines, so no change.
+- **Verification:** step 4 → `npm run build` OK, reproducible (same bundle hashes here as in the worktree; CSS byte-identical, JS 338.63 → 342.28 kB); every user-visible string, class and aria label of the old components is still present (script check); clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. The UI was not clicked through in a browser. Step 3 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; the split classes hold the same 22 web and 32 AI tests. Step 2 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; every main Java file is now under 500 lines (largest `AttentionEngine` 476). Step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+- **Pros / cons / limits:**
+  - Same behaviour, less duplication; Discord text is byte-for-byte the same (the existing text tests pass unchanged).
+  - Every main Java file is under 500 lines and the largest UI file is 316. Two test classes stay a little over 400 (`LifecycleTests` 447).
+  - Not done:
+    - `Dispatcher`'s send checks stay in the class (see step 2);
+    - 28 test messages that differ on purpose are still written out;
+    - the reorganised UI wasn't clicked through in a browser.
+  - Found and not changed: `bot/docs/security-review.md` T6 names a test `AiHelpTests.anAnswerOutsideTheAllowedValuesIsIgnored_V_AI_03` that doesn't exist (it predates this refactor).
+- **Status:** committed on `feature/capability-improvements`: step 1 `222a6e0`, step 2 `649e6f7`, step 3 `188f175`, step 4 `7857f9b`; docs `b7dce31`; merged into `main` and pushed. Open: click through the reorganised web UI once.

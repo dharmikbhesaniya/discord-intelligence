@@ -1,11 +1,9 @@
 package app.attention.understanding;
 
+import app.attention.TestMessages;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -16,7 +14,6 @@ import app.attention.PipelineTestConfig;
 import app.attention.TestData;
 import app.attention.enrollment.EnrollmentService;
 import app.attention.enrollment.OptedInMembers;
-import app.attention.events.IncomingMessage;
 import app.attention.events.IngestService;
 import app.attention.guild.GuildService;
 import app.attention.profile.ProfileService;
@@ -59,8 +56,7 @@ class CloseCallWorkerTests {
 
 	long post(String channel, String text) {
 		long id = nextId++;
-		ingest.onCreate(new IncomingMessage(g.guildId, g.channel(channel), null, id, g.member("m-engineer-paused"), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(g.guildId, g.channel(channel), null, id, g.member("m-engineer-paused"), text), true);
 		return id;
 	}
 
@@ -83,7 +79,7 @@ class CloseCallWorkerTests {
 		jev.answer = new DecisionModel.ModelSignals("DEADLINE", 0.8, 0.0, 0.9, "jev-1.16.0");
 		jdbc.sql("update member_enrollment set delivery_mode = 'IMMEDIATE' where user_id = ?").param(designer).update();
 		optedInCache.clear();
-		jev.nowYes.put(AiHelpTests.DESIGN_LABEL, 0.9);
+		jev.nowYes.put(AiCloseCallTests.DESIGN_LABEL, 0.9);
 		CountDownLatch release = new CountDownLatch(1);
 		jev.onCloseCall = () -> {
 			try {
@@ -95,7 +91,7 @@ class CloseCallWorkerTests {
 		};
 
 		long started = System.nanoTime();
-		long held = post("general", AiHelpTests.DESIGN_UNCLEAR);
+		long held = post("general", AiCloseCallTests.DESIGN_UNCLEAR);
 		long outage = post("incidents", "Production Redis is down, checkout API returning 500 errors for everyone");
 		Duration took = Duration.ofNanos(System.nanoTime() - started);
 

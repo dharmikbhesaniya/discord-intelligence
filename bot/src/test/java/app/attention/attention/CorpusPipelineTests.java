@@ -54,11 +54,7 @@ class CorpusPipelineTests {
 
 	@Test
 	void corpusThroughThePipeline() throws Exception {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		JsonMapper json = JsonMapper.builder().build();
 		Map<Long, JsonNode> labels = new HashMap<>();

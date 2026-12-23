@@ -237,3 +237,6 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 
 ## Found in the permission-coverage review (2026-12-23)
 - ~~**Age-restricted (NSFW) channels are treated like any channel the member can view.**~~ Resolved the same day (owner's choice): excluded by default; the bot reads them only if a server admin turns them on, and a member hears about them only if they turned them on too (live cases P-67, S-29).
+
+## Code organisation refactor (2026-12-23) remaining limitations
+No behaviour change was intended, and the 596 tests confirm it for the backend and the Discord text. The reorganised web UI passed the type check and build, and a script found every visible text and label of the old components still there. It was **not clicked through in a browser**, so check the member and admin pages once (switch tabs with unsaved edits, the all-servers inbox, follow-ups) before relying on it. `Dispatcher` (473 lines) keeps its send checks inline.

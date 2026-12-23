@@ -45,17 +45,11 @@ class LogHygieneTests {
 
 	@Test
 	void logsNeverContainMessageTextOrKeys(CapturedOutput output) {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		dms.willReturn(new SendResult.Retryable("HTTP 500"));
 		long id = 80_000_000;
-		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("incidents"), null, id, g.member("m-engineer-paused"), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, MARKER + " — 500 errors outage", List.of(), List.of(), false, null, 0, 0, 0,
-				IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(g.guildId, g.channel("incidents"), null, id, g.member("m-engineer-paused"), MARKER + " — 500 errors outage"), true);
 		ingest.onEdit(new IncomingMessage(g.guildId, g.channel("incidents"), null, id, g.member("m-engineer-paused"), false, null, false,
 				OffsetDateTime.now(ZoneOffset.UTC), OffsetDateTime.now(ZoneOffset.UTC), MARKER + " (edited)", List.of(), List.of(), false, null,
 				0, 0, 0, IncomingMessage.Origin.LIVE), true);

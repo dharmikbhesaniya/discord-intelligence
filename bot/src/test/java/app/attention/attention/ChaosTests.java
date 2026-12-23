@@ -1,12 +1,10 @@
 package app.attention.attention;
 
+import app.attention.TestMessages;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
 
 import app.attention.FakeDmSender;
 import app.attention.FixtureGuild;
@@ -55,17 +53,12 @@ class ChaosTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 	}
 
 	IncomingMessage msg(String text) {
-		return new IncomingMessage(g.guildId, g.channel("incidents"), null, nextId++, g.member("m-engineer-paused"), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE);
+		return TestMessages.live(g.guildId, g.channel("incidents"), null, nextId++, g.member("m-engineer-paused"), text);
 	}
 
 	@Test

@@ -47,7 +47,7 @@ final class DmComposer {
 			// DEV-20: every quoted line is a link, so a message of many short lines can pass Discord's limit. Quote it plainly
 			// instead; the headline and the "Open message" button still link to it.
 			dm = format.formatted(ICON.getOrDefault(eventType, "💬"), headline, where, guildName, inShort,
-					quote(truncate(text).replace("[", "(").replace("]", ")")), facts.isEmpty() ? "" : "\n" + facts, why);
+					quote(app.attention.text.SafeText.noLinks(truncate(text))), facts.isEmpty() ? "" : "\n" + facts, why);
 		}
 		return dm.length() <= MAX_CHARS ? dm : dm.substring(0, MAX_CHARS - 1) + "…";
 	}
@@ -56,7 +56,7 @@ final class DmComposer {
 	private static String quotedLink(String s, String jumpUrl) {
 		StringBuilder sb = new StringBuilder();
 		for (String line : s.split("\n")) {
-			String safe = line.replace("@", "@​").replace("[", "(").replace("]", ")").replace("](", ")(").strip();
+			String safe = app.attention.text.SafeText.inline(line).strip();
 			if (sb.length() > 0) {
 				sb.append('\n');
 			}
@@ -105,7 +105,7 @@ final class DmComposer {
 	}
 
 	private static String inline(String s) {
-		String one = s.replace("\n", " ").replace("@", "@​").replace("[", "(").replace("]", ")");
+		String one = app.attention.text.SafeText.inline(s.replace("\n", " "));
 		return one.length() <= ITEM_PREVIEW_CHARS ? one : one.substring(0, ITEM_PREVIEW_CHARS - 1).stripTrailing() + "…";
 	}
 
@@ -157,6 +157,6 @@ final class DmComposer {
 
 	private static String quote(String s) {
 		// Neutralise mentions and links pings; allowed mentions are empty anyway (V-DLV-05).
-		return "> " + s.replace("@", "@​").replace("\n", "\n> ");
+		return app.attention.text.SafeText.quote(app.attention.text.SafeText.noPings(s));
 	}
 }

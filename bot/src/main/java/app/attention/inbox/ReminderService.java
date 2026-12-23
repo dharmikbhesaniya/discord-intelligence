@@ -188,7 +188,7 @@ public class ReminderService {
 
 	private static String quote(String s) {
 		String one = s.length() <= 200 ? s : s.substring(0, 199).stripTrailing() + "…";
-		return "> " + one.replace("@", "@\u200b").replace("[", "(").replace("]", ")").replace("\n", "\n> ");
+		return app.attention.text.SafeText.quote(app.attention.text.SafeText.inline(one));
 	}
 
 	/** V-PRIV-03: /attention forget removes the member's reminders in that server. */

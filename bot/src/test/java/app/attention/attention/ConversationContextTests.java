@@ -52,11 +52,7 @@ class ConversationContextTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null").update();   // independent of the clock
 		optedInCache.clear();
