@@ -928,3 +928,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **552 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser or on Discord.
 - **Pros / cons / limits:** one place for everything, with fewer digest DMs if wanted. Web only; the combined digest uses the earliest digest time; the page cost grows with the number of servers.
 - **Status:** committed `e1abcbc` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-29, W-30.
+
+### W-57 · 2026-12-23 · DEV-26: follow-ups and incident timelines
+- **Request:** "start working on DEV-26". Asked two questions; the owner chose **action list + timelines** and **web only**.
+- **Situation:** the bot already extracted facts as written (DEV-10) and grouped incidents with their fix (DEV-09), but nothing showed a member what they still owe or how an incident went.
+- **Use case:** a member sees requests that @mention them, stated deadlines and action items in one list (with the evidence and a link), marks them done themselves, and can see an incident's story from report to fix.
+- **Steps taken:**
+  - Tests first: `FollowUpTests` (7) and a web test.
+  - V15 `follow_up_state`; `FollowUpService`; `InboxService.usableServers` (shared with DEV-25); `DecisionQueries.recentForFollowUps`, `clusterOf`, `cluster`; `JournalReader.clusterMessages`.
+  - Web: `GET`/`PUT /api/me/follow-ups`, `/follow-ups` page (`FollowUps`), server-list button; bundle `index-Cgc-8EOR.js`.
+  - Docs: chapters 02, 03 (UC-48), 04, 05, 06, 07 (incl. V15), 08, 10, 11 (FUT-03 implemented); live cases W-31, W-32 (checklist 260 → 262).
+- **Output:** *Asks you · Deadline — you were @mentioned in a direct request (the kind of message was detected by the rules) · Deadline (as written): Friday 5pm IST*; *Action (as written): update the redis runbook · no owner stated*; an incident card *reported → fixed*.
+- **Scenarios covered (FUT-03):** an owner shown as written (or "no owner stated"); a due date as written; cancellation as written; the fix in the timeline; timeline and links only for permitted messages; an unassigned task stays unassigned; revoked or deleted sources hidden; marks per member; forget clears them.
+- **Verification:** clean build `./mvnw clean test` → **560 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser or on Discord.
+- **Pros / cons / limits:** evidence-based, nothing invented, no automatic actions. Needs an @mention to be "asks you"; not closed by replies; 14 days; web only.
+- **Status:** committed `5372935` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-31, W-32.

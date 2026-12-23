@@ -96,24 +96,8 @@ public class InboxService {
 	 */
 	public Everywhere everywhere(long userId, java.util.function.LongPredicate stillMember, Filter f, int page) {
 		List<Item> all = new ArrayList<>();
-		List<Unavailable> unavailable = new ArrayList<>();
-		for (app.attention.enrollment.Enrollment e : enrollments.allFor(userId)) {
-			long g = e.guildId();
-			if (f.guildId() != null && f.guildId() != g) {
-				continue;
-			}
-			if (e.status() == app.attention.enrollment.Enrollment.Status.LEFT) {
-				unavailable.add(new Unavailable(g, "LEFT"));
-				continue;
-			}
-			if (guilds.activePolicy(g).isEmpty()) {
-				unavailable.add(new Unavailable(g, "BOT_REMOVED"));
-				continue;
-			}
-			if (!stillMember.test(g)) {
-				unavailable.add(new Unavailable(g, "NOT_A_MEMBER"));
-				continue;
-			}
+		Servers servers = usableServers(userId, stillMember, f.guildId());
+		for (long g : servers.usable()) {
 			for (int offset = 0; offset < PER_SERVER_SCAN; offset += 50) {
 				List<DecisionView> batch = decisions.recent(g, userId, f.days(), 50, offset);
 				for (DecisionView d : batch) {
@@ -129,7 +113,39 @@ public class InboxService {
 		all.sort(java.util.Comparator.comparing((Item i) -> i.decision().createdAt()).reversed());
 		int from = Math.min(Math.max(0, page) * EVERYWHERE_PAGE_SIZE, all.size());
 		int to = Math.min(from + EVERYWHERE_PAGE_SIZE, all.size());
-		return new Everywhere(List.copyOf(all.subList(from, to)), to < all.size(), List.copyOf(unavailable));
+		return new Everywhere(List.copyOf(all.subList(from, to)), to < all.size(), servers.unavailable());
+	}
+
+	/** The member's servers that can be shown now, and those that can't (with why). */
+	public record Servers(List<Long> usable, List<Unavailable> unavailable) {
+	}
+
+	/**
+	 * DEV-25/26: the servers a cross-server page may include: the member opted in (or paused), the bot is still installed,
+	 * and {@code stillMember} (Discord membership) holds. The others are named with a reason.
+	 */
+	public Servers usableServers(long userId, java.util.function.LongPredicate stillMember, Long onlyGuild) {
+		List<Long> usable = new ArrayList<>();
+		List<Unavailable> unavailable = new ArrayList<>();
+		for (app.attention.enrollment.Enrollment e : enrollments.allFor(userId)) {
+			long g = e.guildId();
+			if (onlyGuild != null && onlyGuild != g) {
+				continue;
+			}
+			if (e.status() == app.attention.enrollment.Enrollment.Status.LEFT) {
+				unavailable.add(new Unavailable(g, "LEFT"));
+			}
+			else if (guilds.activePolicy(g).isEmpty()) {
+				unavailable.add(new Unavailable(g, "BOT_REMOVED"));
+			}
+			else if (!stillMember.test(g)) {
+				unavailable.add(new Unavailable(g, "NOT_A_MEMBER"));
+			}
+			else {
+				usable.add(g);
+			}
+		}
+		return new Servers(List.copyOf(usable), List.copyOf(unavailable));
 	}
 
 	/** One decision, if the message still exists and the member can still see it. */

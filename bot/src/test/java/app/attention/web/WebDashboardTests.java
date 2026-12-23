@@ -205,6 +205,29 @@ class WebDashboardTests {
 		mvc.perform(get("/api/me/inbox").cookie(session)).andExpect(jsonPath("$.combineDigests").value(true));
 	}
 
+	/** DEV-26: follow-ups are the member's own: signed-in only, marks need the security header, a valid state and their own item. */
+	@Test
+	void followUpsAreTheMembersOwn_DEV26() throws Exception {
+		mvc.perform(get("/follow-ups")).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
+		mvc.perform(get("/api/me/follow-ups")).andExpect(status().isUnauthorized());
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		mvc.perform(get("/api/me/follow-ups").cookie(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(0))
+				.andExpect(jsonPath("$.incidents.length()").value(0));
+		String path = "/api/me/follow-ups/" + GUILD_ID + "/123456789";
+		mvc.perform(put(path).cookie(session).contentType(MediaType.APPLICATION_JSON).content("""
+				{"state":"DONE"}""")).andExpect(status().isForbidden());
+		mvc.perform(put(path).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"state":"FINISHED"}""")).andExpect(status().isBadRequest());
+		mvc.perform(put(path).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"state":"DONE"}"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error").value(Matchers.containsString("isn't one of your follow-ups")));
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {

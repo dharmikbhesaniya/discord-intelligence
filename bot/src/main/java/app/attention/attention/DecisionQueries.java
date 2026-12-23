@@ -50,6 +50,37 @@ public class DecisionQueries {
 				.params(guildId, userId, days, limit, offset).query(this::map).list();
 	}
 
+	/** DEV-26: an incident (or other cluster) as stored: kind, state, first seen and when it was fixed. */
+	public record ClusterView(UUID clusterId, long guildId, String eventType, String state, java.time.OffsetDateTime firstSeen,
+			java.time.OffsetDateTime resolvedAt) {
+	}
+
+	/**
+	 * DEV-26: like {@link #recent} but also the decisions not shown because Discord already pinged the member (a request that
+	 * @mentions them is still something to follow up). Never those a member's own "never" setting suppressed.
+	 */
+	public List<DecisionView> recentForFollowUps(long guildId, long userId, int days, int limit, int offset) {
+		return jdbc.sql("select " + COLUMNS + """
+				 from decision where guild_id = ? and user_id = ?
+				and (outcome <> 'SUPPRESS' or 'NATIVE_PING_DUPLICATE' = any(reason_codes))
+				and created_at > now() - make_interval(days => ?) order by created_at desc limit ? offset ?""")
+				.params(guildId, userId, days, limit, offset).query(this::map).list();
+	}
+
+	/** DEV-26: the cluster a decision belongs to, if any. */
+	public Optional<UUID> clusterOf(UUID decisionId) {
+		return jdbc.sql("select cluster_id from decision where decision_id = ? and cluster_id is not null").param(decisionId)
+				.query(UUID.class).optional();
+	}
+
+	public Optional<ClusterView> cluster(UUID clusterId) {
+		return jdbc.sql("select cluster_id, guild_id, event_type, state, first_seen, resolved_at from event_cluster where cluster_id = ?")
+				.param(clusterId)
+				.query((rs, i) -> new ClusterView(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4),
+						rs.getObject(5, java.time.OffsetDateTime.class), rs.getObject(6, java.time.OffsetDateTime.class)))
+				.optional();
+	}
+
 	/** Digest: DIGEST decisions not yet included in a digest. */
 	public List<DecisionView> pendingDigest(long guildId, long userId) {
 		return jdbc.sql("select " + COLUMNS + """

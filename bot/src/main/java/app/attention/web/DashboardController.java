@@ -59,6 +59,20 @@ class DashboardController {
 		return members.savePreferences(session, body);
 	}
 
+	@GetMapping("/me/follow-ups")
+	FollowUpsResponse followUps(@RequestParam(defaultValue = "false") boolean all, HttpServletRequest request) {
+		WebSession session = sessions.requireSession(request);
+		return members.followUps(session, all);
+	}
+
+	@PutMapping("/me/follow-ups/{guildId}/{messageId}")
+	ResponseEntity<Void> setFollowUpState(@PathVariable String guildId, @PathVariable String messageId, @RequestBody FollowUpStateRequest body,
+			HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		members.setFollowUpState(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), body);
+		return ResponseEntity.noContent().build();
+	}
+
 	// ------------------------------------------------------------------ member workspace
 
 	@GetMapping("/servers/{guildId}/member")

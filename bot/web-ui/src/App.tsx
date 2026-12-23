@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { AdminWorkspace } from './components/AdminWorkspace';
 import { AllServersInbox } from './components/AllServersInbox';
+import { FollowUps } from './components/FollowUps';
 import { LandingPage } from './components/LandingPage';
 import { MemberWorkspace } from './components/MemberWorkspace';
 import { ServerHub } from './components/ServerHub';
@@ -10,7 +11,7 @@ import { ToastRegion, type ToastMessage } from './components/Ui';
 import type { AuthState, ServerListResponse } from './types';
 
 interface Route {
-  mode: 'hub' | 'member' | 'admin' | 'inbox';
+  mode: 'hub' | 'member' | 'admin' | 'inbox' | 'follow-ups';
   guildId: string | null;
 }
 
@@ -21,6 +22,9 @@ function parsePath(pathname: string): Route {
   }
   if (/^\/inbox\/?$/.test(pathname)) {
     return { mode: 'inbox', guildId: null };                  // DEV-25: all servers
+  }
+  if (/^\/follow-ups\/?$/.test(pathname)) {
+    return { mode: 'follow-ups', guildId: null };             // DEV-26
   }
   return { mode: 'hub', guildId: null };
 }
@@ -150,6 +154,8 @@ export function App() {
       <main className="container">
         {!auth.authenticated ? (
           <LandingPage auth={auth} authError={authError} onDevLogin={handleDevLogin} />
+        ) : route.mode === 'follow-ups' ? (
+          <FollowUps onNavigate={navigate} onNotify={notify} />
         ) : route.mode === 'inbox' ? (
           <AllServersInbox onNavigate={navigate} onNotify={notify} />
         ) : route.mode === 'member' && route.guildId ? (

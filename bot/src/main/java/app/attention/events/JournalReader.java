@@ -75,6 +75,18 @@ public class JournalReader {
 				.optional();
 	}
 
+	/** DEV-26: the newest revision of each message in a cluster that wasn't deleted, oldest message first. */
+	public List<JournaledMessage> clusterMessages(UUID clusterId) {
+		List<UUID> ids = jdbc.sql("""
+				select s.event_id from source_event s
+				where s.cluster_id = ? and s.op <> 'DELETE'
+				  and not exists (select 1 from source_event n where n.message_id = s.message_id and n.revision > s.revision)
+				order by s.created_at, s.message_id""").param(clusterId).query(UUID.class).list();
+		List<JournaledMessage> out = new ArrayList<>();
+		ids.forEach(id -> find(id).ifPresent(out::add));
+		return out;
+	}
+
 	/** V-DLV-02: true if the message has a DELETE revision. */
 	public boolean isDeleted(long messageId) {
 		return jdbc.sql("select exists (select 1 from source_event where message_id = ? and op = 'DELETE')")
