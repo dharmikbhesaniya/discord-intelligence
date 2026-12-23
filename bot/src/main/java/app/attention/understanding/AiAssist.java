@@ -70,6 +70,7 @@ public class AiAssist {
 	private static final Pattern LINK = Pattern.compile("(?i)\\b(?:https?://|www\\.|discord\\.gg/)\\S*");
 	private static final Pattern MARKUP = Pattern.compile("[*_~`|>\\[\\]()#]");
 
+	private final AiHealth health;
 	private final ObjectProvider<WriterGateway> gateway;
 	private final ModelProperties props;
 	private final GuildService guilds;
@@ -92,7 +93,8 @@ public class AiAssist {
 
 	private final Map<String, CompletableFuture<Optional<String>>> inFlight = new ConcurrentHashMap<>();
 
-	AiAssist(ObjectProvider<WriterGateway> gateway, ModelProperties props, GuildService guilds, ModelGate gate) {
+	AiAssist(ObjectProvider<WriterGateway> gateway, ModelProperties props, GuildService guilds, ModelGate gate, AiHealth health) {
+		this.health = health;
 		this.gateway = gateway;
 		this.props = props;
 		this.guilds = guilds;
@@ -101,7 +103,7 @@ public class AiAssist {
 
 	/** A writer is configured, this job is on, and the server's admin allowed AI. */
 	public boolean available(long guildId, Feature feature) {
-		if (!props.writerAvailable() || gateway.getIfAvailable() == null) {
+		if (!props.writerAvailable() || gateway.getIfAvailable() == null || !health.writerUsable()) {     // DEV-17
 			return false;
 		}
 		boolean on = switch (feature) {

@@ -158,4 +158,17 @@ class JevModelTests {
 		call("redis is down");
 		assertThat(meters.counter("attention.model.tokens", "provider", "jev", "direction", "input").count()).isEqualTo(428);
 	}
+
+	/** DEV-17: a private, tiny check of the key — 401/403 means rejected, 200 working. */
+	@Test
+	void checkTellsARejectedKeyFromAWorkingOne_DEV17() {
+		server.response = FakeJevServer.answerWithNouls("OTHER", 0.5, 0, 0, java.util.Map.of("ok", 0.9));
+		assertThat(jev.check(Duration.ofSeconds(2)).state()).isEqualTo(ProviderHealth.State.WORKING);
+		server.status = 401;
+		ProviderHealth rejected = jev.check(Duration.ofSeconds(2));
+		assertThat(rejected.state()).isEqualTo(ProviderHealth.State.KEY_REJECTED);
+		assertThat(rejected.detail()).isEqualTo("HTTP 401").doesNotContain("test-key");
+		server.status = 503;
+		assertThat(jev.check(Duration.ofSeconds(2)).state()).isEqualTo(ProviderHealth.State.UNREACHABLE);
+	}
 }

@@ -30,6 +30,16 @@ public interface DecisionModel {
 	 */
 	List<Double> closeCalls(String text, List<String> labels, Duration timeout);
 
+	/** DEV-17: the model id shown to admins (e.g. "jev-1.16.0"); the provider name by default. */
+	default String model() {
+		return name();
+	}
+
+	/** DEV-17: a private check that this service accepts the key; never throws. Stand-ins (tests) are always working. */
+	default ProviderHealth check(Duration timeout) {
+		return ProviderHealth.working();
+	}
+
 	/** Classification only (kept for the real-key comparison test). */
 	default ModelSignals evaluate(ModelRequest request, Duration timeout) {
 		return understand(new UnderstandRequest(request.text(), request.allowedEventTypes(), List.of()), timeout).signals()

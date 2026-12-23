@@ -451,6 +451,7 @@ Setup and failure cases. Each needs a change in `bot/.env` and a restart; put th
 | A-23 | AI on (writer key set) | A-07 with `ping @jane, call +1 415-555-0134, see https://admin:pw@status.example.com/x?access_token=abc123` added | the **In short** line has no handle, phone number, password or token (what was sent is pinned by `ModelSafetyTests`; the bot never logs message text) (DEV-06) | |
 | A-24 | AI on; server text retention set to **1 h** | A-07, then A deletes that message | the summary isn't reused afterwards (it went with the message); after an hour no summary of it is kept (DEV-06) | |
 | A-25 | AI on (Jev key) | A posts A-09's message, and within a second M-CRIT in another channel | B gets the M-CRIT DM at once (no wait for Jev); the A-09 item settles a few seconds later (DM or digest); `attention_model_calls_total{feature="close_call"}` rose by at most 1; an outage is never a close call (DEV-16) | |
+| A-26 | AI keys in `bot/.env` (one deliberately wrong, e.g. a typo in `TYPESAFE_API_KEY`), restart | A: `/admin status`, then the web admin page | both show *AI: Jev (…): key rejected (HTTP 401) — the rules decide alone · ChatGPT (…): working*; A-01 gets no Jev reason; A-07 still gets **In short** (DEV-17) | |
 
 ## 11. Running the bot (operator checks)
 
@@ -465,6 +466,7 @@ Run these on the machine that hosts the bot, from `bot/`.
 | O-05 | `docker compose stop postgres`, check `curl -s localhost:8081/actuator/health`, wait 30 s, `docker compose start postgres` | `DOWN` while the database is stopped, `UP` again after it starts, without restarting the bot; then M-CRIT `#…` gives B a **DM** | |
 | O-06 | set a wrong `DISCORD_BOT_TOKEN` and start the bot | it stops at startup with a token error instead of running half-connected (Docker keeps retrying it); put the right token back | |
 | O-07 | `docker compose --profile app --profile observability up -d`, open `http://localhost:9090/targets` and `/rules` | the bot target is **UP**; 8 alert rules are loaded | |
+| O-08 | start the bot with AI keys set | `docker compose logs bot \| grep 'AI check'` | one line saying whether each AI service works; no key in it (DEV-17) | |
 
 ## Results log
 

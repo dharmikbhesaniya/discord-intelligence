@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class WriterAnswerTests {
 
 	static final ModelUsage USAGE = new ModelUsage(new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
-	final AiAssist assist = new AiAssist(null, null, null, null);
+	final AiAssist assist = new AiAssist(null, null, null, null, null);
 
 	@Test
 	void ruleIdeasNeedAKnownAction() {

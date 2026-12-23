@@ -16,6 +16,11 @@ public interface WriterGateway {
 	/** The model id answering, e.g. "claude-haiku-5-5" or "gpt-6-luna". */
 	String model();
 
+	/** DEV-17: a private check that this service accepts the key (a free model list); never throws. */
+	default ProviderHealth check(java.time.Duration timeout) {
+		return ProviderHealth.working();
+	}
+
 	/**
 	 * @return the JSON answer
 	 * @throws DecisionModel.ModelUnavailable on timeout, rate limit, server error, refusal or a cut-off answer

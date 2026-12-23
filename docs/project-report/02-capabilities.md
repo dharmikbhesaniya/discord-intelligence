@@ -30,7 +30,7 @@ Every feature of the bot. Each entry gives: **what it does**, **when it's used**
 - **Edit safety:** if two admins change settings at the same time, the second save is refused with "someone changed this, run it again".
 
 ### `/admin status`
-- **Output:** server name, intelligence on/off, which channels are read (e.g. *3 selected* or *all channels the bot can see, 2 skipped, private channels skipped*), number of opted-in members, reading mode (full, or limited without Message Content), version, gateway ping, connected servers, uptime.
+- **Output:** server name, intelligence on/off, which channels are read (e.g. *3 selected* or *all channels the bot can see, 2 skipped, private channels skipped*), number of opted-in members, reading mode (full, or limited without Message Content), **whether each AI service really works** when AI is set up (DEV-17, e.g. *AI: Jev (jev-1.16.0): key rejected (HTTP 401) — the rules decide alone · ChatGPT (gpt-6-luna): working*), version, gateway ping, connected servers, uptime.
 
 ---
 
@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 244 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 246 manual cases.
 
 ---
 
@@ -431,3 +431,6 @@ Feedback still changes nothing until the member clicks **Apply**, and now every 
 
 ## DEV-16: close calls that never get in the way (2026-12-23)
 When Jev judges a close call, nothing else waits for it: the question is asked on separate workers, a critical alert is never held for Jev at all, and if Jev is slow, busy or failing the member simply gets the rules' outcome. A held item doesn't appear in a digest while it's being judged, and a late answer never sends a DM for something already in a digest.
+
+## DEV-17: the bot checks its AI keys (2026-12-23)
+At startup and every 6 hours the bot checks each configured AI service privately — Jev with one tiny synthetic question, ChatGPT or Claude with their free model list — and reports **working**, **key rejected** or **unreachable** in the log, in `/admin status` and on the web admin page. A rejected key is no longer used: without Jev the rules decide alone (no wasted failing calls); without the writer there are no AI drafts or summaries. A temporary network problem isn't treated as a rejected key. The writer never stands in for Jev. Checked on 2026-12-23 with the owner's real keys: *Jev: key rejected (HTTP 401) · ChatGPT: working*.

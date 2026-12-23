@@ -88,6 +88,13 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 
 	private final GuildService guilds;
 	private final ObjectProvider<OptedInCounter> optedIn;
+	/** DEV-17: whether each configured AI service really works; null when the AI module isn't there. */
+	private AiStatusSource aiStatus;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void aiStatus(AiStatusSource aiStatus) {
+		this.aiStatus = aiStatus;
+	}
 	private final boolean modelAvailable;
 	private final String modelNotice;
 	private final boolean limitedMode;
@@ -322,7 +329,8 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		OptedInCounter counter = optedIn.getIfAvailable();
 		return new StatusReport(version(), event.getJDA().getGatewayPing(), event.getJDA().getGuildCache().size(),
 				Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime()), event.getGuild().getName(),
-				p.intelligenceEnabled(), channelSummary(p, false), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode)
+				p.intelligenceEnabled(), channelSummary(p, false), counter == null ? 0 : counter.countOptedIn(p.guildId()), limitedMode,
+				aiStatus == null || !modelAvailable ? null : aiStatus.summary())                                             // DEV-17
 				.format();
 	}
 

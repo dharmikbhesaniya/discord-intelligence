@@ -104,4 +104,13 @@ class AdminCommandsTests {
 		assertThat(AdminCommands.notice(false, "Claude (Anthropic)")).contains("Claude (Anthropic)", "Never sent:").doesNotContain("Jev", "ChatGPT");
 		assertThat(AdminCommands.notice(true, null)).contains("TypeSafe Jev").doesNotContain("Claude", "ChatGPT");
 	}
+
+	/** DEV-17: /admin status says whether each AI service really works (never a key). */
+	@Test
+	void statusShowsWhetherTheAiServicesWork_DEV17() {
+		String text = new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, "1 selected", 1, false,
+				"Jev (jev-1.16.0): key rejected (HTTP 401) — the rules decide alone · ChatGPT (gpt-6-luna): working").format();
+		assertThat(text).contains("AI: Jev (jev-1.16.0): key rejected (HTTP 401) — the rules decide alone · ChatGPT (gpt-6-luna): working");
+		assertThat(new StatusReport("dev", 1, 1, Duration.ZERO, "x", true, "1 selected", 1, false).format()).doesNotContain("AI:");
+	}
 }

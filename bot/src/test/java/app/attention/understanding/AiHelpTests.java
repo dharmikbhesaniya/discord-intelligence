@@ -264,6 +264,24 @@ class AiHelpTests {
 	}
 
 	@Autowired app.attention.attention.DecisionQueries decisionQueries;
+	@Autowired AiHealth aiHealth;
+
+	/** DEV-17 (R-AI-14): with Jev's key rejected the rules decide alone (no calls), and the writer still summarizes. */
+	@Test
+	void aRejectedJevKeyStopsJevCallsButNotTheWriter_DEV17() {
+		allowAi();
+		writer.answers.put("summary", a -> "{\"summary\":\"Redis outage, rollback in progress.\"}");
+		try {
+			aiHealth.force(ProviderHealth.rejected("HTTP 401"), ProviderHealth.working());
+			post("general", UNCLEAR);
+			assertThat(jev.understandRequests).as("no call with a rejected key").isEmpty();
+			assertThat(assist.summarize(g.guildId, 777, LONG_OUTAGE)).isPresent();
+		}
+		finally {
+			aiHealth.force(null, null);
+		}
+	}
+
 
 	/** DEV-16 (R-AI-12): while Jev is being asked, the held member's item is not offered to the digest. */
 	@Test

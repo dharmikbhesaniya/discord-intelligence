@@ -172,7 +172,9 @@ final class DashboardDtos {
 			List<String> builtInTopics,
 			List<ServerTopicDto> serverTopics,
 			List<ShareDto> shares,
-			List<AuditEntryDto> auditLog) {
+			List<AuditEntryDto> auditLog,
+			/** DEV-17: whether each configured AI service really works (never a key); null when no AI is set up. */
+			String aiStatus) {
 	}
 
 	record OptInRequest(List<String> topics, List<String> eventTypes, String deliveryMode) {

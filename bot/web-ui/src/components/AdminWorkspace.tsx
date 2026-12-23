@@ -186,6 +186,15 @@ export function AdminWorkspace({
           <TelemetryCard label="Bot Uptime" value={formatDuration(ws.uptimeSeconds)} />
         </div>
 
+        {ws.aiStatus && (
+          <div className={`banner ${ws.aiStatus.includes('rejected') || ws.aiStatus.includes('unreachable') ? 'banner-warning' : 'banner-info'}`}>
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>AI services:</strong> {ws.aiStatus}
+            </div>
+          </div>
+        )}
+
         {ws.limitedMode && (
           <div className="banner banner-warning">
             <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
