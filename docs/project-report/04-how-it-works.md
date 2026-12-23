@@ -300,3 +300,16 @@ Flyway **V18**: `saved_item(guild_id → guild on delete cascade, user_id, messa
 - forget → delete.
 
 Web: `GET /api/me/inbox?q=&topic=&saved=` and `PUT`/`DELETE /api/me/saved/{guild}/{message}` (CSRF). `EverywhereItemDto` gains `messageId` and `saved`. Bundle `index-BPHaGv6z.js`.
+
+## DEV-30 implementation note
+- **Frozen held-out set:** `contracts/semantic/topic-meaning.json` (v1, 93 cases: `variant` / `paraphrase` / `negative`, split `tune` / `holdout`; generated once and committed).
+- **`SemanticBenchmarkTests` (offline, in the normal suite):**
+  - Rules use the real matching: `RuleIndex.compile` for one member watching every topic, then `PhraseMatcher.scan(Tokens.of(text))`.
+  - Local fuzzy: `text.FuzzyTerms` (test code only). A common prefix of ≥ 5 letters with a length difference of ≤ 4, or a Damerau–Levenshtein distance of ≤ 1 (≤ 2 for words of 8+ letters), or two or three joined pieces. Only single-word terms of 5+ letters, never exact matches.
+  - It scores the holdout (micro precision, recall, F1; unrelated chat matched) and counts corpus messages given a topic their labels lack, and pins the numbers.
+- **`SemanticEmbeddingsLiveTests` (tag `live`, excluded by default):**
+  - Embeds the topic profiles (`id: terms`), the set and the corpus with `text-embedding-3-small`.
+  - Picks the cosine threshold (top 2) that maximises F1 on *tune*, then scores *holdout* and the corpus.
+  - Writes `target/benchmarks/semantic-embeddings.json`.
+- **Build:** `pom.xml` now excludes the groups `load,live`.
+- **The bot:** no production code changed.

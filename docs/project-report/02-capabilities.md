@@ -529,3 +529,20 @@ All of these are the member's explicit choice, per server, and Quiet mode and qu
   - It disappears when the message is deleted or you can't open it any more, and is deleted with `/attention forget` and by an hourly clean-up once the message is gone.
   - At most 500 per server.
 - Web only, the same page as DEV-25.
+
+## DEV-30: richer meaning matching measured, not adopted (2026-12-23)
+A comparison, not a new feature; the bot is unchanged. A frozen synthetic held-out set of messages about a topic **without its words**, plus the 1,000-message corpus for false matches, compared the rules (today), a local fuzzy matcher (no model) and OpenAI embeddings (synthetic text only):
+
+| Holdout (61 synthetic cases) | Rules (today) | Rules + local fuzzy | OpenAI embeddings | Rules + embeddings |
+|---|---|---|---|---|
+| F1 | 0.226 | 0.395 | **0.690** | 0.650 |
+| Recall: same word, other form or typo (15) | 0.267 | 0.933 | 0.933 | 0.933 |
+| Recall: other words (30) | 0.100 | 0.100 | **0.867** | 0.867 |
+| Unrelated chat matched (of 16) | 1 | 4 | 1 | 2 |
+| Corpus messages given a topic their labels lack (of 960) | 305 | 455 | 522 | 661 |
+
+- **Local fuzzy:** finds the same word in other forms and with typos, but wrongly matches unrelated words ("front desk" → frontend, "commute" → community). It adds false matches, so it isn't used.
+- **Embeddings:** understand other words far better (recall 0.867 vs 0.100). But they add topics to many more realistic messages, need text sent to OpenAI (the vendor-terms review R7 is still open), and would mean storing vectors or calling for every message. Not adopted now.
+- **Recommended next step:** evaluate embeddings only as a *suggestion* source (e.g. proposing words for a member's topic), or with a stricter threshold measured on real (consented) data. Never as a silent extra match.
+- **Unchanged:** members' own rules stay in charge; no message embeddings are stored; Jev can't be measured until its key works.
+- Owner's choices (2026-12-23): compare local similarity and OpenAI embeddings against a rules baseline; add a winner only if it clearly wins, off by default. None did.

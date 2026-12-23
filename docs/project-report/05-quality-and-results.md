@@ -4,7 +4,7 @@ All numbers are from real runs. The date of each measurement is given.
 
 ## 5.1 Automated tests (2026-12-17)
 
-- **584 tests, 0 failures, 1 skipped** (2026-12-23, after DEV-29, clean build; 579 after DEV-28; 572 after DEV-27; 560 after DEV-26; 552 after DEV-25; 546 after DEV-24; 545 after DEV-23; 518 after DEV-22; 514 after DEV-21; 509 after DEV-20; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
+- **586 tests, 0 failures, 1 skipped** (2026-12-23, after DEV-30, clean build; 584 after DEV-29; 579 after DEV-28; 572 after DEV-27; 560 after DEV-26; 552 after DEV-25; 546 after DEV-24; 545 after DEV-23; 518 after DEV-22; 514 after DEV-21; 509 after DEV-20; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
 - **AI roles (P69):** Jev decides, Claude or ChatGPT writes. New or reworked tests: `AiHelpTests` (19, pipeline with a scripted Jev and writer: consent, second opinion, meaning match and its limits, one Jev call per message, no call for short or caught-up messages, redacted labels, five close-call cases, drafts, summaries, ChatGPT as writer, an AI outage), `CloseCallTableTests` (5), `JevModelTests` (10, against a local fake Jev: only the needed questions, yes/no answers, partial answers, close calls, tokens), `OpenAiGatewayTests` (5, against a local fake OpenAI server: request shape, tokens, cut-off/refused/empty answers, HTTP errors, timeout), `ModelGateTests` (5, daily ceilings, token counts, a used-up ceiling never sticks the breaker, unexpected errors never escape), `ModelPropertiesTests` (5), `WriterAnswerTests` (4), `CloseCallExplanationTests` (2), `AiNoticeTests` (1). `AiHelpTests` has 20 and `OpenAiGatewayTests` 7 after the review (a stalled answer body times out; a bad base URL is "unavailable", not a crash; a meaning match is credited to Jev in **Why?**). No test calls a real service. **Accuracy, latency and cost with real Jev, Claude or ChatGPT are not measured yet** (no keys).
 - **AI help (P68, as first built; reworked in P69 above):** 18 new tests: 7 answer-checking tests and 11 pipeline tests with a scripted Claude: consent, second opinion, invalid answers, meaning match (and its confidence and access limits), AI rule drafts and their fallback, summaries (cleaned, written once, never for shared alerts), and an AI outage. No test calls the real service. **Accuracy with real Claude is not measured yet** (needs a key; see §5.3).
 - **Database:** the tests run on a real PostgreSQL database (Testcontainers). Only Discord is replaced, at the edges.
@@ -252,3 +252,22 @@ A mutation that skips the visibility re-check for saved items is caught.
 `WebDashboardTests.searchAndSavedItemsOnTheWeb_DEV29` covers 401, 400 for a 1-character search, saved mode, 403 without the header, and 400 for someone else's message.
 
 Clean build: **584 tests, 0 failures, 1 skipped**; web build OK; `ModularityTests` pass; `check_contracts.py` → ALL CHECKS PASSED. Not measured: search speed with many servers (it scans up to 500 recent items per server and decrypts their text), and the page in a real browser (W-33, W-34).
+
+## DEV-30 verification — 2026-12-23 (meaning matching benchmark)
+| Holdout (61 synthetic cases) | Rules (today) | Rules + local fuzzy | OpenAI embeddings | Rules + embeddings |
+|---|---|---|---|---|
+| F1 | 0.226 | 0.395 | **0.690** | 0.650 |
+| Recall: same word, other form or typo (15) | 0.267 | 0.933 | 0.933 | 0.933 |
+| Recall: other words (30) | 0.100 | 0.100 | **0.867** | 0.867 |
+| Unrelated chat matched (of 16) | 1 | 4 | 1 | 2 |
+| Corpus messages given a topic their labels lack (of 960) | 305 | 455 | 522 | 661 |
+
+- **How the numbers were produced:** offline numbers from `SemanticBenchmarkTests` (pinned). Embeddings from one live run of `SemanticEmbeddingsLiveTests`: model `text-embedding-3-small`, threshold 0.27 from *tune*, 12,467 tokens, synthetic text only, key read from `bot/.env` and never printed.
+- **Fixes and decisions along the way:**
+  - The first run of the offline benchmark exposed a split bug in the set: every "variant" case was in *tune*. It was re-split so each kind is in both parts before any number was recorded.
+  - The local matcher was **not** tuned against the holdout errors afterwards, to avoid fitting the test.
+- **Limits:**
+  - One author wrote the set, the labels and the local matcher, so treat these as indications.
+  - The corpus labels are incomplete.
+  - Jev wasn't measurable (key rejected).
+- **Builds:** clean build **586 tests, 0 failures, 1 skipped**; `check_contracts.py` → ALL CHECKS PASSED.

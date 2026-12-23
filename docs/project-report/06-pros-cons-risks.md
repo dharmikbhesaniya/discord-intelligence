@@ -221,3 +221,8 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - It searches the last 7 days, or saved items; there's no full-history search.
 - Simple "contains" matching: no stemming, synonyms or spelling tolerance.
 - Web only.
+
+## DEV-30 findings and limits
+- Meaning matching would catch many reworded messages the rules miss: rules recall 0.10 on reworded messages, embeddings 0.87. Today a member gets nothing from such messages unless Jev works or they add the words themselves.
+- No method was adopted. Local fuzzy adds false matches. Embeddings add topics to many realistic messages and need the vendor review (R7), a per-message call or stored vectors, and a privacy and retention review.
+- Measured on synthetic text written by one author; real chat may differ. Jev is still unmeasured.

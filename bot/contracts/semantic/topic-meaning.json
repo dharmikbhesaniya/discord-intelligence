@@ -1,0 +1,795 @@
+{
+ "version": 1,
+ "description": "DEV-30: frozen synthetic held-out set for meaning matching of topics. Positives are about one topic without its lexicon words (variant: the word in another form or misspelled; paraphrase: other words); negatives are unrelated chat. Written by the assistant (one author, so results indicate rather than prove). 'tune' cases may be used to pick thresholds; 'holdout' cases are only scored. Never real messages.",
+ "cases": [
+  {
+   "id": "S001",
+   "split": "tune",
+   "kind": "variant",
+   "text": "The page isn't accessible for keyboard users at all",
+   "topics": [
+    "accessibility"
+   ]
+  },
+  {
+   "id": "S002",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Blind users can't tell what the icon-only buttons do with their reading software",
+   "topics": [
+    "accessibility"
+   ]
+  },
+  {
+   "id": "S003",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Text on the grey banner is barely legible for people with low vision",
+   "topics": [
+    "accessibility"
+   ]
+  },
+  {
+   "id": "S004",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Our apis return a 504 when the payload is large",
+   "topics": [
+    "api"
+   ]
+  },
+  {
+   "id": "S005",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The public interface other teams call is timing out on big requests",
+   "topics": [
+    "api"
+   ]
+  },
+  {
+   "id": "S006",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Third-party integrations get throttled after 100 calls a minute",
+   "topics": [
+    "api"
+   ]
+  },
+  {
+   "id": "S007",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The Lamdba function times out after 3 seconds",
+   "topics": [
+    "aws"
+   ]
+  },
+  {
+   "id": "S008",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Our cloud bill on Amazon doubled because of idle virtual machines",
+   "topics": [
+    "aws"
+   ]
+  },
+  {
+   "id": "S009",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The object storage bucket was left publicly readable",
+   "topics": [
+    "aws"
+   ]
+  },
+  {
+   "id": "S010",
+   "split": "tune",
+   "kind": "variant",
+   "text": "The back-end team is refactoring the order services",
+   "topics": [
+    "backend"
+   ]
+  },
+  {
+   "id": "S011",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "The code that runs on our servers is throwing null pointer exceptions",
+   "topics": [
+    "backend"
+   ]
+  },
+  {
+   "id": "S012",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Business logic for invoicing lives in the Java service layer",
+   "topics": [
+    "backend"
+   ]
+  },
+  {
+   "id": "S013",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Builds keep failng on the main branch since lunch",
+   "topics": [
+    "ci"
+   ]
+  },
+  {
+   "id": "S014",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Every merge request waits 40 minutes for the automated checks to finish",
+   "topics": [
+    "ci"
+   ]
+  },
+  {
+   "id": "S015",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "The unit tests pass locally but the runner rejects them",
+   "topics": [
+    "ci"
+   ]
+  },
+  {
+   "id": "S016",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Let's welcom the people who joined this week",
+   "topics": [
+    "community"
+   ]
+  },
+  {
+   "id": "S017",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Lots of new folks arrived today, say hello in the lobby",
+   "topics": [
+    "community"
+   ]
+  },
+  {
+   "id": "S018",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Please be kind to each other and keep the chat friendly",
+   "topics": [
+    "community"
+   ]
+  },
+  {
+   "id": "S019",
+   "split": "tune",
+   "kind": "variant",
+   "text": "A customr says they were charged twice",
+   "topics": [
+    "customer"
+   ]
+  },
+  {
+   "id": "S020",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "A buyer complained that their refund never arrived",
+   "topics": [
+    "customer"
+   ]
+  },
+  {
+   "id": "S021",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The account manager says the enterprise account may cancel next month",
+   "topics": [
+    "customer"
+   ]
+  },
+  {
+   "id": "S022",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Deploying the new checkout now, watch the graphs",
+   "topics": [
+    "deploy"
+   ]
+  },
+  {
+   "id": "S023",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "We pushed the new build to production ten minutes ago",
+   "topics": [
+    "deploy"
+   ]
+  },
+  {
+   "id": "S024",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Please hold merges, the production push is half done",
+   "topics": [
+    "deploy"
+   ]
+  },
+  {
+   "id": "S025",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The new desgins for the settings page are ready",
+   "topics": [
+    "design"
+   ]
+  },
+  {
+   "id": "S026",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Can you take a look at the visuals for the landing page before Friday?",
+   "topics": [
+    "design"
+   ]
+  },
+  {
+   "id": "S027",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The colour scheme and typography of the new brand guide need sign-off",
+   "topics": [
+    "design"
+   ]
+  },
+  {
+   "id": "S028",
+   "split": "tune",
+   "kind": "variant",
+   "text": "Our next meet-up is in Berlin on the 14th",
+   "topics": [
+    "events"
+   ]
+  },
+  {
+   "id": "S029",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Join us for an evening of lightning presentations and pizza",
+   "topics": [
+    "events"
+   ]
+  },
+  {
+   "id": "S030",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Registration for the community gathering next month is open",
+   "topics": [
+    "events"
+   ]
+  },
+  {
+   "id": "S031",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The front-end bundle doubled in size",
+   "topics": [
+    "frontend"
+   ]
+  },
+  {
+   "id": "S032",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The browser side of the app freezes when the table has 10k rows",
+   "topics": [
+    "frontend"
+   ]
+  },
+  {
+   "id": "S033",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Our JavaScript single-page app shows a blank screen in Safari",
+   "topics": [
+    "frontend"
+   ]
+  },
+  {
+   "id": "S034",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Sign up for the hackathons in spring",
+   "topics": [
+    "hackathon"
+   ]
+  },
+  {
+   "id": "S035",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "A 48-hour coding marathon with prizes for the best prototype",
+   "topics": [
+    "hackathon"
+   ]
+  },
+  {
+   "id": "S036",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Teams will build something from scratch over the weekend and demo it Sunday",
+   "topics": [
+    "hackathon"
+   ]
+  },
+  {
+   "id": "S037",
+   "split": "tune",
+   "kind": "variant",
+   "text": "We are hring two senior engineers",
+   "topics": [
+    "hiring"
+   ]
+  },
+  {
+   "id": "S038",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "We have an open position for a staff designer, send referrals",
+   "topics": [
+    "hiring"
+   ]
+  },
+  {
+   "id": "S039",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The recruiter wants feedback on yesterday's applicant by tonight",
+   "topics": [
+    "hiring"
+   ]
+  },
+  {
+   "id": "S040",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The kubernets upgrade broke the ingress",
+   "topics": [
+    "kubernetes"
+   ]
+  },
+  {
+   "id": "S041",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Containers keep getting rescheduled because the nodes run out of memory",
+   "topics": [
+    "kubernetes"
+   ]
+  },
+  {
+   "id": "S042",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "The container orchestrator can't schedule anything on the new workers",
+   "topics": [
+    "kubernetes"
+   ]
+  },
+  {
+   "id": "S043",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Moving our meetng to 4pm",
+   "topics": [
+    "meeting"
+   ]
+  },
+  {
+   "id": "S044",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Can we get on a quick video chat to discuss the plan?",
+   "topics": [
+    "meeting"
+   ]
+  },
+  {
+   "id": "S045",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The weekly team catch-up is moved to Thursday",
+   "topics": [
+    "meeting"
+   ]
+  },
+  {
+   "id": "S046",
+   "split": "tune",
+   "kind": "variant",
+   "text": "Please moderate the general channel, it's getting nasty",
+   "topics": [
+    "moderation"
+   ]
+  },
+  {
+   "id": "S047",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Someone is posting fake giveaway links in every channel",
+   "topics": [
+    "moderation"
+   ]
+  },
+  {
+   "id": "S048",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "A user keeps insulting people, can an admin kick them?",
+   "topics": [
+    "moderation"
+   ]
+  },
+  {
+   "id": "S049",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The alerting rules didn't fire last night",
+   "topics": [
+    "monitoring"
+   ]
+  },
+  {
+   "id": "S050",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Nobody noticed the outage because no notification reached whoever was on duty",
+   "topics": [
+    "monitoring"
+   ]
+  },
+  {
+   "id": "S051",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "The graphs show p99 response times climbing since noon",
+   "topics": [
+    "monitoring"
+   ]
+  },
+  {
+   "id": "S052",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The postgress replicas are lagging behind",
+   "topics": [
+    "postgres"
+   ]
+  },
+  {
+   "id": "S053",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The relational store is running out of connections",
+   "topics": [
+    "postgres"
+   ]
+  },
+  {
+   "id": "S054",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Adding an index on the orders table would speed up the report",
+   "topics": [
+    "postgres"
+   ]
+  },
+  {
+   "id": "S055",
+   "split": "tune",
+   "kind": "variant",
+   "text": "Keys are being evicted much faster than yesterday",
+   "topics": [
+    "redis"
+   ]
+  },
+  {
+   "id": "S056",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "The in-memory key-value store is full and starts dropping entries",
+   "topics": [
+    "redis"
+   ]
+  },
+  {
+   "id": "S057",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Session lookups are slow because the memory store keeps restarting",
+   "topics": [
+    "redis"
+   ]
+  },
+  {
+   "id": "S058",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Releasing 3.2 tomorrow morning",
+   "topics": [
+    "release"
+   ]
+  },
+  {
+   "id": "S059",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The new version goes out to everyone on Monday",
+   "topics": [
+    "release"
+   ]
+  },
+  {
+   "id": "S060",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Notes for what changed in this edition are on the wiki",
+   "topics": [
+    "release"
+   ]
+  },
+  {
+   "id": "S061",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "Next quarters priorities are in the doc",
+   "topics": [
+    "roadmap"
+   ]
+  },
+  {
+   "id": "S062",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "What we plan to build over the next six months is up for discussion",
+   "topics": [
+    "roadmap"
+   ]
+  },
+  {
+   "id": "S063",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "Leadership wants to decide which big bets we fund this year",
+   "topics": [
+    "roadmap"
+   ]
+  },
+  {
+   "id": "S064",
+   "split": "tune",
+   "kind": "variant",
+   "text": "We found a vulnerabilty in the upload form",
+   "topics": [
+    "security"
+   ]
+  },
+  {
+   "id": "S065",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Someone got hold of an admin password and logged in from abroad",
+   "topics": [
+    "security"
+   ]
+  },
+  {
+   "id": "S066",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "An attacker could read other users' files through the share link",
+   "topics": [
+    "security"
+   ]
+  },
+  {
+   "id": "S067",
+   "split": "holdout",
+   "kind": "variant",
+   "text": "The u.i. of the settings page is cluttered",
+   "topics": [
+    "ui"
+   ]
+  },
+  {
+   "id": "S068",
+   "split": "holdout",
+   "kind": "paraphrase",
+   "text": "The save control is hidden below the fold and nobody finds it",
+   "topics": [
+    "ui"
+   ]
+  },
+  {
+   "id": "S069",
+   "split": "tune",
+   "kind": "paraphrase",
+   "text": "Users get lost in the menus on the new screens",
+   "topics": [
+    "ui"
+   ]
+  },
+  {
+   "id": "N001",
+   "split": "tune",
+   "kind": "negative",
+   "text": "I need some rest after this week",
+   "topics": []
+  },
+  {
+   "id": "N002",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "The ship sailed from Rotterdam this morning",
+   "topics": []
+  },
+  {
+   "id": "N003",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "My cat knocked the plant off the table",
+   "topics": []
+  },
+  {
+   "id": "N004",
+   "split": "tune",
+   "kind": "negative",
+   "text": "Lunch is on me today, pizza or sushi?",
+   "topics": []
+  },
+  {
+   "id": "N005",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Happy birthday Sam!",
+   "topics": []
+  },
+  {
+   "id": "N006",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Does anyone know a good dentist in town?",
+   "topics": []
+  },
+  {
+   "id": "N007",
+   "split": "tune",
+   "kind": "negative",
+   "text": "The football match last night was great",
+   "topics": []
+  },
+  {
+   "id": "N008",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "I'm going on holiday next week, back on the 3rd",
+   "topics": []
+  },
+  {
+   "id": "N009",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Thanks everyone for the kind words",
+   "topics": []
+  },
+  {
+   "id": "N010",
+   "split": "tune",
+   "kind": "negative",
+   "text": "That movie was way too long",
+   "topics": []
+  },
+  {
+   "id": "N011",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Good morning all",
+   "topics": []
+  },
+  {
+   "id": "N012",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "I'll be a bit late today, train delays",
+   "topics": []
+  },
+  {
+   "id": "N013",
+   "split": "tune",
+   "kind": "negative",
+   "text": "The weather is lovely, let's eat outside",
+   "topics": []
+  },
+  {
+   "id": "N014",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Has anyone tried the new coffee place?",
+   "topics": []
+  },
+  {
+   "id": "N015",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Congrats on the new baby!",
+   "topics": []
+  },
+  {
+   "id": "N016",
+   "split": "tune",
+   "kind": "negative",
+   "text": "I'm reading a book about medieval castles",
+   "topics": []
+  },
+  {
+   "id": "N017",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Please return the stapler to the front desk",
+   "topics": []
+  },
+  {
+   "id": "N018",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "The parking garage closes at 9pm",
+   "topics": []
+  },
+  {
+   "id": "N019",
+   "split": "tune",
+   "kind": "negative",
+   "text": "Who wants to join a running club?",
+   "topics": []
+  },
+  {
+   "id": "N020",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "I lost my umbrella somewhere",
+   "topics": []
+  },
+  {
+   "id": "N021",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Can you recommend a podcast for the commute?",
+   "topics": []
+  },
+  {
+   "id": "N022",
+   "split": "tune",
+   "kind": "negative",
+   "text": "My plants are finally growing",
+   "topics": []
+  },
+  {
+   "id": "N023",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "The elevator is out of order on floor 3",
+   "topics": []
+  },
+  {
+   "id": "N024",
+   "split": "holdout",
+   "kind": "negative",
+   "text": "Fresh cookies in the kitchen",
+   "topics": []
+  }
+ ]
+}

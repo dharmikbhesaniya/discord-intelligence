@@ -1012,3 +1012,25 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **584 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser.
 - **Pros / cons / limits:** no second copy of text, everything re-checked. Search is read-time (cost grows with servers); kept text only; last 7 days or saved items; web only.
 - **Status:** committed `3c53506` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-33, W-34.
+
+### W-61 · 2026-12-23 · DEV-30: richer meaning matching measured, not adopted
+- **Request:** "start working on DEV-30". Asked which approaches; the owner chose a rules baseline, local similarity and OpenAI embeddings (synthetic text only), and to add a winner off by default only if it clearly wins.
+- **Situation:** meaning matching relied on Jev (key rejected). The corpus is generated from the rules' own word lists, so it can't show what rules miss.
+- **Use case:** decide, with numbers, whether a richer matcher is worth its cost, privacy and false-match risk.
+- **Steps taken:**
+  - Frozen synthetic held-out set `contracts/semantic/topic-meaning.json` (93 cases, tune / holdout).
+  - `SemanticBenchmarkTests` (offline, pinned) using the real rule matching. `FuzzyTerms` local matcher, kept in test code since it's not adopted.
+  - `SemanticEmbeddingsLiveTests` (tag `live`; one run with the owner's OpenAI key, never printed); `pom.xml` excludes `live`.
+  - Raw results in `bot/docs/benchmarks/2026-12-23-semantic-*.json`; `benchmark-report.md` §4b.
+  - Docs: chapters 02, 03 (UC-52), 04, 05, 06, 07, 08, 10, 11 (FUT-07 run).
+- **Output:** rules F1 0.226; local fuzzy 0.395 but 4 of 16 unrelated messages matched and 455 vs 305 corpus false topics; embeddings 0.690 (other-words recall 0.867) but 522 corpus false topics; 12,467 tokens.
+- **Scenarios covered (FUT-07):**
+  - the rules baseline vs new engines on a frozen fixture and held-out wording;
+  - nothing grants permission or uses hidden metadata (matching only; access rules untouched);
+  - no persistent embeddings.
+- **Verification:** clean build `./mvnw clean test` → **586 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED; one live embeddings run as above.
+- **Pros / cons / limits:**
+  - An honest, repeatable baseline that shows a real gap the rules leave.
+  - No method met the bar.
+  - One author, synthetic text, incomplete corpus labels.
+- **Status:** committed `0267eb5` on `feature/capability-improvements`, merged into `main` and pushed. Open: R7 vendor review; Jev measurement once its key works; a real-data evaluation if the owner wants to pursue embeddings.
