@@ -729,4 +729,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-LANG-19, 20, 21 (developer labels), 22, 23, 24, 25, 26, 27 (empty/link-only), 28 (normalisation, unknown language); P71.
 - **Verification:** understanding accuracy unchanged (golden 38/40 type; development 106/106; challenge 26/26, 20/20, 11/14); corpus equal to `main`. **Clean build** `./mvnw clean test` → **457 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-18, I-19); native review of Hindi/Gujarati.
 - **Pros / cons / limits:** small, data-driven additions; no native scripts, short phrase list, fixed typo list; a mixed message is judged on its own words. Lesson: P72 — use a clean build before committing.
-- **Status:** not committed. Note: `main` (`0d33574`) currently doesn't compile from a clean checkout until this change is committed.
+- **Status:** committed `4cf1e7b` on `feature/capability-improvements`, merged into `main` and pushed; `main` compiles from a clean checkout again. Open: live I-18, I-19 and R-LANG-19…28; native review.
