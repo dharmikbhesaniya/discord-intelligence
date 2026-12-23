@@ -1131,6 +1131,12 @@ One entry per work session that changed something, oldest first. New entries go 
     - `DecisionQueries.recentUpTo(...)` replaces the 3 scan loops in `InboxService` and `FollowUpService`;
     - `MemberDashboardService.requireMemberEnrolled(...)` replaces the 17 check pairs;
     - `GuildPolicy.Sources.toggle(key)` replaces the five source cases in `AdminCommands`.
-- **Verification:** step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+  - **Step 2 (split large Java files):**
+    - `web/MemberDashboardService` (700 → 172: server list, workspace, opt-in, pause, resume, forget, preferences) plus `MemberSettingsService` (255: topics, keywords, channels, kinds, notifications, rules, snoozes, temporary interests), `MemberInboxService` (245: inbox pages, saved items, follow-ups, reminders, feedback), `MemberChecks` (the member-and-opted-in check and server names) and `MemberViews` (static mapping and parsing); `DashboardController` routes to the three services, with the same URLs;
+    - `enrollment/AttentionCommands` (605 → 370: command and component handlers) plus `AttentionViews` (268: text, menus, buttons, forms);
+    - `profile/ProfileService` (584 → 462) plus a new public `ProfileTimingService` (155: DEV-28 snoozes and temporary interests);
+    - `delivery/Dispatcher` (501 → 473): its nested `TokenBucket` moved to its own file. (Extracting the send checks was planned, but they share five dependencies and the delivery state with the loop, so the split would only add wiring; the file is under 500 without it.)
+    - tests updated only for the moved names (`AttentionViews.*`, `ProfileTimingService`, `TokenBucket`).
+- **Verification:** step 2 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; every main Java file is now under 500 lines (largest `AttentionEngine` 476). Step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
 - **Pros / cons / limits:** same behaviour, less duplication; output text is byte-for-byte the same (the existing text tests pass unchanged).
-- **Status:** in progress on `feature/capability-improvements` (step 1 committed; steps 2–5 follow). Not merged into `main` yet.
+- **Status:** in progress on `feature/capability-improvements` (steps 1–2 committed; steps 3–5 follow). Not merged into `main` yet.

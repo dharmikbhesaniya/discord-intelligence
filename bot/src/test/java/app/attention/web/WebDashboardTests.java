@@ -118,6 +118,7 @@ class WebDashboardTests {
 	}
 
 	@Autowired app.attention.profile.ProfileService profiles;
+	@Autowired app.attention.profile.ProfileTimingService timing;
 	@Autowired app.attention.enrollment.EnrollmentService enrollmentService;
 
 	org.springframework.test.web.servlet.ResultActions saveAs(Cookie session, String path, String json) throws Exception {
@@ -265,7 +266,7 @@ class WebDashboardTests {
 		mvc.perform(post("/api/servers/{g}/member/temporary", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
 				.contentType(MediaType.APPLICATION_JSON).content("""
 						{"type":"KEYWORD","value":"x","days":90}""")).andExpect(status().isBadRequest());
-		String temp = profiles.temporary(GUILD_ID, MEMBER_ID).getFirst().id().toString();
+		String temp = timing.temporary(GUILD_ID, MEMBER_ID).getFirst().id().toString();
 		mvc.perform(delete("/api/servers/{g}/member/temporary/{id}", GUILD_ID, temp).cookie(session).header("X-Requested-With", "AttentionWeb"))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
 

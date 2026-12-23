@@ -52,6 +52,7 @@ class TimingControlsTests {
 	@Autowired GuildService guilds;
 	@Autowired EnrollmentService enrollments;
 	@Autowired ProfileService profiles;
+	@Autowired app.attention.profile.ProfileTimingService timing;
 	@Autowired OptedInMembers optedInCache;
 	@Autowired org.springframework.context.ApplicationEventPublisher events;
 	@Autowired FixtureGuild g;
@@ -96,26 +97,26 @@ class TimingControlsTests {
 	void aSnoozedRuleDoesntMatchUntilItEndsOrIsResumed_DEV28() {
 		UUID mine = rule(backend, "Kraken", "kraken", CustomRule.Action.IMPORTANT);
 		rule(devops, "Kraken", "kraken", CustomRule.Action.IMPORTANT);
-		Instant until = profiles.snoozeRule(g.guildId, backend, mine, Duration.ofHours(1));
+		Instant until = timing.snoozeRule(g.guildId, backend, mine, Duration.ofHours(1));
 		assertThat(until).isAfter(Instant.now().plus(Duration.ofMinutes(59)));
-		assertThat(profiles.snoozes(g.guildId, backend)).containsKey(mine);
+		assertThat(timing.snoozes(g.guildId, backend)).containsKey(mine);
 		assertThat(profiles.profile(g.guildId, backend).rules()).as("still listed in settings").extracting(CustomRule::id).contains(mine);
 
 		long during = post("backend", "the kraken deploy is ready for review");
 		assertThat(matched(backend, during, "Kraken")).as("snoozed").isFalse();
 		assertThat(matched(devops, during, "Kraken")).as("others unaffected").isTrue();
 
-		profiles.resumeRule(g.guildId, backend, mine);
+		timing.resumeRule(g.guildId, backend, mine);
 		long after = post("backend", "the kraken deploy is ready for review again");
 		assertThat(matched(backend, after, "Kraken")).isTrue();
-		assertThatThrownBy(() -> profiles.snoozeRule(g.guildId, devops, mine, Duration.ofHours(1))).as("only your own")
+		assertThatThrownBy(() -> timing.snoozeRule(g.guildId, devops, mine, Duration.ofHours(1))).as("only your own")
 				.isInstanceOf(UserError.class);
 	}
 
 	@Test
 	void aTemporaryInterestMatchesUntilItExpires_DEV28() {
-		UUID temp = profiles.addTemporary(g.guildId, devops, "KEYWORD", "kraken", 7);
-		assertThat(profiles.temporary(g.guildId, devops)).singleElement().satisfies(t -> {
+		UUID temp = timing.addTemporary(g.guildId, devops, "KEYWORD", "kraken", 7);
+		assertThat(timing.temporary(g.guildId, devops)).singleElement().satisfies(t -> {
 			assertThat(t.value()).isEqualTo("kraken");
 			assertThat(t.until()).isAfter(Instant.now().plus(Duration.ofDays(6)));
 		});
@@ -127,8 +128,8 @@ class TimingControlsTests {
 		events.publishEvent(new app.attention.profile.ProfileChanged(g.guildId, devops));        // the index is rebuilt
 		long after = post("devops", "kraken rollout continues");
 		assertThat(matched(devops, after, "kraken")).as("expired").isFalse();
-		assertThat(profiles.temporary(g.guildId, devops)).as("no longer listed").isEmpty();
-		assertThatThrownBy(() -> profiles.addTemporary(g.guildId, devops, "KEYWORD", "x", 31)).isInstanceOf(UserError.class);
+		assertThat(timing.temporary(g.guildId, devops)).as("no longer listed").isEmpty();
+		assertThatThrownBy(() -> timing.addTemporary(g.guildId, devops, "KEYWORD", "x", 31)).isInstanceOf(UserError.class);
 	}
 
 	/** Rule priority: a "digest only" rule never causes a DM by itself; a critical outage or a notify setting still does. */
