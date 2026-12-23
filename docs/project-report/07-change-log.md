@@ -69,6 +69,7 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V13 | daily AI counts per day, job and server: `model_daily_usage` (DEV-18) |
 | V14 | a member's cross-server choices: `member_preference` (combined digest, DEV-25) |
 | V15 | a member's marks on follow-ups: `follow_up_state` (DEV-26) |
+| V16 | optional message sources on `guild_policy` (embeds, attachment names, forum tags, scheduled events) and origin `SCHEDULED_EVENT` (DEV-27) |
 
 
 ## Capability development and manual QA planning (2026-12-22)
@@ -105,3 +106,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `4a9ddb4` | **DEV-24** the web refuses (409, plain reason, page reloads) a settings save from a page loaded before a change made in Discord or another tab, instead of silently undoing it (P77); live cases W-27, W-28 | 546 |
 | 2026-12-23 | `e1abcbc` | **DEV-25** web **All servers inbox** (filters: server, kind, what happened, since; unavailable servers named) and an optional **combined digest** (one DM, heading per server; V14 `member_preference`); live cases W-29, W-30 | 552 |
 | 2026-12-23 | `5372935` | **DEV-26** web **Follow-ups**: requests that @mention you, stated deadlines, action items and changes (as written, nothing guessed; Done / Dismiss / Reopen are yours; V15) and **timelines** of incidents you were alerted about (reported → fixed, only messages you can open); live cases W-31, W-32 | 560 |
+| 2026-12-23 | not committed | **DEV-27** four optional message sources, each off until an admin turns it on (`/admin setup`, web, `/admin status`; V16): **embed text** (rich embeds only), **attachment file names**, **forum post tags**, **scheduled events** (create / move / cancel; external events skipped; new intent `SCHEDULED_EVENTS`); live cases S-20, S-21 | 572 |

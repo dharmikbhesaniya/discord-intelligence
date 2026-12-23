@@ -141,6 +141,7 @@ flowchart TD
 | `GUILD_MESSAGES` | message create/update/delete in guilds | no |
 | `MESSAGE_CONTENT` | reading message text (otherwise empty except mentions/DMs to bot) | **yes** — toggle in portal while under 10,000 users who can see the app (since 10 June 2026; was 100 servers); review needed after that, renewed yearly (verify DIS-10/11) |
 | `GUILD_MEMBERS` | member role changes, leaves → permission invalidation; member cache for opted-in users | **yes** |
+| `GUILD_SCHEDULED_EVENTS` (JDA `SCHEDULED_EVENTS`, DEV-27) | scheduled event create/update/delete; used only where an admin turned **Scheduled events** on; cache flag `SCHEDULED_EVENTS` for update events | no |
 
 **Not requested:** `GUILD_PRESENCES` (not needed), `DIRECT_MESSAGES` content, voice.
 

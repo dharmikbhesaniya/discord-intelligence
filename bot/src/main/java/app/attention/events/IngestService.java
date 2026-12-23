@@ -85,7 +85,8 @@ public class IngestService {
 		Optional<GuildPolicy> policy = guilds.activePolicy(m.guildId());
 		boolean enabled = policy.map(GuildPolicy::intelligenceEnabled).orElse(false);
 		long channelId = m.channelId();
-		boolean reads = policy.map(p -> p.reads(channelId, privateChannel)).orElse(false);
+		String origin = m.origin().name();
+		boolean reads = policy.map(p -> p.readsSource(channelId, privateChannel, origin)).orElse(false);
 		long members = enabled && reads ? optedIn.countOptedIn(m.guildId()) : 0;
 		IngestGate.Verdict verdict = IngestGate.check(m,
 				new IngestGate.Context(enabled, ch -> reads, botCanViewSource, members, allowedWebhooks));
@@ -95,7 +96,7 @@ public class IngestService {
 		}
 		boolean storeContent = verdict == IngestGate.Verdict.STORE;
 		int ttl = policy.get().contentTtlHours();
-		m = withOptedInMentionsOnly(m);
+		m = withOptedInMentionsOnly(withSources(m, policy.get().sources()));
 		Optional<UUID> id = edit ? journal.edit(m, storeContent, ttl) : journal.create(m, storeContent, ttl);
 		if (storeContent && id.isPresent()) {
 			checkContentIntent(m);
@@ -106,6 +107,33 @@ public class IngestService {
 					java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))));
 		}
 		return verdict;
+	}
+
+	/** The most text a message becomes with its extra sources (the plain text itself is never cut here). */
+	static final int MAX_EXTRA_CHARS = 2000;
+
+	/**
+	 * DEV-27: the message text plus the sources this server's admin turned on: rich embeds, attachment file names, forum
+	 * tags. The result is journaled, redacted for AI and kept or purged exactly like plain text.
+	 */
+	static IncomingMessage withSources(IncomingMessage m, app.attention.guild.GuildPolicy.Sources s) {
+		IncomingMessage.Extras x = m.extras();
+		StringBuilder extra = new StringBuilder();
+		if (s.embeds()) {
+			x.embedTexts().stream().filter(t -> t != null && !t.isBlank()).forEach(t -> extra.append('\n').append(t.strip()));
+		}
+		if (s.attachmentNames() && !x.attachmentNames().isEmpty()) {
+			extra.append("\nattachment: ").append(String.join(", ", x.attachmentNames()));
+		}
+		if (s.forumTags() && !x.forumTags().isEmpty()) {
+			extra.append("\nforum tags: ").append(String.join(", ", x.forumTags()));
+		}
+		if (extra.isEmpty()) {
+			return m;
+		}
+		String added = extra.length() > MAX_EXTRA_CHARS ? extra.substring(0, MAX_EXTRA_CHARS) : extra.toString();
+		String content = m.content() == null ? "" : m.content();
+		return m.withContent((content + added).strip());
 	}
 
 	/**

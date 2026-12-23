@@ -123,6 +123,13 @@ class AdminDashboardService {
 				guildId, session.userId(), req.version(), req.intelligenceEnabled(), req.allowDm(),
 				req.allowModel(), req.allChannels(), req.excludePrivate(), req.retentionDays(),
 				req.contentTtlHours(), included, excluded);
+		if (req.sources() != null) {                                                       // DEV-27: optional sources
+			GuildPolicy.Sources wanted = new GuildPolicy.Sources(req.sources().embeds(), req.sources().attachmentNames(),
+					req.sources().forumTags(), req.sources().scheduledEvents());
+			if (!wanted.equals(updated.sources())) {
+				updated = guilds.setSources(guildId, session.userId(), updated.version(), wanted);
+			}
+		}
 		return buildWorkspace(guildId, updated);
 	}
 
@@ -194,7 +201,9 @@ class AdminDashboardService {
 				new AdminPolicyDto(policy.version(), policy.intelligenceEnabled(), policy.allowDm(), policy.allowModel(),
 						policy.allChannels(), policy.excludePrivate(), policy.contentTtlHours(), policy.retentionDays(),
 						policy.includedChannels().stream().map(String::valueOf).sorted().toList(),
-						policy.excludedChannels().stream().map(String::valueOf).sorted().toList()),
+						policy.excludedChannels().stream().map(String::valueOf).sorted().toList(),
+						new SourcesDto(policy.sources().embeds(), policy.sources().attachmentNames(), policy.sources().forumTags(),
+								policy.sources().scheduledEvents())),
 				channels, roles, topics.defaultIds(), serverTopics(guildId), shares(guildId, snap), auditEntries,
 				aiStatus == null || !runtime.modelAvailable() ? null : aiStatus.summary());
 	}

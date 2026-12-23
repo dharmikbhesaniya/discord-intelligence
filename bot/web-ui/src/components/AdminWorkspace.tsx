@@ -15,7 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api, ApiError } from '../api';
-import type { AdminWorkspace as AdminWs } from '../types';
+import type { AdminWorkspace as AdminWs, MessageSources } from '../types';
 import { formatDuration, formatRelativeTime, ServerAvatar, SwitchRow } from './Ui';
 
 type AdminTab = 'policy' | 'topics' | 'sharing' | 'audit';
@@ -48,6 +48,7 @@ export function AdminWorkspace({
   const [contentTtlHours, setContentTtlHours] = useState(24);
   const [includedChannelIds, setIncludedChannelIds] = useState<string[]>([]);
   const [excludedChannelIds, setExcludedChannelIds] = useState<string[]>([]);
+  const [sources, setSources] = useState<MessageSources>({ embeds: false, attachmentNames: false, forumTags: false, scheduledEvents: false });
   const [channelFilter, setChannelFilter] = useState('');
 
   // Server topics form
@@ -83,6 +84,7 @@ export function AdminWorkspace({
     setContentTtlHours(data.policy.contentTtlHours);
     setIncludedChannelIds(data.policy.includedChannelIds);
     setExcludedChannelIds(data.policy.excludedChannelIds);
+    setSources(data.policy.sources);
     if (!shareChannelId && data.channels.length > 0) {
       setShareChannelId(data.channels[0].id);
     }
@@ -251,6 +253,7 @@ export function AdminWorkspace({
                       contentTtlHours,
                       includedChannelIds,
                       excludedChannelIds,
+                      sources,
                     });
                     setWs(updated);
                     syncPolicy(updated);
@@ -289,6 +292,38 @@ export function AdminWorkspace({
                   setAllowModel(next);
                   if (!next) setConfirmModelNotice(false);
                 }}
+              />
+            </div>
+
+            <div className="stack-sm" aria-label="Extra message sources">
+              <strong>Extra message sources</strong>
+              <span className="subtle">
+                Off until you turn them on. Each is read only where the bot reads messages, and kept, redacted and purged like
+                message text.
+              </span>
+              <SwitchRow
+                label="Embed text"
+                description="Title, description, fields and footer of rich embeds, e.g. alerts that allowed monitoring webhooks post as embeds. Link previews are never read."
+                checked={sources.embeds}
+                onChange={(next) => setSources({ ...sources, embeds: next })}
+              />
+              <SwitchRow
+                label="Attachment file names"
+                description="Only the file names (e.g. redis-postmortem.pdf), never the files' contents."
+                checked={sources.attachmentNames}
+                onChange={(next) => setSources({ ...sources, attachmentNames: next })}
+              />
+              <SwitchRow
+                label="Forum post tags"
+                description="The tags applied to a forum post (e.g. Bug, Urgent), read along with its messages."
+                checked={sources.forumTags}
+                onChange={(next) => setSources({ ...sources, forumTags: next })}
+              />
+              <SwitchRow
+                label="Scheduled events"
+                description="An event in a voice or stage channel being created, moved or cancelled becomes an item for members who follow meetings or events and can see that channel. External events (no channel) are skipped."
+                checked={sources.scheduledEvents}
+                onChange={(next) => setSources({ ...sources, scheduledEvents: next })}
               />
             </div>
 

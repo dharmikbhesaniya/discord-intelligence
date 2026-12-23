@@ -28,6 +28,8 @@ class MessageMapperTests {
 		when(m.getMentions().getUsers()).thenReturn(List.of());
 		when(m.getMentions().getRoles()).thenReturn(List.of());
 		when(m.getMessageReference()).thenReturn(null);
+		when(m.getEmbeds()).thenReturn(List.of());
+		when(m.getAttachments()).thenReturn(List.of());
 		when(m.getChannel().getType()).thenReturn(channelType);
 		when(m.getChannel().getIdLong()).thenReturn(30L);
 		when(m.getChannel().asThreadChannel().getIdLong()).thenReturn(31L);
@@ -100,5 +102,36 @@ class MessageMapperTests {
 		assertThat(hook.webhookId()).isEqualTo(20L);
 		IncomingMessage join = MessageMapper.from(message(ChannelType.TEXT, MessageType.GUILD_MEMBER_JOIN, false), IncomingMessage.Origin.LIVE);
 		assertThat(join.systemMessage()).isTrue();
+	}
+
+	/** DEV-27: rich embeds' text (never link previews), attachment file names and a forum post's tags are carried along. */
+	@Test
+	void extrasCarryRichEmbedsFileNamesAndForumTags_DEV27() {
+		Message m = message(ChannelType.GUILD_PUBLIC_THREAD, MessageType.DEFAULT, false);
+		net.dv8tion.jda.api.entities.MessageEmbed alert = mock(net.dv8tion.jda.api.entities.MessageEmbed.class, RETURNS_DEEP_STUBS);
+		when(alert.getType()).thenReturn(net.dv8tion.jda.api.entities.EmbedType.RICH);
+		when(alert.getTitle()).thenReturn("[FIRING] Redis down");
+		when(alert.getDescription()).thenReturn("checkout API returning 500 errors");
+		when(alert.getFields()).thenReturn(List.of(new net.dv8tion.jda.api.entities.MessageEmbed.Field("severity", "sev1", true)));
+		when(alert.getFooter().getText()).thenReturn("Grafana");
+		net.dv8tion.jda.api.entities.MessageEmbed preview = mock(net.dv8tion.jda.api.entities.MessageEmbed.class, RETURNS_DEEP_STUBS);
+		when(preview.getType()).thenReturn(net.dv8tion.jda.api.entities.EmbedType.LINK);
+		when(preview.getTitle()).thenReturn("Some web page");
+		when(m.getEmbeds()).thenReturn(List.of(alert, preview));
+		Message.Attachment file = mock(Message.Attachment.class);
+		when(file.getFileName()).thenReturn("redis-postmortem.pdf");
+		when(m.getAttachments()).thenReturn(List.of(file));
+		var thread = m.getChannel().asThreadChannel();
+		when(thread.getParentChannel().getType()).thenReturn(ChannelType.FORUM);
+		net.dv8tion.jda.api.entities.channel.forums.ForumTag tag = mock(net.dv8tion.jda.api.entities.channel.forums.ForumTag.class);
+		when(tag.getName()).thenReturn("Bug");
+		when(thread.getAppliedTags()).thenReturn(List.of(tag));
+
+		IncomingMessage.Extras x = MessageMapper.from(m, IncomingMessage.Origin.LIVE).extras();
+		assertThat(x.embedTexts()).singleElement().satisfies(t -> assertThat(t)
+				.contains("[FIRING] Redis down", "checkout API returning 500 errors", "severity: sev1", "Grafana")
+				.doesNotContain("Some web page"));
+		assertThat(x.attachmentNames()).containsExactly("redis-postmortem.pdf");
+		assertThat(x.forumTags()).containsExactly("Bug");
 	}
 }

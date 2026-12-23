@@ -17,6 +17,9 @@ public record JournaledMessage(UUID eventId, long guildId, long channelId, Long 
 	}
 
 	public String jumpUrl() {
+		if ("SCHEDULED_EVENT".equals(origin)) {
+			return "https://discord.com/events/%d/%d".formatted(guildId, messageId);       // DEV-27
+		}
 		return "https://discord.com/channels/%d/%d/%d".formatted(guildId, threadId != null ? threadId : channelId, messageId);
 	}
 }

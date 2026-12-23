@@ -237,3 +237,20 @@ Digest: `DigestService.runDue` groups candidates by member. A member who combine
 Timelines: the member's `IMMEDIATE` decisions on `INCIDENT`/`SECURITY_ALERT` → `DecisionQueries.clusterOf` / `cluster` → `JournalReader.clusterMessages` (newest non-deleted revision per message), filtered by `MemberAccess.canView` and labelled reported / update / fixed (`created_at = resolved_at`). Marks: Flyway **V15** `follow_up_state(guild_id → guild on delete cascade, user_id, message_id, state DONE|DISMISSED)`. `setState` accepts only a message that is currently one of the member's follow-ups; OPEN deletes the row; `/attention forget` deletes the member's rows in that server.
 
 Web: `GET /api/me/follow-ups?all=`, `PUT /api/me/follow-ups/{guild}/{message} {state}` (CSRF header), SPA route `/follow-ups`, component `FollowUps`, bundle `index-Cgc-8EOR.js`.
+
+## DEV-27 implementation note
+Flyway **V16**: `guild_policy.read_embeds`, `read_attachment_names`, `read_forum_tags`, `read_scheduled_events` (all `false`), and `source_event.origin` may be `SCHEDULED_EVENT`.
+
+Policy: `GuildPolicy.Sources` (older constructors default to `NONE`). `GuildService.setSources` is versioned like any policy change. `GuildPolicy.readsSource(channel, private, origin)`: for `SCHEDULED_EVENT` the switch is the scope, otherwise `reads`. It's used at ingest, in `Dispatcher.sendable` and in `InboxService.currentDeliveryItem`.
+
+Messages:
+- `MessageMapper.extras` → `IncomingMessage.Extras(embedTexts, attachmentNames, forumTags)`: only `EmbedType.RICH` (title, description, "name: value" fields, footer); file names; `ThreadChannel.getAppliedTags` when the parent is a forum.
+- `IngestService.withSources` appends the enabled ones to the content (`\nattachment: …`, `\nforum tags: …`; at most 2,000 extra characters) **before** journaling. The webhook and bot gate is unchanged: embeds from non-allowed bots are still dropped.
+
+Scheduled events:
+- JDA intent `SCHEDULED_EVENTS` (not privileged) and cache flag `SCHEDULED_EVENTS`.
+- `ScheduledEventListener`: create → `onCreate`; start time / name / description change and status `CANCELED` / delete → `onEdit`; `ACTIVE`/`COMPLETED` are ignored; no channel → skipped.
+- `ScheduledEvents` builds the item: the "message" id is the event id, the channel is the event's channel, the text is plain (*Starts: yyyy-MM-dd HH:mm UTC*, *moved from … to …*, *cancelled*).
+- `JournaledMessage.jumpUrl` → `https://discord.com/events/{guild}/{event}`.
+
+Admin: `AdminCommands` adds a fourth button row (`src-embeds|files|tags|events`), `sourcesSummary` in `/admin setup` and `/admin status`. Web: `AdminPolicyDto.sources` / `UpdateAdminPolicyRequest.sources` (`SourcesDto`) and four switches; bundle `index-BTtYuUZ2.js`.

@@ -183,8 +183,8 @@ public class Dispatcher implements SmartLifecycle {
 			finish(c, "CANCELLED", "DM_NOT_ALLOWED");
 			return Optional.empty();
 		}
-		if (m.guildId() != c.guildId() || !policy.get().reads(m.channelId(),
-				access.sourcePrivate(c.guildId(), m.channelId(), m.threadId()).orElse(true))) {
+		if (m.guildId() != c.guildId() || !policy.get().readsSource(m.channelId(),
+				access.sourcePrivate(c.guildId(), m.channelId(), m.threadId()).orElse(true), m.origin())) {
 			finish(c, "CANCELLED", "SOURCE_OUT_OF_SCOPE");
 			return Optional.empty();
 		}

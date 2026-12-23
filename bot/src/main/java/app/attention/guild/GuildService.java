@@ -64,12 +64,14 @@ public class GuildService {
 	public Optional<GuildPolicy> activePolicy(long guildId) {
 		return jdbc.sql("""
 				select p.guild_id, p.intelligence_enabled, p.allow_dm, p.content_ttl_hours, p.retention_days, p.version, p.allow_model,
-				    p.channel_scope = 'ALL', p.exclude_private
+				    p.channel_scope = 'ALL', p.exclude_private, p.read_embeds, p.read_attachment_names, p.read_forum_tags,
+				    p.read_scheduled_events
 				from guild_policy p join guild g using (guild_id) where p.guild_id = ? and g.status = 'ACTIVE'""")
 				.param(guildId)
 				.query((rs, i) -> new GuildPolicy(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3), rs.getInt(4), rs.getInt(5),
 						rs.getInt(6), channels(guildId, "INCLUDE"), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9),
-						channels(guildId, "EXCLUDE")))
+						channels(guildId, "EXCLUDE"),
+						new GuildPolicy.Sources(rs.getBoolean(10), rs.getBoolean(11), rs.getBoolean(12), rs.getBoolean(13))))
 				.optional();
 	}
 
@@ -122,6 +124,16 @@ public class GuildService {
 	public GuildPolicy setAllowDm(long guildId, long actorId, int expectedVersion, boolean allowDm) {
 		bump(guildId, actorId, expectedVersion, Map.of("allow_dm", allowDm));
 		audit.record(guildId, actorId, "POLICY_UPDATED", Map.of("allow_dm", allowDm));
+		return policy(guildId);
+	}
+
+	/** DEV-27: which optional message sources the bot reads in this server (each off by default). */
+	@Transactional
+	public GuildPolicy setSources(long guildId, long actorId, int expectedVersion, GuildPolicy.Sources s) {
+		Map<String, Object> values = Map.of("read_embeds", s.embeds(), "read_attachment_names", s.attachmentNames(),
+				"read_forum_tags", s.forumTags(), "read_scheduled_events", s.scheduledEvents());
+		bump(guildId, actorId, expectedVersion, values);
+		audit.record(guildId, actorId, "POLICY_UPDATED", values);
 		return policy(guildId);
 	}
 
@@ -320,7 +332,8 @@ public class GuildService {
 
 	/** Columns {@link #bump} may set. Column names never come from input; every value is a bound parameter. */
 	private static final Set<String> POLICY_COLUMNS = Set.of("intelligence_enabled", "allow_dm", "allow_model", "retention_days",
-			"content_ttl_hours", "channel_scope", "exclude_private");
+			"content_ttl_hours", "channel_scope", "exclude_private", "read_embeds", "read_attachment_names", "read_forum_tags",
+			"read_scheduled_events");
 
 	/** V-CFG-04: optimistic lock; the change applies only if nobody saved in between. */
 	private void bump(long guildId, long actorId, int expectedVersion, Map<String, Object> values) {

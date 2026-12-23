@@ -54,6 +54,23 @@ class GuildServiceTests {
 		assertThat(count(jdbc, "select count(*) from audit_log where action = 'POLICY_UPDATED' and actor_id = ?", ADMIN)).isEqualTo(1);
 	}
 
+	/** DEV-27: every new source (embed text, attachment names, forum tags, scheduled events) is off until an admin turns it on. */
+	@Test
+	void newSourcesAreOffUntilAnAdminTurnsThemOn_DEV27() {
+		assertThat(guilds.policy(GUILD).sources()).isEqualTo(GuildPolicy.Sources.NONE);
+		GuildPolicy p = guilds.setSources(GUILD, ADMIN, 1, new GuildPolicy.Sources(true, false, true, false));
+		assertThat(p.sources()).isEqualTo(new GuildPolicy.Sources(true, false, true, false));
+		assertThat(p.version()).isEqualTo(2);
+		assertThat(count(jdbc, "select count(*) from audit_log where action = 'POLICY_UPDATED' and details::text like '%read_embeds%'"))
+				.isEqualTo(1);
+		assertThatThrownBy(() -> guilds.setSources(GUILD, ADMIN, 1, GuildPolicy.Sources.NONE)).as("stale version")
+				.isInstanceOf(app.attention.discordadapter.UserError.class);
+		assertThat(guilds.policy(GUILD).readsSource(42L, false, "SCHEDULED_EVENT")).as("events: the switch is the scope").isFalse();
+		guilds.setSources(GUILD, ADMIN, 2, new GuildPolicy.Sources(false, false, false, true));
+		assertThat(guilds.policy(GUILD).readsSource(42L, false, "SCHEDULED_EVENT")).isTrue();
+		assertThat(guilds.policy(GUILD).readsSource(42L, false, "LIVE")).as("messages: the channel scope as before").isFalse();
+	}
+
 	@Test
 	void staleVersionIsRejected_V_CFG_04() {
 		guilds.setAllowDm(GUILD, ADMIN, 1, false);

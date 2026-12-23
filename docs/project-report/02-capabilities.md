@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 262 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 264 manual cases.
 
 ---
 
@@ -495,3 +495,12 @@ Before, when more than 200 members matched one message, only the strongest 200 c
 - **Incident timelines:** for incidents you were DMed about, the incident's messages you can open, in order, *reported → update → fixed*, with times and links, and *confirmed by N people* when others reported it too. Messages you can't open are left out, not even counted.
 - **Dropping out:** deleted messages, ones you can no longer open, and servers you left (or that removed the bot) drop out, the last listed as unavailable. A request that @mentions you shows here even when the bot didn't DM you because Discord already pinged you.
 - Owner's choices (2026-12-23): action list plus timelines; web only.
+
+## DEV-27: extra message sources, each off until an admin turns it on (2026-12-23)
+Four new sources. Each has its own switch in `/admin setup` (a row of buttons), on the web **Server settings → Extra message sources**, and in `/admin status`:
+- **Embed text:** the title, description, fields and footer of rich embeds. Typical case: an alert an *allowed* monitoring webhook posts only as an embed, which the bot used to see as an empty message. Link previews (third-party page metadata) are never read.
+- **Attachment file names:** e.g. *attachment: redis-postmortem.pdf*. Never the files' contents.
+- **Forum post tags:** e.g. *forum tags: Bug, Urgent*, read along with the post's messages.
+- **Scheduled events:** an event in a voice or stage channel being **created**, **moved** (*moved from 2026-12-24 15:00 UTC to … 17:00 UTC*) or **cancelled** becomes an item for members who follow meetings or events and can see that channel. Each item links to the event, and a move or cancellation is shown in **Follow-ups**. Starting or ending isn't news. **External** events (a place, no channel) are skipped: there's no channel to check who may see them.
+
+Everything read this way is added to the message's text, so it is shown, redacted for AI, kept, purged and permission-checked exactly like message text. Reactions, pins and voice are still not read: reactions are noisy, pin notices are ignored on purpose, and voice would mean processing audio. Owner's choice (2026-12-23): all four sources.

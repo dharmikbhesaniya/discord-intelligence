@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 560 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 572 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (262 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (264 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -138,3 +138,11 @@ Nothing to configure; migration V14 runs at startup. The page is `/inbox` (link 
 
 ## DEV-26: follow-ups
 Nothing to configure; migration V15 runs at startup. The page is `/follow-ups` (button **Follow-ups** on the server list); its API is `GET /api/me/follow-ups` and `PUT /api/me/follow-ups/{guild}/{message}`. Rebuild the web bundle after pulling (`cd bot/web-ui && npm run build`). Live: W-31, W-32, plus chapter 11's FUT-03.
+
+## DEV-27: extra message sources
+- Each server's admin turns them on in `/admin setup` (the fourth row of buttons) or on the web **Server settings → Extra message sources**; `/admin status` lists them.
+- Migration V16 runs at startup.
+- The bot now also asks Discord for the **Guild Scheduled Events** intent. It isn't privileged, so there's no portal toggle, but the bot must be restarted to get it.
+- An embed-only alert from a monitoring tool also needs that webhook's id in `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS`, as before.
+- Rebuild the web bundle after pulling (`cd bot/web-ui && npm run build`).
+- Live: S-20, S-21, plus chapter 11's FUT-04.

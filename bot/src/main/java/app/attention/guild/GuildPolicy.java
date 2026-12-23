@@ -10,12 +10,40 @@ import java.util.Set;
  */
 public record GuildPolicy(long guildId, boolean intelligenceEnabled, boolean allowDm, int contentTtlHours,
 		int retentionDays, int version, Set<Long> includedChannels, boolean allowModel, boolean allChannels,
-		boolean excludePrivate, Set<Long> excludedChannels) {
+		boolean excludePrivate, Set<Long> excludedChannels, Sources sources) {
+
+	/**
+	 * DEV-27: optional message sources, each off until an admin turns it on.
+	 *
+	 * @param embeds          text of rich embeds (title, description, fields, footer), e.g. alerts from allowed webhooks; never
+	 *                        link previews
+	 * @param attachmentNames file names of attachments, never their contents
+	 * @param forumTags       the tags applied to a forum post
+	 * @param scheduledEvents the server's scheduled events (created, changed, cancelled)
+	 */
+	public record Sources(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents) {
+
+		public static final Sources NONE = new Sources(false, false, false, false);
+	}
+
+	public GuildPolicy(long guildId, boolean intelligenceEnabled, boolean allowDm, int contentTtlHours, int retentionDays, int version,
+			Set<Long> includedChannels, boolean allowModel, boolean allChannels, boolean excludePrivate, Set<Long> excludedChannels) {
+		this(guildId, intelligenceEnabled, allowDm, contentTtlHours, retentionDays, version, includedChannels, allowModel, allChannels,
+				excludePrivate, excludedChannels, Sources.NONE);
+	}
 
 	public GuildPolicy(long guildId, boolean intelligenceEnabled, boolean allowDm, int contentTtlHours, int retentionDays, int version,
 			Set<Long> includedChannels, boolean allowModel) {
 		this(guildId, intelligenceEnabled, allowDm, contentTtlHours, retentionDays, version, includedChannels, allowModel, false, true,
-				Set.of());
+				Set.of(), Sources.NONE);
+	}
+
+	/**
+	 * DEV-27: may the bot use this journaled item? Scheduled events have no message channel of their own to scope by: their
+	 * switch is the scope. Messages: the channel scope, as {@link #reads}.
+	 */
+	public boolean readsSource(long channelId, boolean privateChannel, String origin) {
+		return "SCHEDULED_EVENT".equals(origin) ? sources.scheduledEvents() : reads(channelId, privateChannel);
 	}
 
 	/** V-ING-04: may the bot read this channel? Threads pass their parent channel. */

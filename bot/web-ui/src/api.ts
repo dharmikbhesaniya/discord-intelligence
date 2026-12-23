@@ -8,6 +8,7 @@ import type {
   FollowUpsResponse,
   FeedbackResult,
   InboxPageResponse,
+  MessageSources,
   MemberProfile,
   MemberWorkspace,
   ServerListResponse,
@@ -264,6 +265,7 @@ export const api = {
       contentTtlHours: number;
       includedChannelIds: string[];
       excludedChannelIds: string[];
+      sources: MessageSources;
     }
   ) =>
     request<AdminWorkspace>(`/api/servers/${encodeURIComponent(guildId)}/admin/policy`, {

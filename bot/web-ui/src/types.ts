@@ -197,6 +197,15 @@ export interface AdminPolicy {
   retentionDays: number;
   includedChannelIds: string[];
   excludedChannelIds: string[];
+  sources: MessageSources;
+}
+
+/** DEV-27: optional message sources, each off until an admin turns it on. */
+export interface MessageSources {
+  embeds: boolean;
+  attachmentNames: boolean;
+  forumTags: boolean;
+  scheduledEvents: boolean;
 }
 
 export interface AdminWorkspace {
