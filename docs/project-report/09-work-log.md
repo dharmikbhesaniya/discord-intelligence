@@ -1160,3 +1160,38 @@ One entry per work session that changed something, oldest first. New entries go 
     - the reorganised UI wasn't clicked through in a browser.
   - Found and not changed: `bot/docs/security-review.md` T6 names a test `AiHelpTests.anAnswerOutsideTheAllowedValuesIsIgnored_V_AI_03` that doesn't exist (it predates this refactor).
 - **Status:** committed on `feature/capability-improvements`: step 1 `222a6e0`, step 2 `649e6f7`, step 3 `188f175`, step 4 `7857f9b`; docs `b7dce31`; merged into `main` and pushed. Open: click through the reorganised web UI once.
+
+### W-68 · 2026-12-23 · Repositories with Spring Data JPA, DTO split, SQL-injection guard
+- **Request:** "make sure … service separate, constant variable separate, method separate, business logic separate … repo separate, dto, entity, type, schema all properly separated"; the owner chose repositories plus the DTO split, then "use JPA instead of raw jdbc" and "make sure SQL injection is not allowed in any case in any query". A request to rebuild the web UI in Vue was started and then withdrawn ("stay web in react"); nothing from it was kept.
+- **Situation:**
+  - The schema (Flyway), the domain records and the web DTOs were already separate, but the DTOs were all in one 52-record file.
+  - 23 service classes ran SQL through `JdbcClient` mixed in with their business logic.
+  - Two statements built SQL text at run time: the policy update (column names from an allow-list) and the cluster scope.
+- **Use case:** developers find data access in one place per table, services read as rules only, and no future change can open an SQL-injection path without failing the build.
+- **Steps taken:**
+  - `spring-boot-starter-data-jpa`, `spring.jpa.open-in-view: false`, `ddl-auto: validate` (Flyway still owns the schema).
+  - **Part 1 (by hand, the pattern):** guild and audit. Four guild entities and repositories; `GuildService` keeps only the rules, with named limits (`MAX_RETENTION_DAYS`, `MAX_CONTENT_TTL_HOURS`, `MAX_LISTED_CHANNELS`) and one check each; the optimistic lock is one constant JPQL `update … where version = :expected`; `AuditLog.deleteForGuild` replaces guild code deleting audit rows.
+  - **Parts 2–4** were done in parallel in separate worktrees, each from the part-1 pattern and checked with a full test run, then brought onto the branch and tested together after each merge:
+    - part 2: inbox, web sessions, AI usage, and the DTO split;
+    - part 3: enrollment, preferences, profile rules, server topics;
+    - part 4: journal, decisions, clusters, outbox, dead letters.
+  - Named constants replaced magic numbers where code was touched. Every user-facing and DM text is unchanged.
+  - `SqlSafetyTests` (3 tests) was written first: it failed and listed the 21 files still using JDBC, then passed once all parts were in.
+  - `bot/docs/security-review.md` T7 updated.
+  - Two commits remove unused imports that the owner's IDE had already removed in the working copy.
+- **Output:**
+  - The main code has no `JdbcClient`.
+  - 20 entities and 20 repositories, with 135 constant queries: 66 JPQL or derived, 69 native where PostgreSQL features are needed.
+  - Largest main file: `AttentionEngine` at 458 lines.
+- **Scenarios covered:** all 596 earlier behaviour tests pass unchanged, including the concurrency, chaos, fan-out, lifecycle, combined-DM and load tests. The dispatcher claim is still the same single atomic SQL statement (checked against the old code).
+- **Verification:**
+  - Clean build `./mvnw clean test` → **599 tests, 0 failures, 1 skipped**.
+  - `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+  - Intermediate full runs after parts 2 and 3: 596, 0 failures, 1 skipped.
+  - Not run on Discord.
+- **Pros / cons / limits:** see chapter 06, "Spring Data JPA move".
+  - Pros: clear layers, and SQL injection is closed structurally and checked by a test.
+  - Cons: native SQL stays PostgreSQL-specific; a few more round-trips; JPA-session rules for future code.
+- **Status:**
+  - Committed on `feature/capability-improvements`: `61c095f`, `1365cd5`, `28a6ff7`, `6d4b8da`, `81aee3a`, `4d63e9d`, plus this commit (guard test and docs).
+  - Not merged into `main` or pushed yet.

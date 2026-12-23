@@ -8,7 +8,8 @@
 | Framework | Spring Boot 4.2, Spring Modulith 2.2 (enforced module boundaries) |
 | Web UI | React 19 + TypeScript + Vite (`bot/web-ui/`), bundled into `src/main/resources/static/` |
 | Discord library | JDA 6.7 (gateway WebSocket + REST) |
-| Database | PostgreSQL 17, schema managed by Flyway (migrations V1–V13) |
+| Database | PostgreSQL 17, schema managed by Flyway (migrations V1–V19) |
+| Data access | Spring Data JPA (Hibernate 7.4): one `@Entity` and one Spring Data repository per table, in the module that owns the table; Hibernate validates the entities against the Flyway schema at start-up (`ddl-auto: validate`) and never changes it |
 | Metrics | Micrometer + Prometheus |
 | Tests | JUnit 5, AssertJ, Testcontainers (real PostgreSQL), ArchUnit/Modulith checks |
 | Packaging | Distroless container (non-root), Docker Compose |
@@ -53,6 +54,13 @@ One application, split into modules with checked boundaries (`ModularityTests`):
   - `styles/`: base, controls, components.
 - **Tests:** `TestData.reset` and `TestMessages.live` for the common setup; large classes share an abstract `*TestSupport` base (`WebTestSupport`, `AiTestSupport`) so Spring reuses one context.
 - **Size rule:** every main Java file is under 500 lines; the largest UI file is 316 lines.
+- **Layers inside a module (2026-12-23, JPA):**
+  - `*Entity`: one per table, package-private, never leaves its module;
+  - `*Repository`: Spring Data interfaces;
+  - services: only rules, checks, events and audit; they map entities to the module's public records (`GuildPolicy`, `Enrollment`, `DecisionView`…);
+  - DTOs: web only, split into `CommonDtos`, `MemberDtos`, `InboxDtos` and `AdminDtos`.
+  20 entities, 20 repositories, 135 queries: 66 JPQL or derived, 69 native SQL where PostgreSQL features are needed (`on conflict` upserts, `for update skip locked` claims, `returning`, jsonb and array operators, interval arithmetic). A module reads another module's table only through a native read in its own repository, never through that module's entity.
+- **SQL injection:** every query is a constant (an annotation string or a derived method name), and every value is a bound named parameter. `SqlSafetyTests` fails the build if main code uses `JdbcClient`, `JdbcTemplate`, JDBC statements or `createQuery`/`createNativeQuery`, or puts SpEL in a `@Query`. The two statements that used to build SQL text are now fixed: the policy update sets entity fields, and the cluster scope is fixed query variants.
 
 ## 4.3 Pipeline: from message to DM
 
