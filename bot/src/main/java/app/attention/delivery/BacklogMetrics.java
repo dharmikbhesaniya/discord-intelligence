@@ -4,7 +4,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import app.attention.events.JournalReader;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -20,13 +19,13 @@ import org.springframework.stereotype.Component;
 @Component
 class BacklogMetrics {
 
-	private final JdbcClient jdbc;
+	private final DeliveryOutboxRepository outbox;
 	private final JournalReader journal;
 	private final AtomicLong pending = new AtomicLong(), oldest = new AtomicLong(), dead = new AtomicLong(),
 			unprocessed = new AtomicLong(), expired = new AtomicLong();
 
-	BacklogMetrics(JdbcClient jdbc, JournalReader journal, MeterRegistry meters) {
-		this.jdbc = jdbc;
+	BacklogMetrics(DeliveryOutboxRepository outbox, JournalReader journal, MeterRegistry meters) {
+		this.outbox = outbox;
 		this.journal = journal;
 		meters.gauge("attention.outbox.pending", pending);
 		meters.gauge("attention.outbox.oldest_pending_seconds", oldest);
@@ -37,16 +36,10 @@ class BacklogMetrics {
 
 	@Scheduled(fixedDelayString = "PT15S", initialDelayString = "PT5S")
 	void refresh() {
-		jdbc.sql("""
-				select count(*) filter (where status = 'PENDING'),
-				       coalesce(extract(epoch from now() - min(created_at) filter (where status = 'PENDING')), 0)::bigint,
-				       count(*) filter (where status = 'DEAD')
-				from delivery_outbox""")
-				.query(rs -> {
-					pending.set(rs.getLong(1));
-					oldest.set(rs.getLong(2));
-					dead.set(rs.getLong(3));
-				});
+		DeliveryOutboxRepository.Backlog backlog = outbox.backlog();
+		pending.set(backlog.getPending());
+		oldest.set(backlog.getOldestPendingSeconds());
+		dead.set(backlog.getDead());
 		unprocessed.set(journal.unprocessedCount());
 		expired.set(journal.expiredTextPending());
 	}

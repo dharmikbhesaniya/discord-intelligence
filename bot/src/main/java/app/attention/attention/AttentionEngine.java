@@ -22,7 +22,6 @@ import app.attention.events.JournaledMessage;
 import app.attention.understanding.EventSignals;
 import app.attention.understanding.Understanding;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,7 +40,7 @@ public class AttentionEngine {
 	private final EnrollmentService enrollments;
 	private final DeliveryService delivery;
 	private final JournalReader journal;
-	private final JdbcClient jdbc;
+	private final DecisionRepository decisions;
 	private final TransactionTemplate tx;
 	private final MeterRegistry meters;
 	private final app.attention.guild.GuildService guilds;
@@ -52,7 +51,7 @@ public class AttentionEngine {
 	private final java.util.concurrent.ThreadPoolExecutor closeCallWorkers;
 
 	AttentionEngine(Understanding understanding, ClusterService clusters, CandidateEngine candidates, DecisionTable table,
-			EnrollmentService enrollments, DeliveryService delivery, JournalReader journal, JdbcClient jdbc, TransactionTemplate tx,
+			EnrollmentService enrollments, DeliveryService delivery, JournalReader journal, DecisionRepository decisions, TransactionTemplate tx,
 			MeterRegistry meters, app.attention.guild.GuildService guilds, app.attention.authorization.MemberAccess access,
 			PipelineProperties pipeline) {
 		this.closeCallWorkers = pipeline.closeCallThreads() <= 0 ? null : new java.util.concurrent.ThreadPoolExecutor(
@@ -68,7 +67,7 @@ public class AttentionEngine {
 		this.enrollments = enrollments;
 		this.delivery = delivery;
 		this.journal = journal;
-		this.jdbc = jdbc;
+		this.decisions = decisions;
 		this.tx = tx;
 		this.meters = meters;
 	}
@@ -285,12 +284,9 @@ public class AttentionEngine {
 		components.put("X", explicit);
 		components.put("C", s.confidence());
 		components.put("event_type", s.eventType());
-		UUID decisionId = jdbc.sql("""
-				insert into decision (event_id, guild_id, user_id, cluster_id, outcome, score, components, reason_codes, policy_version, model_version)
-				values (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?) on conflict (event_id, user_id) do nothing returning decision_id""")
-				.params(m.eventId(), m.guildId(), c.userId(), cluster.clusterId(), outcome.name(), r.score(),
-						json.writeValueAsString(components), reasons.toArray(String[]::new), table.policyVersion(), modelVersion(s, c.has(Reason.MEANING)))
-				.query(UUID.class).optional().orElse(null);
+		UUID decisionId = decisions.insertIfAbsent(m.eventId(), m.guildId(), c.userId(), cluster.clusterId(), outcome.name(), r.score(),
+				json.writeValueAsString(components), reasons.toArray(String[]::new), table.policyVersion(), modelVersion(s, c.has(Reason.MEANING)))
+				.orElse(null);
 		if (decisionId == null) {
 			return 0;
 		}
@@ -361,8 +357,7 @@ public class AttentionEngine {
 		Map<String, Double> now = askJev ? understanding.closeCalls(m.guildId(), m.text(), pending.stream().map(Pending::label).toList()) : Map.of();
 		tx.executeWithoutResult(status -> {
 			// An edit or delete that arrived meanwhile decides again on its own; this revision's held members stay in the digest.
-			boolean superseded = jdbc.sql("select exists (select 1 from source_event where message_id = ? and revision > ?)")
-					.params(m.messageId(), m.revision()).query(Boolean.class).single();
+			boolean superseded = decisions.newerRevisionExists(m.messageId(), m.revision());
 			for (Pending p : pending) {
 				Double yes = superseded ? null : now.get(p.label());
 				DecisionTable.Nudge nudge = yes == null ? DecisionTable.Nudge.NONE
@@ -378,14 +373,8 @@ public class AttentionEngine {
 					components.put("AI_now", yes);
 				}
 				// Jev's answer was used: a rule-based decision says so ("rules+jev"), so "Why?" doesn't claim no AI was involved.
-				int updated = jdbc.sql("""
-						update decision set outcome = ?, score = ?, reason_codes = ?, components = ?::jsonb,
-						       model_version = case when ? and model_version not like 'model:%' and model_version not like '%+jev'
-						                            then model_version || '+jev' else model_version end
-						where decision_id = ? and 'AI_CLOSE_CALL_PENDING' = any(reason_codes) and digested_at is null""")
-						.params(outcome.name(), r.score(), reasons.toArray(String[]::new), json.writeValueAsString(components), yes != null,
-								p.decisionId())
-						.update();
+				int updated = decisions.settleCloseCall(p.decisionId(), outcome.name(), r.score(), reasons.toArray(String[]::new),
+						json.writeValueAsString(components), yes != null);
 				if (updated == 0) {
 					continue;
 				}
@@ -432,8 +421,8 @@ public class AttentionEngine {
 
 	/** The first report's understanding, raised to full urgency because several people confirmed it. */
 	private EventSignals confirmedSignals(ClusterService.Assignment a, EventSignals own) {
-		EventSignals root = a.rootEventId() == null ? null : jdbc.sql("select signals::text from source_event where event_id = ? and signals is not null")
-				.param(a.rootEventId()).query(String.class).optional().map(j -> json.readValue(j, EventSignals.class)).orElse(null);
+		EventSignals root = a.rootEventId() == null ? null
+				: decisions.signalsOf(a.rootEventId()).map(j -> json.readValue(j, EventSignals.class)).orElse(null);
 		String type = root != null ? root.eventType() : a.clusterType();
 		java.util.List<String> topics = new java.util.ArrayList<>(own.topics());
 		if (root != null) {
@@ -459,18 +448,11 @@ public class AttentionEngine {
 	 * access revoked) or failed must not stop the replacement.
 	 */
 	private boolean cooldownActive(long guildId, long userId, UUID clusterId) {
-		return jdbc.sql("""
-				select exists (select 1 from delivery_outbox o join decision d using (decision_id)
-				               where o.guild_id = ? and o.user_id = ? and d.cluster_id = ?
-				               and o.status in ('PENDING', 'SENDING', 'SENT') and o.created_at > now() - make_interval(mins => ?))""")
-				.params(guildId, userId, clusterId, table.policyCooldownMinutes()).query(Boolean.class).single();
+		return decisions.pushedAboutClusterWithin(guildId, userId, clusterId, table.policyCooldownMinutes());
 	}
 
 	/** V-DEC-06: real pushes (sent or queued) to this member in the last hour reached their cap. */
 	private boolean hourlyCapReached(long guildId, long userId, int cap) {
-		return jdbc.sql("""
-				select count(*) from delivery_outbox where guild_id = ? and user_id = ?
-				and status in ('PENDING', 'SENDING', 'SENT') and created_at > now() - interval '1 hour'""")
-				.params(guildId, userId).query(Long.class).single() >= cap;
+		return decisions.pushesInLastHour(guildId, userId) >= cap;
 	}
 }

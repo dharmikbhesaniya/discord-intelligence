@@ -23,7 +23,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,18 +39,9 @@ public class Dispatcher implements SmartLifecycle {
 	static final Duration[] BACKOFF = { Duration.ofSeconds(1), Duration.ofSeconds(4), Duration.ofSeconds(15), Duration.ofSeconds(60) };
 	/** P59: most other queued DMs carried in one DM (keeps it under Discord's 2,000 characters). */
 	static final int MAX_COMBINED = 5;
-	private static final String CLAIM_RETURNING = """
-			returning o.delivery_id, o.decision_id, o.guild_id, o.user_id, o.attempts, o.kind,
-			    (select event_id from decision d where d.decision_id = o.decision_id),
-			    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id),
-			    (select components->>'event_type' from decision d where d.decision_id = o.decision_id),
-			    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
-			              where d.decision_id = o.decision_id), false)""";
-	private static final org.springframework.jdbc.core.RowMapper<Claim> CLAIM = (rs, i) -> new Claim(rs.getObject(1, UUID.class),
-			rs.getObject(2, UUID.class), rs.getLong(3), rs.getLong(4), rs.getInt(5), rs.getObject(7, UUID.class),
-			List.of(rs.getString(8).split(",")), rs.getString(9), rs.getString(6), rs.getBoolean(10));
-
-	private final JdbcClient jdbc;
+	private static final double MILLIS_PER_SECOND = 1000.0;
+	private final DeliveryOutboxRepository outbox;
+	private final DeadLetterRepository deadLetters;
 	private final JournalReader journal;
 	private final GuildService guilds;
 	private final EnrollmentService enrollments;
@@ -69,12 +59,13 @@ public class Dispatcher implements SmartLifecycle {
 
 	private final app.attention.understanding.AiAssist ai;
 
-	Dispatcher(JdbcClient jdbc, JournalReader journal, GuildService guilds, EnrollmentService enrollments, MemberAccess access,
+	Dispatcher(DeliveryOutboxRepository outbox, DeadLetterRepository deadLetters, JournalReader journal, GuildService guilds, EnrollmentService enrollments, MemberAccess access,
 			DmSender sender, app.attention.events.ComponentSigner signer, DeliveryProperties props, MeterRegistry meters,
 			app.attention.understanding.AiAssist ai) {
 		this.ai = ai;
 		this.signer = signer;
-		this.jdbc = jdbc;
+		this.outbox = outbox;
+		this.deadLetters = deadLetters;
 		this.journal = journal;
 		this.guilds = guilds;
 		this.enrollments = enrollments;
@@ -130,25 +121,17 @@ public class Dispatcher implements SmartLifecycle {
 	}
 
 	private Optional<Claim> claimNext() {
-		return jdbc.sql("""
-				update delivery_outbox o set status = 'SENDING', attempts = attempts + 1
-				where delivery_id = (select delivery_id from delivery_outbox
-				                     where status = 'PENDING' and next_attempt_at <= now()
-				                       and not exists (select 1 from delivery_outbox x            -- P59: the worker already sending to
-				                                       where x.user_id = delivery_outbox.user_id    -- this member takes these along
-				                                         and x.status = 'SENDING')
-				                     order by priority, created_at limit 1 for update skip locked)
-				""" + CLAIM_RETURNING).query(CLAIM).optional();
+		return outbox.claimNext().map(Dispatcher::claim);
 	}
 
 	/** P59: the member's other queued DMs in this server, claimed (without counting an attempt) to ride along with {@code c}. */
 	private List<Claim> claimCompanions(Claim c) {
-		return jdbc.sql("""
-				update delivery_outbox o set status = 'SENDING'
-				where delivery_id in (select delivery_id from delivery_outbox
-				                      where status = 'PENDING' and user_id = ? and guild_id = ? and delivery_id <> ?
-				                      order by priority, created_at limit ? for update skip locked)
-				""" + CLAIM_RETURNING).params(c.userId(), c.guildId(), c.deliveryId(), MAX_COMBINED).query(CLAIM).list();
+		return outbox.claimCompanions(c.userId(), c.guildId(), c.deliveryId(), MAX_COMBINED).stream().map(Dispatcher::claim).toList();
+	}
+
+	private static Claim claim(DeliveryOutboxRepository.ClaimRow r) {
+		return new Claim(r.getDeliveryId(), r.getDecisionId(), r.getGuildId(), r.getUserId(), r.getAttempts(), r.getEventId(),
+				List.of(r.getReasons().split(",")), r.getEventType(), r.getKind(), r.getClusterResolved());
 	}
 
 	/**
@@ -167,12 +150,7 @@ public class Dispatcher implements SmartLifecycle {
 			return Optional.empty();
 		}
 		// Check the live claim and cluster again: both can change while the writer is running.
-		Optional<Boolean> resolved = jdbc.sql("""
-				select coalesce(cl.state = 'RESOLVED', false)
-				from delivery_outbox o join decision d using (decision_id)
-				left join event_cluster cl on cl.cluster_id = d.cluster_id
-				where o.delivery_id = ? and o.status = 'SENDING'""")
-				.param(c.deliveryId()).query(Boolean.class).optional();
+		Optional<Boolean> resolved = outbox.resolvedWhileClaimed(c.deliveryId());
 		if (resolved.isEmpty()) return Optional.empty();
 		if (resolved.get() && !"UPDATE".equals(c.kind())) {
 			finish(c, "CANCELLED", "RESOLVED_BEFORE_SEND");                  // V-DEC-10: don't alert about something already fixed
@@ -200,9 +178,7 @@ public class Dispatcher implements SmartLifecycle {
 		if (heldBackByMode(c, e.get().deliveryMode())) {
 			// DEV-22: the member chose "digest only" or "important only" after this DM was queued. Their current choice wins:
 			// the item moves to their digest (the same rule as the decision table), nothing is sent now.
-			jdbc.sql("""
-					update decision set outcome = 'DIGEST', reason_codes = array_append(reason_codes, 'DELIVERY_MODE_DEFERRED')
-					where decision_id = ? and outcome = 'IMMEDIATE'""").param(c.decisionId()).update();
+			outbox.moveDecisionToDigest(c.decisionId());
 			finish(c, "CANCELLED", "MOVED_TO_DIGEST");
 			return Optional.empty();
 		}
@@ -237,9 +213,7 @@ public class Dispatcher implements SmartLifecycle {
 		if (mode != Enrollment.DeliveryMode.IMPORTANT_ONLY && mode != Enrollment.DeliveryMode.DIGEST_ONLY) {
 			return false;
 		}
-		boolean critical = jdbc.sql("""
-				select coalesce(components->>'event_type' in ('INCIDENT', 'SECURITY_ALERT') and (components->>'U')::float8 >= 0.9, false)
-				from decision where decision_id = ?""").param(c.decisionId()).query(Boolean.class).optional().orElse(false);
+		boolean critical = outbox.isCritical(c.decisionId()).orElse(false);
 		boolean forced = c.reasons().stream().anyMatch(r -> r.startsWith("ALWAYS_KEYWORD") || r.startsWith("CUSTOM_NOTIFY"));
 		return mode == Enrollment.DeliveryMode.DIGEST_ONLY ? !critical : !(critical || forced);
 	}
@@ -338,15 +312,11 @@ public class Dispatcher implements SmartLifecycle {
 		}
 		switch (result) {
 			case DmSender.SendResult.Sent s -> {
-				jdbc.sql("update delivery_outbox set status = 'SENT', sent_at = now(), discord_message_id = ?, last_error = null where delivery_id = ?")
-						.params(s.discordMessageId(), c.deliveryId()).update();
+				outbox.markSent(c.deliveryId(), s.discordMessageId());
 				meters.counter("attention.deliveries", "status", "SENT").increment();
 				recordLatency(m);
 				for (int i = 0; i < companions.size(); i++) {
-					jdbc.sql("""
-							update delivery_outbox set status = 'SENT', sent_at = now(), discord_message_id = ?, last_error = null,
-							    combined_into = ? where delivery_id = ?""")
-							.params(s.discordMessageId(), c.deliveryId(), companions.get(i).deliveryId()).update();
+					outbox.markSentWith(companions.get(i).deliveryId(), s.discordMessageId(), c.deliveryId());
 					meters.counter("attention.deliveries", "status", "SENT").increment();
 					meters.counter("attention.deliveries.combined").increment();
 					recordLatency(companionMessages.get(i));
@@ -362,7 +332,7 @@ public class Dispatcher implements SmartLifecycle {
 					dead(c, r.error());
 				}
 				else {
-					jdbc.sql("update delivery_outbox set last_error = ? where delivery_id = ?").params(r.error(), c.deliveryId()).update();
+					outbox.recordError(c.deliveryId(), r.error());
 					reschedule(c, BACKOFF[Math.min(c.attempts() - 1, BACKOFF.length - 1)], true);
 				}
 			}
@@ -381,7 +351,7 @@ public class Dispatcher implements SmartLifecycle {
 	/** Claimed companions that didn't go out return to the queue unchanged (no attempt was counted for them). */
 	private void release(List<Claim> companions) {
 		for (Claim o : companions) {
-			jdbc.sql("update delivery_outbox set status = 'PENDING' where delivery_id = ? and status = 'SENDING'").param(o.deliveryId()).update();
+			outbox.release(o.deliveryId());
 		}
 	}
 
@@ -410,22 +380,18 @@ public class Dispatcher implements SmartLifecycle {
 	}
 
 	private void finish(Claim c, String status, String reason) {
-		jdbc.sql("update delivery_outbox set status = ?, last_error = ? where delivery_id = ? and status = 'SENDING'").params(status, reason, c.deliveryId()).update();
+		outbox.finish(c.deliveryId(), status, reason);
 		meters.counter("attention.deliveries", "status", status).increment();
 	}
 
 	private void reschedule(Claim c, Duration delay, boolean countAttempt) {
 		long jitterMs = ThreadLocalRandom.current().nextLong(0, Math.max(1, delay.toMillis() / 4));
-		jdbc.sql("""
-				update delivery_outbox set status = 'PENDING', next_attempt_at = now() + make_interval(secs => ?),
-				    attempts = attempts - ? where delivery_id = ? and status = 'SENDING'""")
-				.params((delay.toMillis() + jitterMs) / 1000.0, countAttempt ? 0 : 1, c.deliveryId()).update();
+		outbox.reschedule(c.deliveryId(), (delay.toMillis() + jitterMs) / MILLIS_PER_SECOND, countAttempt ? 0 : 1);
 	}
 
 	private void dead(Claim c, String error) {
 		finish(c, "DEAD", error);
-		jdbc.sql("insert into dead_letter (stage, event_id, delivery_id, error_code, attempts) values ('DELIVERY', ?, ?, ?, ?)")
-				.params(c.eventId(), c.deliveryId(), error, c.attempts()).update();
+		deadLetters.save(new DeadLetterEntity(DeadLetterEntity.DELIVERY, c.eventId(), c.deliveryId(), error, c.attempts()));
 		log.warn("Delivery {} dead after {} attempt(s): {}", c.deliveryId(), c.attempts(), error);
 	}
 
@@ -434,7 +400,7 @@ public class Dispatcher implements SmartLifecycle {
 	@Override
 	public void start() {
 		// After a crash mid-send a row can be stuck in SENDING; retry it (at-least-once: a DM may rarely repeat).
-		jdbc.sql("update delivery_outbox set status = 'PENDING' where status = 'SENDING'").update();
+		outbox.releaseAllSending();
 		running = true;
 		if (props.dispatcherEnabled()) {
 			loop = Thread.ofVirtual().name("dm-dispatcher").start(this::run);
