@@ -887,3 +887,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **545 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** explanations match what happened. The DM's own short line is unchanged; **Why?** doesn't mention the AI summary.
 - **Status:** committed `86f1c63` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-20, F-21.
+
+### W-55 · 2026-12-23 · DEV-24: the web never silently undoes a change made elsewhere
+- **Request:** "start working on DEV-24".
+- **Situation:** Discord and the web already share one store per member per server; admin edits are versioned; roles, admin routes and hidden channels are checked on every action. But the web saved whole sections with no check, so a page loaded before a change in Discord or another tab silently undid it when saving (P77).
+- **Use case:** a member who uses both Discord and the web (or two tabs) never loses a change without noticing.
+- **Steps taken:**
+  - Test first: `WebDashboardTests.aStalePageCantOverwriteNewerSettings_DEV24` (failed: 200 and the Discord change lost).
+  - `DashboardDtos`: optional `previous` on the five section saves. `MemberDashboardService.requireUnchanged` / `same` / `following`: per-section compare, 409 via the existing `UserError` handler.
+  - Web: `api.ts` sends `previous`; `MemberWorkspace` keeps a `seen` copy (load, every save, kind changes) and reloads on 409; bundle rebuilt (`index-DCOhMjIA.js`).
+  - Docs: chapters 02, 03 (UC-46), 04, 05, 06, 07, 08, 10; review finding P77; live cases W-27, W-28 (checklist 256 → 258).
+- **Output:** saving topics from an old page → *Your topics were changed by someone else since this page loaded (in Discord or another tab). Nothing was saved; the page now shows the current settings.*; the page reloads.
+- **Scenarios covered:** R-UI-06 (topic and kind edits in Discord, then web: same store, now no stale overwrite), R-UI-07 (rule drafts saved only on confirm: existing), R-UI-08 (admin settings, current role each action: existing), R-UI-09 (two tabs / Discord + web: refused, not overwritten), R-UI-10 (forbidden admin routes 403: existing), R-UI-11 (keyboard: live only, W-28), R-UI-12 (per-server state: existing).
+- **Verification:** clean build `./mvnw clean test` → **546 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser.
+- **Pros / cons / limits:** no lost changes. A refused save must be redone; Discord menus left open aren't checked; no automated accessibility test.
+- **Status:** not committed. Open: live W-27, W-28.

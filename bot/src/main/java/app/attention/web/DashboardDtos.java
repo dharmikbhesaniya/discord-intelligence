@@ -180,20 +180,22 @@ final class DashboardDtos {
 	record OptInRequest(List<String> topics, List<String> eventTypes, String deliveryMode) {
 	}
 
-	record TopicsRequest(List<String> watch, List<String> mute) {
+	/** @param previous DEV-24: the settings the page loaded (optional); a section changed since then is refused with 409 */
+	record TopicsRequest(List<String> watch, List<String> mute, ProfileDto previous) {
 	}
 
-	record KeywordsRequest(String watch, String always) {
+	record KeywordsRequest(String watch, String always, ProfileDto previous) {
 	}
 
-	record ChannelsRequest(List<String> highChannelIds, List<String> ignoredChannelIds) {
+	record ChannelsRequest(List<String> highChannelIds, List<String> ignoredChannelIds, ProfileDto previous) {
 	}
 
 	/** @param customKindIds the member's own kinds to follow; null leaves them as they are */
-	record EventsRequest(List<String> eventTypes, List<String> customKindIds) {
+	record EventsRequest(List<String> eventTypes, List<String> customKindIds, ProfileDto previous) {
 	}
 
-	record NotificationsRequest(String deliveryMode, String digestTime, String quietHours, String timezone, String hourlyCap) {
+	record NotificationsRequest(String deliveryMode, String digestTime, String quietHours, String timezone, String hourlyCap,
+			EnrollmentDto previous) {
 	}
 
 	record CustomRuleRequest(

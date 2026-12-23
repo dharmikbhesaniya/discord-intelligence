@@ -117,6 +117,65 @@ class WebDashboardTests {
 		ownerCanManage = true;
 	}
 
+	@Autowired app.attention.profile.ProfileService profiles;
+	@Autowired app.attention.enrollment.EnrollmentService enrollmentService;
+
+	org.springframework.test.web.servlet.ResultActions saveAs(Cookie session, String path, String json) throws Exception {
+		return mvc.perform(put("/api/servers/{g}/member/" + path, GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+				.contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	/**
+	 * DEV-24 (R-UI-09): a page that loaded older settings can't silently overwrite a change made since (in Discord or
+	 * another tab). It gets 409 with a plain reason and nothing changes; a page with current data, or a client that sends
+	 * no "previous" (older clients, the API), saves as before.
+	 */
+	@Test
+	void aStalePageCantOverwriteNewerSettings_DEV24() throws Exception {
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk());
+		String loaded = """
+				{"topics":["security"],"mutedTopics":[],"keywords":[],"alwaysKeywords":[],"highChannelIds":[],"ignoredChannelIds":[],
+				 "eventTypes":["INCIDENT"],"rules":[],"customKinds":[]}""";
+
+		// Meanwhile, in Discord: the member also watches "backend" and adds a keyword.
+		profiles.setTopics(GUILD_ID, MEMBER_ID, Set.of("security", "backend"), Set.of());
+		profiles.setKeywords(GUILD_ID, MEMBER_ID, List.of("redis"), List.of());
+
+		saveAs(session, "topics", """
+				{"watch":["security","frontend"],"mute":[],"previous":%s}""".formatted(loaded))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error").value(Matchers.containsString("changed by someone else")));
+		saveAs(session, "keywords", """
+				{"watch":"","always":"kraken","previous":%s}""".formatted(loaded))
+				.andExpect(status().isConflict());
+		org.assertj.core.api.Assertions.assertThat(profiles.profile(GUILD_ID, MEMBER_ID).topics()).as("nothing overwritten")
+				.containsExactlyInAnyOrder("security", "backend");
+		org.assertj.core.api.Assertions.assertThat(profiles.profile(GUILD_ID, MEMBER_ID).keywords()).containsExactly("redis");
+
+		saveAs(session, "topics", """
+				{"watch":["security","backend","frontend"],"mute":[],"previous":%s}""".formatted(loaded.replace("[\"security\"],\"mutedTopics\"", "[\"backend\",\"security\"],\"mutedTopics\"")))
+				.andExpect(status().isOk());
+		saveAs(session, "channels", """
+				{"highChannelIds":["%d"],"ignoredChannelIds":[]}""".formatted(CH_GENERAL))
+				.andExpect(status().isOk());
+
+		// Notifications: the stale page still thinks the mode is IMMEDIATE.
+		enrollmentService.setDeliveryMode(GUILD_ID, MEMBER_ID, app.attention.enrollment.Enrollment.DeliveryMode.DIGEST_ONLY);
+		saveAs(session, "notifications", """
+				{"deliveryMode":"IMPORTANT_ONLY","digestTime":"17:00","quietHours":"","timezone":"UTC","hourlyCap":"6",
+				 "previous":{"status":"OPTED_IN","consentVersion":1,"deliveryMode":"IMMEDIATE","digestTime":"17:00","timezone":"UTC",
+				 "quietStart":"","quietEnd":"","hourlyCap":6,"dmAvailable":true}}""")
+				.andExpect(status().isConflict());
+		org.assertj.core.api.Assertions.assertThat(enrollmentService.find(GUILD_ID, MEMBER_ID).orElseThrow().deliveryMode())
+				.isEqualTo(app.attention.enrollment.Enrollment.DeliveryMode.DIGEST_ONLY);
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {

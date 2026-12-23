@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 545 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 546 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (256 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (258 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -129,3 +129,6 @@ Nothing to configure. An outbox row `CANCELLED` with `last_error = 'MOVED_TO_DIG
 
 ## DEV-23: explanations
 Nothing to configure. **Why?** now reads `delivery_outbox` for the decision, so what it says matches the outbox status and `last_error` (e.g. `CANCELLED / RESOLVED_BEFORE_SEND` → *a DM was planned but not sent: the problem was reported fixed before it went out*). Live: F-20, F-21, plus chapter 11's R-UI-01…05.
+
+## DEV-24: stale web saves
+Nothing to configure. A `409` on `PUT /api/servers/{g}/member/…` with *changed by someone else* is expected when a member saves from an old page; the page reloads itself. Rebuild the web bundle after pulling (`cd bot/web-ui && npm run build`; the built files are committed under `src/main/resources/static`). Live: W-27, W-28, plus chapter 11's R-UI-06…12.

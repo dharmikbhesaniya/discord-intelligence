@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 256 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 258 manual cases.
 
 ---
 
@@ -477,3 +477,7 @@ Before, when more than 200 members matched one message, only the strongest 200 c
 - **Discord's ping vs the bot's DM.** When you were mentioned, **Why?** says the DM is the bot's own alert, separate from Discord's ping; when the bot skipped it because Discord already pinged you, it says that too.
 - **Every reason has words,** including *one of your own "never" settings matched*.
 - Unchanged and still true: who decided (*rule-based, no AI model* / *with a judgment by Jev* / *AI second opinion*), the score breakdown, and no details for messages the member can't open.
+
+## DEV-24: the web never silently undoes a change made elsewhere (2026-12-23)
+- **No stale overwrites.** A web page opened before you changed something in Discord, or in another tab, can no longer undo that change by saving (P77). The save is refused with *Your topics were changed by someone else since this page loaded (in Discord or another tab). Nothing was saved; the page now shows the current settings.*, and the page reloads. Save again to apply your edit on top. This covers topics, keywords, channels, kinds followed and notification settings.
+- Already the same in Discord and on the web, and tested (unchanged): one stored set of settings per member per server; admin changes carry a version (a stale admin edit is refused); losing Manage Server is checked on every admin action; members can't open admin routes (403); hidden channels can't be chosen; each server's settings are separate.

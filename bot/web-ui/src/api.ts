@@ -105,28 +105,29 @@ export const api = {
       method: 'DELETE',
     }),
 
-  saveTopics: (guildId: string, watch: string[], mute: string[]) =>
+  // DEV-24: `previous` is what the page loaded; the server refuses (409) a section changed since, instead of overwriting it.
+  saveTopics: (guildId: string, watch: string[], mute: string[], previous?: MemberProfile) =>
     request<TopicSaveResponse>(`/api/servers/${encodeURIComponent(guildId)}/member/topics`, {
       method: 'PUT',
-      body: JSON.stringify({ watch, mute }),
+      body: JSON.stringify({ watch, mute, previous }),
     }),
 
-  saveKeywords: (guildId: string, watch: string, always: string) =>
+  saveKeywords: (guildId: string, watch: string, always: string, previous?: MemberProfile) =>
     request<MemberProfile>(`/api/servers/${encodeURIComponent(guildId)}/member/keywords`, {
       method: 'PUT',
-      body: JSON.stringify({ watch, always }),
+      body: JSON.stringify({ watch, always, previous }),
     }),
 
-  saveChannels: (guildId: string, highChannelIds: string[], ignoredChannelIds: string[]) =>
+  saveChannels: (guildId: string, highChannelIds: string[], ignoredChannelIds: string[], previous?: MemberProfile) =>
     request<MemberProfile>(`/api/servers/${encodeURIComponent(guildId)}/member/channels`, {
       method: 'PUT',
-      body: JSON.stringify({ highChannelIds, ignoredChannelIds }),
+      body: JSON.stringify({ highChannelIds, ignoredChannelIds, previous }),
     }),
 
-  saveEvents: (guildId: string, eventTypes: string[], customKindIds: string[]) =>
+  saveEvents: (guildId: string, eventTypes: string[], customKindIds: string[], previous?: MemberProfile) =>
     request<MemberProfile>(`/api/servers/${encodeURIComponent(guildId)}/member/events`, {
       method: 'PUT',
-      body: JSON.stringify({ eventTypes, customKindIds }),
+      body: JSON.stringify({ eventTypes, customKindIds, previous }),
     }),
 
   addCustomKind: (guildId: string, name: string, words: string) =>
@@ -155,11 +156,12 @@ export const api = {
       quietHours: string;
       timezone: string;
       hourlyCap: string;
-    }
+    },
+    previous?: Enrollment | null
   ) =>
     request<Enrollment>(`/api/servers/${encodeURIComponent(guildId)}/member/notifications`, {
       method: 'PUT',
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, previous: previous ?? undefined }),
     }),
 
   proposeRule: (guildId: string, description: string) =>

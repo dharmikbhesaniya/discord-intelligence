@@ -166,6 +166,10 @@ class MemberDashboardService {
 	TopicSaveResponse saveTopics(WebSession session, long guildId, TopicsRequest req) {
 		guard.requireMember(guildId, session.userId());
 		enrollments.requireEnrolled(guildId, session.userId());
+		if (req.previous() != null) {
+			Profile now = profiles.profile(guildId, session.userId());
+			requireUnchanged(same(req.previous().topics(), now.topics()) && same(req.previous().mutedTopics(), now.mutedTopics()), "topics");
+		}
 		Set<String> watch = req.watch() == null ? Set.of() : new LinkedHashSet<>(req.watch());
 		Set<String> mute = req.mute() == null ? Set.of() : new LinkedHashSet<>(req.mute());
 		String warning = profiles.setTopics(guildId, session.userId(), watch, mute);
@@ -176,6 +180,11 @@ class MemberDashboardService {
 	ProfileDto saveKeywords(WebSession session, long guildId, KeywordsRequest req) {
 		guard.requireMember(guildId, session.userId());
 		enrollments.requireEnrolled(guildId, session.userId());
+		if (req.previous() != null) {
+			Profile now = profiles.profile(guildId, session.userId());
+			requireUnchanged(same(req.previous().keywords(), now.keywords()) && same(req.previous().alwaysKeywords(), now.alwaysKeywords()),
+					"keywords");
+		}
 		profiles.setKeywords(guildId, session.userId(), Keywords.parse(req.watch()), Keywords.parse(req.always()));
 		return toProfileDto(profiles.profile(guildId, session.userId()));
 	}
@@ -183,6 +192,11 @@ class MemberDashboardService {
 	ProfileDto saveChannels(WebSession session, long guildId, ChannelsRequest req) {
 		MemberSnapshot member = guard.requireMember(guildId, session.userId());
 		enrollments.requireEnrolled(guildId, session.userId());
+		if (req.previous() != null) {
+			ProfileDto now = toProfileDto(profiles.profile(guildId, session.userId()));
+			requireUnchanged(same(req.previous().highChannelIds(), now.highChannelIds())
+					&& same(req.previous().ignoredChannelIds(), now.ignoredChannelIds()), "channel choices");
+		}
 		GuildSnapshot snap = directory.guild(guildId).orElse(null);
 		profiles.setChannels(guildId, session.userId(),
 				toChannelChoices(req.highChannelIds(), member, snap),
@@ -193,6 +207,11 @@ class MemberDashboardService {
 	ProfileDto saveEvents(WebSession session, long guildId, EventsRequest req) {
 		guard.requireMember(guildId, session.userId());
 		enrollments.requireEnrolled(guildId, session.userId());
+		if (req.previous() != null) {
+			ProfileDto now = toProfileDto(profiles.profile(guildId, session.userId()));
+			requireUnchanged(same(req.previous().eventTypes(), now.eventTypes())
+					&& same(following(req.previous()), following(now)), "message kinds");
+		}
 		profiles.setEventTypes(guildId, session.userId(),
 				req.eventTypes() == null ? Set.of() : new LinkedHashSet<>(req.eventTypes()));
 		if (req.customKindIds() != null) {
@@ -238,6 +257,14 @@ class MemberDashboardService {
 	EnrollmentDto saveNotifications(WebSession session, long guildId, NotificationsRequest req) {
 		guard.requireMember(guildId, session.userId());
 		enrollments.requireEnrolled(guildId, session.userId());
+		if (req.previous() != null) {
+			EnrollmentDto now = toEnrollmentDto(enrollments.find(guildId, session.userId()).orElse(null));
+			EnrollmentDto was = req.previous();
+			requireUnchanged(now != null && java.util.Objects.equals(was.deliveryMode(), now.deliveryMode())
+					&& java.util.Objects.equals(was.digestTime(), now.digestTime()) && java.util.Objects.equals(was.timezone(), now.timezone())
+					&& java.util.Objects.equals(blank(was.quietStart()), now.quietStart()) && java.util.Objects.equals(blank(was.quietEnd()), now.quietEnd())
+					&& was.hourlyCap() == now.hourlyCap(), "notification settings");
+		}
 		enrollments.setDeliveryMode(guildId, session.userId(), parseDeliveryMode(req.deliveryMode()));
 		enrollments.setSchedule(guildId, session.userId(), req.digestTime(), req.quietHours(), req.timezone(), req.hourlyCap());
 		return toEnrollmentDto(enrollments.find(guildId, session.userId()).orElse(null));
@@ -377,6 +404,29 @@ class MemberDashboardService {
 			out.add(new ChannelChoice(cid, names.containsKey(cid) ? "#" + names.get(cid) : "<#" + cid + ">", visible));
 		}
 		return out;
+	}
+
+	/**
+	 * DEV-24 (R-UI-09): the page saves a whole section; if that section changed since the page loaded it (in Discord or another
+	 * tab), saving would silently undo that change, so it is refused (409) and the page reloads.
+	 */
+	private static void requireUnchanged(boolean unchanged, String what) {
+		if (!unchanged) {
+			throw new UserError("Your " + what + " were changed by someone else since this page loaded (in Discord or another tab). "
+					+ "Nothing was saved; the page now shows the current settings.");
+		}
+	}
+
+	private static boolean same(java.util.Collection<String> seen, java.util.Collection<String> now) {
+		return new java.util.HashSet<>(seen == null ? List.of() : seen).equals(new java.util.HashSet<>(now == null ? List.of() : now));
+	}
+
+	private static List<String> following(ProfileDto p) {
+		return p.customKinds() == null ? List.of() : p.customKinds().stream().filter(CustomKindDto::following).map(CustomKindDto::id).toList();
+	}
+
+	private static String blank(String s) {
+		return s == null ? "" : s;
 	}
 
 	private static EnrollmentDto toEnrollmentDto(Enrollment e) {
