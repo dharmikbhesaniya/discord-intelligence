@@ -59,12 +59,15 @@ class MemberDashboardService {
 	private final DiscordOAuthService oauth;
 
 	private final app.attention.enrollment.MemberPreferences preferences;
+	private final app.attention.inbox.FollowUpService followUpService;
 
 	MemberDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
 			EnrollmentService enrollments, ProfileService profiles, TopicCatalog topics, RuleDraftService ruleDrafts,
 			InboxService inbox, FeedbackService feedback, DecisionQueries decisions,
-			DiscordDirectory directory, DiscordOAuthService oauth, app.attention.enrollment.MemberPreferences preferences) {
+			DiscordDirectory directory, DiscordOAuthService oauth, app.attention.enrollment.MemberPreferences preferences,
+			app.attention.inbox.FollowUpService followUpService) {
 		this.preferences = preferences;
+		this.followUpService = followUpService;
 		this.guard = guard;
 		this.guilds = guilds;
 		this.optedInCounter = optedInCounter;
@@ -381,12 +384,7 @@ class MemberDashboardService {
 			var names = channels.computeIfAbsent(g, x -> WebAccessGuard.channelNames(directory.guild(x).orElse(null)));
 			return new EverywhereItemDto(String.valueOf(g), serverName(g), toInboxItemDto(i, names));
 		}).toList();
-		List<UnavailableServerDto> unavailable = result.unavailable().stream().map(u -> new UnavailableServerDto(String.valueOf(u.guildId()),
-				serverName(u.guildId()), u.reason(), switch (u.reason()) {
-					case "LEFT" -> "You left this server, so its items aren't shown.";
-					case "BOT_REMOVED" -> "The bot was removed from this server, so its items aren't available.";
-					default -> "You're no longer a member of this server, so its items aren't shown.";
-				})).toList();
+		List<UnavailableServerDto> unavailable = unavailableDtos(result.unavailable());
 		java.util.Set<Long> gone = new java.util.HashSet<>();
 		result.unavailable().forEach(u -> gone.add(u.guildId()));
 		List<ServerOptionDto> servers = enrollments.allFor(user).stream()
@@ -395,6 +393,40 @@ class MemberDashboardService {
 				.map(e -> new ServerOptionDto(String.valueOf(e.guildId()), serverName(e.guildId()))).toList();
 		return new EverywhereResponse(Math.max(0, page), result.hasMore(), items, unavailable, servers, eventTypeOptions(),
 				preferences.combineDigests(user));
+	}
+
+	/** DEV-26: the member's follow-ups and incident timelines, from the servers they can use now. */
+	FollowUpsResponse followUps(WebSession session, boolean includeClosed) {
+		long user = session.userId();
+		Map<Long, Boolean> member = new java.util.HashMap<>();
+		java.util.function.LongPredicate stillMember = g -> member.computeIfAbsent(g, x -> directory.member(x, user).isPresent());
+		var result = followUpService.followUps(user, stillMember, includeClosed);
+		Map<Long, Map<Long, String>> channels = new java.util.HashMap<>();
+		java.util.function.Function<app.attention.events.JournaledMessage, String> channelName = m -> {
+			var names = channels.computeIfAbsent(m.guildId(), x -> WebAccessGuard.channelNames(directory.guild(x).orElse(null)));
+			long cid = m.threadId() != null ? m.threadId() : m.channelId();
+			return names.getOrDefault(m.channelId(), String.valueOf(cid));
+		};
+		List<FollowUpDto> items = result.items().stream().map(f -> new FollowUpDto(String.valueOf(f.guildId()), serverName(f.guildId()),
+				String.valueOf(f.message().messageId()), f.decision().eventType(), f.kinds(), f.evidence(), f.state(), f.message().text(),
+				channelName.apply(f.message()), f.message().jumpUrl(), f.decision().createdAt().toString())).toList();
+		List<TimelineDto> incidents = result.incidents().stream().map(t -> new TimelineDto(String.valueOf(t.guildId()), serverName(t.guildId()),
+				t.eventType(), t.state(), t.confirmedBy(), t.entries().stream().map(e -> new TimelineEntryDto(e.label(), e.message().text(),
+						channelName.apply(e.message()), e.message().jumpUrl(), String.valueOf(e.message().createdAt()))).toList())).toList();
+		return new FollowUpsResponse(items, incidents, unavailableDtos(result.unavailable()));
+	}
+
+	void setFollowUpState(WebSession session, long guildId, long messageId, FollowUpStateRequest req) {
+		followUpService.setState(session.userId(), guildId, messageId, req == null ? null : req.state());
+	}
+
+	private List<UnavailableServerDto> unavailableDtos(List<InboxService.Unavailable> list) {
+		return list.stream().map(u -> new UnavailableServerDto(String.valueOf(u.guildId()), serverName(u.guildId()), u.reason(),
+				switch (u.reason()) {
+					case "LEFT" -> "You left this server, so its items aren't shown.";
+					case "BOT_REMOVED" -> "The bot was removed from this server, so its items aren't available.";
+					default -> "You're no longer a member of this server, so its items aren't shown.";
+				})).toList();
 	}
 
 	PreferencesDto savePreferences(WebSession session, PreferencesRequest req) {

@@ -250,3 +250,41 @@ export interface EverywhereFilter {
   outcome: string;
   days: number;
 }
+
+// DEV-26: follow-ups and incident timelines.
+export interface FollowUp {
+  guildId: string;
+  guildName: string;
+  messageId: string;
+  eventType: string;
+  kinds: ('ASKS_YOU' | 'DEADLINE' | 'ACTION' | 'CHANGE')[];
+  evidence: string[];
+  state: 'OPEN' | 'DONE' | 'DISMISSED';
+  text: string | null;
+  channelName: string;
+  jumpUrl: string;
+  createdAt: string;
+}
+
+export interface TimelineEntry {
+  label: 'reported' | 'update' | 'fixed';
+  text: string | null;
+  channelName: string;
+  jumpUrl: string;
+  at: string;
+}
+
+export interface Timeline {
+  guildId: string;
+  guildName: string;
+  eventType: string;
+  state: string;
+  confirmedBy: number | null;
+  entries: TimelineEntry[];
+}
+
+export interface FollowUpsResponse {
+  items: FollowUp[];
+  incidents: Timeline[];
+  unavailable: UnavailableServer[];
+}

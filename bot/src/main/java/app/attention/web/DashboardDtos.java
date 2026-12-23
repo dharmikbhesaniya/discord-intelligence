@@ -150,6 +150,23 @@ final class DashboardDtos {
 			List<ServerOptionDto> servers, List<OptionDto> kinds, boolean combineDigests) {
 	}
 
+	/** DEV-26: one follow-up; {@code evidence} says why, "as written" marking text copied from the message. */
+	record FollowUpDto(String guildId, String guildName, String messageId, String eventType, List<String> kinds, List<String> evidence,
+			String state, String text, String channelName, String jumpUrl, String createdAt) {
+	}
+
+	record TimelineEntryDto(String label, String text, String channelName, String jumpUrl, String at) {
+	}
+
+	record TimelineDto(String guildId, String guildName, String eventType, String state, Integer confirmedBy, List<TimelineEntryDto> entries) {
+	}
+
+	record FollowUpsResponse(List<FollowUpDto> items, List<TimelineDto> incidents, List<UnavailableServerDto> unavailable) {
+	}
+
+	record FollowUpStateRequest(String state) {
+	}
+
 	record PreferencesRequest(Boolean combineDigests) {
 	}
 

@@ -226,3 +226,14 @@ Flyway **V14**: `member_preference(user_id pk, combine_digests, updated_at)` (`e
 Web: `GET /api/me/inbox?server=&kind=&outcome=&days=&page=` returns `EverywhereResponse`; unknown kinds or outcomes get 400. `PUT /api/me/preferences {combineDigests}` needs the CSRF header. The SPA route is `/inbox` (forwarded by `SpaForwardController`), component `AllServersInbox`, bundle `index-KEXzALe_.js`.
 
 Digest: `DigestService.runDue` groups candidates by member. A member who combines and has 2+ servers gets `sendCombined` when any server is due: each server is `prepare`d (same checks as its own digest), the result is composed by `composeCombined` (heading per server, ≤ 15 lines, ≤ 2,000 characters) and sent once, and every included server is marked digested for its own local date.
+
+## DEV-26 implementation note
+`inbox.FollowUpService.followUps(userId, stillMember, includeClosed)` uses the same server rules as DEV-25 (`InboxService.usableServers`, now shared). For each usable server it reads up to 500 decisions of the last 14 days (`DecisionQueries.recentForFollowUps`: as `recent`, plus `SUPPRESS` decisions whose reason is `NATIVE_PING_DUPLICATE`, never a "never" setting). It keeps the newest visible decision per message (`InboxService.visibleItem`) and classifies it from `FactExtractor` (as written) and the decision's kind:
+- `ASKS_YOU` = `DIRECT_REQUEST`/`TASK` and the member is in the stored `mentionedUsers`;
+- `DEADLINE` = a deadline fact;
+- `ACTION` = an action fact (owner as written, or "no owner stated");
+- `CHANGE` = cancelled or moved.
+
+Timelines: the member's `IMMEDIATE` decisions on `INCIDENT`/`SECURITY_ALERT` → `DecisionQueries.clusterOf` / `cluster` → `JournalReader.clusterMessages` (newest non-deleted revision per message), filtered by `MemberAccess.canView` and labelled reported / update / fixed (`created_at = resolved_at`). Marks: Flyway **V15** `follow_up_state(guild_id → guild on delete cascade, user_id, message_id, state DONE|DISMISSED)`. `setState` accepts only a message that is currently one of the member's follow-ups; OPEN deletes the row; `/attention forget` deletes the member's rows in that server.
+
+Web: `GET /api/me/follow-ups?all=`, `PUT /api/me/follow-ups/{guild}/{message} {state}` (CSRF header), SPA route `/follow-ups`, component `FollowUps`, bundle `index-Cgc-8EOR.js`.

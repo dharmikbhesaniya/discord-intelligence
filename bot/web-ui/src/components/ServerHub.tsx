@@ -10,6 +10,7 @@ import {
   Shield,
   Sliders,
   Inbox,
+  ListChecks,
 } from 'lucide-react';
 import type { ServerListResponse } from '../types';
 import { ServerAvatar } from './Ui';
@@ -42,6 +43,10 @@ export function ServerHub({
         </div>
 
         <div className="row">
+          <button type="button" className="btn" onClick={() => onNavigate('/follow-ups')}>
+            <ListChecks size={15} />
+            Follow-ups
+          </button>
           <button type="button" className="btn" onClick={() => onNavigate('/inbox')}>
             <Inbox size={15} />
             All servers inbox

@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 260 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 262 manual cases.
 
 ---
 
@@ -487,3 +487,11 @@ Before, when more than 200 members matched one message, only the strongest 200 c
 - **Unavailable servers are said plainly.** If you left a server, the bot was removed, or you're no longer a member, it's listed (*You left this server, so its items aren't shown.*) and its items are hidden.
 - **Combine my digests (off by default).** One daily DM for all your servers, at the earliest digest time you set, with a heading per server; each server's own policy, consent and access checks apply to its part. It fits Discord's 2,000 characters, and the rest is counted (*…and N more in the web inbox (All servers)*). Turn it off and each server sends its own digest again.
 - Owner's choices (2026-12-23): web only (Discord stays per server); combined digest optional.
+
+## DEV-26: follow-ups and incident timelines (2026-12-23)
+**Servers → Follow-ups** on the web (`/follow-ups`), across your servers, from the last 14 days:
+- **Follow-ups:** a request or task that **@mentions you** (*Asks you*), a **stated deadline**, an **action item** (*Action item: …*, *todo: …*), or a **cancellation or move**. Each shows the message, a link to it, and its evidence: *you were @mentioned in a direct request (the kind of message was detected by the rules)*, *Deadline (as written): Friday 5pm IST (time zone …)*, *Action (as written): update the runbook · no owner stated*, *Cancelled (as written)*. Nothing is guessed: no owner, date or time zone is filled in, and an action item without a named owner stays unassigned.
+- **Your own marks:** **Done**, **Dismiss** and **Reopen** are yours only; nobody else's list changes, and the bot never marks or does anything for you.
+- **Incident timelines:** for incidents you were DMed about, the incident's messages you can open, in order, *reported → update → fixed*, with times and links, and *confirmed by N people* when others reported it too. Messages you can't open are left out, not even counted.
+- **Dropping out:** deleted messages, ones you can no longer open, and servers you left (or that removed the bot) drop out, the last listed as unavailable. A request that @mentions you shows here even when the bot didn't DM you because Discord already pinged you.
+- Owner's choices (2026-12-23): action list plus timelines; web only.

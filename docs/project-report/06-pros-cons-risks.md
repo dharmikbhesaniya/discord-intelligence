@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 552 automated tests on a real database; contract cross-checked in two languages; 260-case manual plan |
+| **Well tested** | 560 automated tests on a real database; contract cross-checked in two languages; 262-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [260 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [262 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 260 live scenarios (including the AI cases A-01…A-28 if AI will be used);
+- run the 262 live scenarios (including the AI cases A-01…A-28 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -193,3 +193,10 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - Each page re-reads up to 500 recent decisions per server and re-checks each item. Fine for a handful of servers; many busy servers would make the page slower (not measured).
 - Leaving a server hides its items here but doesn't delete them; they go with that server's retention, or with `/attention forget` there.
 - The page shows items from several servers side by side. Only the member sees it, and only items they can still open, but a shared screen shows more at once than a single server's page.
+
+## DEV-26 remaining limitations
+- Only what the message says. "Asks you" needs an @mention and a request or task kind (the kind is detected by the rules, which can be wrong; it's labelled as such). A name written without @ ("owner: priya") is shown as written, never matched to a member. Deadlines aren't turned into dates or reminders.
+- A follow-up isn't closed by a later reply ("done!"); only the member's own **Done** closes it.
+- 14 days, and only while the message's decision and text are kept (the server's retention and text lifetime); after that it drops out.
+- The timeline lists the messages the bot grouped into the incident; a related message it didn't group isn't shown.
+- Web only; there are no Discord buttons for follow-ups.

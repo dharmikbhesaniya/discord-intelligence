@@ -5,6 +5,7 @@ import type {
   Enrollment,
   EverywhereFilter,
   EverywhereResponse,
+  FollowUpsResponse,
   FeedbackResult,
   InboxPageResponse,
   MemberProfile,
@@ -99,6 +100,15 @@ export const api = {
     request<{ combineDigests: boolean }>('/api/me/preferences', {
       method: 'PUT',
       body: JSON.stringify({ combineDigests }),
+    }),
+
+  // DEV-26
+  followUps: (all: boolean) => request<FollowUpsResponse>(`/api/me/follow-ups?all=${all}`),
+
+  setFollowUpState: (guildId: string, messageId: string, state: 'OPEN' | 'DONE' | 'DISMISSED') =>
+    request<void>(`/api/me/follow-ups/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ state }),
     }),
 
   // Member endpoints

@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 260 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 262 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -297,3 +297,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** a member is opted in on two servers, left a third, and the bot was removed from a fourth. They also turned on **Combine my digests**.
 - **Output:** the web's **All servers inbox** shows the first two servers' items together, newest first, with filters; the other two are listed as unavailable with the reason, without items. At the earliest digest time, one DM lists both servers' digest items under their own headings; no second digest that day.
 - **Evidence:** `CrossServerInboxTests` (5: combined list and filters, unavailable servers, combined digest, per-server digests when off, the preference deleted with the last server), `WebDashboardTests.theAllServersInboxAndDigestChoiceAreTheMembersOwn_DEV25`; live W-29, W-30.
+
+## UC-48 — What do I still owe, and what happened in that outage? (DEV-26)
+- **Situation:** a teammate @mentions the member asking for a review *by Friday 5pm IST*; someone posts *Action item: update the redis runbook*; an outage the member was DMed about is later reported fixed.
+- **Output:** **Follow-ups** lists the review (*Asks you*, *Deadline (as written): Friday 5pm IST*) and the action item (*no owner stated*); the member marks the review **Done**. *Incidents you were alerted about* shows *reported → fixed* with times and links.
+- **Evidence:** `FollowUpTests` (7), `WebDashboardTests.followUpsAreTheMembersOwn_DEV26`; live W-31, W-32.
