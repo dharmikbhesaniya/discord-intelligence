@@ -872,4 +872,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-DEL-16 (pause in S1, S2 unaffected, resume restores), R-DEL-17 (forget in S1 keeps S2; old buttons refused: existing F-14 test), R-DEL-18 (leave → nothing until opt-in again; others unaffected), R-DEL-19 (P70: existing tests; real-account check still open, U-75/U-76), R-DEL-20 (admin DMs/scope/intelligence off cancels queued DMs: existing; member mode change now applied before sending).
 - **Verification:** clean build `./mvnw clean test` → **518 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** the current mode always wins. Other setting changes (mute, keywords, quiet hours) apply to new messages only. The critical threshold now lives in two places.
-- **Status:** not committed. Open: live U-94, U-95; P70 on a real account.
+- **Status:** committed `542e517` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-94, U-95; P70 on a real account.
