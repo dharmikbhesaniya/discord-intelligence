@@ -35,7 +35,7 @@ Date: 2026-12-06. Scope: the bot in `bot/` at milestone M8 (Java 21, Spring Boot
 |---|---|---|
 | R1 | **At-least-once delivery:** a crash after Discord accepts a DM but before the row is marked sent re-sends that DM; same for digests | Accepted (P35, P42); covered by `ChaosTests.restartWhileSendingResendsInsteadOfLosing` |
 | R2 | **Long database outage:** ingestion waits for the database on the gateway thread; Discord events queue in memory. Beyond the 30 s connection timeout a message is lost and only new messages are recovered by the restart catch-up | Accepted for the POC (`ChaosTests.databasePauseDelaysButLosesNothing` covers a 3 s outage). Follow-up: bounded in-memory retry buffer |
-| R3 | **Candidate cap 200:** a critical alert relevant to more than 200 members pushes to 200 and puts the rest in their inbox | Product decision pending (finding P48) |
+| R3 | **Candidate cap:** a critical alert relevant to more than 200 members used to reach only 200 by DM | Resolved by DEV-19: up to 1000 members decided normally, DMs in batches of 200 a minute apart (spam protection); beyond 1000 inbox only (P48) |
 | R4 | In-memory limits (per-member DM gap, feedback rate, model budget/breaker, caches) assume **one bot process** | Accepted for V1; move to Redis if scaled out (blueprint §3.2) |
 | R5 | Health and Prometheus endpoints have no authentication | Moved to a separate management port **8081** (was 8080, which is now the public web dashboard); Compose publishes it on 127.0.0.1 only. Never expose 8081 publicly |
 | R6 | Discord policy questions (person rules, content use, third-party model) | Open — [policy-checklist.md](policy-checklist.md) section C |

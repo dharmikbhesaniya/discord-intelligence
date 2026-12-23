@@ -125,17 +125,21 @@ public class AttentionEngine {
 			}
 			int written = 0;
 			java.util.Set<Long> inConversation = assigned.confirmed() ? assigned.reporters() : java.util.Set.of();
-			for (Candidate c : result.selected()) {
+			// DEV-19: everyone up to the ceiling is decided the same way; DMs past the first 200 go out in later batches.
+			for (int i = 0; i < result.selected().size(); i++) {
+				Candidate c = result.selected().get(i);
 				if (inConversation.contains(c.userId())) {
 					continue;                                                // they reported it; no need to tell them
 				}
-				written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), null, pending);
+				int batch = CandidateEngine.batch(i);
+				written += decideFor(m, s, clusterRef[0], c, false, batch, alreadyNotified.contains(c.userId()), null, batch == 0 ? pending : null);
 			}
+			meters.counter("attention.candidates.overflow").increment(result.overflow().size());
 			for (Candidate c : result.overflow()) {
 				if (inConversation.contains(c.userId())) {
 					continue;
 				}
-				written += decideFor(m, s, clusterRef[0], c, true, alreadyNotified.contains(c.userId()), null, null);
+				written += decideFor(m, s, clusterRef[0], c, true, 0, alreadyNotified.contains(c.userId()), null, null);
 			}
 			// P64: members whose own rules matched but who can't open the channel hear about it only if an admin shared
 			// this channel's urgent alerts with one of their roles — and then only as a summary.
@@ -147,7 +151,7 @@ public class AttentionEngine {
 					for (Candidate c : result.noAccess()) {
 						Optional<Long> role = access.roleIds(m.guildId(), c.userId()).stream().filter(shared::contains).sorted().findFirst();
 						if (role.isPresent()) {
-							written += decideFor(m, s, clusterRef[0], c, false, alreadyNotified.contains(c.userId()), role.get(), null);
+							written += decideFor(m, s, clusterRef[0], c, false, 0, alreadyNotified.contains(c.userId()), role.get(), null);
 						}
 					}
 				}
@@ -163,10 +167,12 @@ public class AttentionEngine {
 
 	/**
 	 * @param sharedRole non-null for a member without access reached through admin-approved sharing (P64)
-	 * @param pending    where close calls are collected (P69); null when Jev may not judge them for this message
+	 * @param pending    where close calls are collected (P69); null when Jev may not judge them for this message (and for
+	 *                   later batches: they get the rules' outcome)
+	 * @param batch      DEV-19: 0 for the first 200 members; a DM for batch k waits k minutes
 	 */
 	private int decideFor(JournaledMessage m, EventSignals s, ClusterService.Assignment cluster, Candidate c, boolean overflow,
-			boolean alreadyNotified, Long sharedRole, List<Pending> pending) {
+			int batch, boolean alreadyNotified, Long sharedRole, List<Pending> pending) {
 		Optional<Enrollment> enrollment = enrollments.find(m.guildId(), c.userId());
 		if (enrollment.isEmpty()) {
 			return 0;
@@ -235,6 +241,10 @@ public class AttentionEngine {
 				reasons.add("EDIT_ALREADY_NOTIFIED");
 			}
 		}
+		boolean deferred = batch > 0 && outcome == Outcome.IMMEDIATE;
+		if (deferred) {
+			reasons.add("CANDIDATE_BATCH:" + (batch + 1));
+		}
 		if (cluster.confirmed()) {
 			reasons.add("CORROBORATED:" + cluster.reporters().size());
 		}
@@ -278,7 +288,10 @@ public class AttentionEngine {
 		meters.counter("attention.decisions", "outcome", outcome.name()).increment();
 		if (outcome == Outcome.IMMEDIATE) {
 			delivery.enqueue(decisionId, m.eventId(), m.guildId(), c.userId(), critical || always(c) ? 0 : 1,
-					sharedRole != null ? "SHARED" : update ? "UPDATE" : "DM");
+					sharedRole != null ? "SHARED" : update ? "UPDATE" : "DM", BATCH_GAP.multipliedBy(batch));
+			if (deferred) {
+				meters.counter("attention.candidates.deferred").increment();
+			}
 		}
 		return 1;
 	}
@@ -287,6 +300,9 @@ public class AttentionEngine {
 	private static String modelVersion(EventSignals s, boolean jevMatched) {
 		return jevMatched && !s.source().startsWith("model:") ? s.source() + "+jev" : s.source();
 	}
+
+	/** DEV-19: how much longer each later batch of a large fan-out waits, so one message never sends hundreds of DMs at once. */
+	static final Duration BATCH_GAP = Duration.ofMinutes(1);
 
 	/** Jev's "now" probability at or above this moves a close call up to a DM; at or below the other, down to the digest. */
 	static final double CLOSE_CALL_NOW = 0.8, CLOSE_CALL_LATER = 0.2;

@@ -141,8 +141,21 @@ class CandidateEngineTests {
 				.containsExactly(moderator);
 	}
 
-	@Test
-	void capKeepsTheStrongestAndOverflowsTheRest_V_AUTH_06() {
+	/** DEV-19 (R-DEL-01): everyone up to the ceiling is kept, strongest first; batches of 200 are numbered; only past 1000 overflow. */
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(ints = { 199, 200, 201, 250, 1000, 1001 })
+	void everyoneUpToTheCeilingIsKeptInBatchesOf200_DEV19(int members) {
+		CandidateResult r = engineFor(members).candidates(new CandidateInput(1, 2, null, 0, "sev1 redis", List.of(), List.of(), false));
+		assertThat(r.selected()).hasSize(Math.min(members, CandidateEngine.MAX_RECIPIENTS));
+		assertThat(r.overflow()).hasSize(Math.max(0, members - CandidateEngine.MAX_RECIPIENTS));
+		assertThat(r.selected().subList(0, 5)).as("strongest first").allMatch(c -> c.has(Reason.ALWAYS_KEYWORD));
+		assertThat(CandidateEngine.batch(0)).isZero();
+		assertThat(CandidateEngine.batch(199)).isZero();
+		assertThat(CandidateEngine.batch(200)).isEqualTo(1);
+		assertThat(CandidateEngine.batch(999)).isEqualTo(4);
+	}
+
+	private CandidateEngine engineFor(int members) {
 		Map<Long, Profile> p = new HashMap<>();
 		app.attention.authorization.MemberAccess everyoneSees = new app.attention.authorization.MemberAccess() {
 			@Override
@@ -155,7 +168,7 @@ class CandidateEngineTests {
 				return Set.of();
 			}
 		};
-		for (long u = 1; u <= 250; u++) {
+		for (long u = 1; u <= members; u++) {
 			p.put(u, profile(Set.of("redis"), Set.of(), List.of(), u <= 5 ? List.of("sev1") : List.of(), Map.of()));
 		}
 		RuleIndex index = RuleIndex.compile(p.keySet(), p, t -> terms.getOrDefault(t, List.of()));
@@ -165,9 +178,6 @@ class CandidateEngineTests {
 				return index;
 			}
 		}, everyoneSees);
-		CandidateResult r = e.candidates(new CandidateInput(1, 2, null, 0, "sev1 redis", List.of(), List.of(), false));
-		assertThat(r.selected()).hasSize(CandidateEngine.CAP);
-		assertThat(r.overflow()).hasSize(50);
-		assertThat(r.selected().subList(0, 5)).allMatch(c -> c.has(Reason.ALWAYS_KEYWORD));
+		return e;
 	}
 }

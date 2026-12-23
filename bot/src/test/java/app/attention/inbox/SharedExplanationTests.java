@@ -33,4 +33,11 @@ class SharedExplanationTests {
 		String why = Explanations.explain(shared(List.of("EVENT_TYPE:INCIDENT", "KEYWORD:layoffs")));
 		assertThat(why).contains("keyword **layoffs**");
 	}
+
+	/** DEV-19: a DM from a later batch says why it came a little later. */
+	@Test
+	void aLaterBatchIsExplained_DEV19() {
+		String why = Explanations.explain(shared(List.of("EVENT_TYPE:INCIDENT", "CANDIDATE_BATCH:3")));
+		assertThat(why).contains("very many members matched, so this was sent in batch 3 of 200 members, about 2 minutes after the first");
+	}
 }

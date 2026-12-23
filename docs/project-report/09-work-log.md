@@ -817,3 +817,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **493 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** spend is bounded across restarts and spread fairly. A single-server bot gets only half of each ceiling unless the share is set to 1. Two small database updates per AI call. The concurrency limit is per instance. Old rows are kept.
 - **Status:** committed `86c5fb6` on `feature/capability-improvements`, merged into `main` and pushed. Open: live A-27, A-28.
+
+### W-50 · 2026-12-23 · DEV-19: large fan-outs reach everyone, in batches
+- **Request:** "start working on DEV-19". Asked which behaviour; the owner chose **later batches for all** (ceiling 1000).
+- **Situation:** only the strongest 200 members matching one message could get a DM; the rest got it in their inbox only, even for a critical outage (P48, R3).
+- **Use case:** in a big server every member who follows outages hears about one, without the bot sending hundreds of DMs at the same moment.
+- **Steps taken:**
+  - Tests first: `FanOutBatchTests` (250 members, one muted, one blocked; failed with 200 of 248), boundary cases 199/200/201/250/1000/1001 in `CandidateEngineTests` (replacing the old cap test), **Why?** text in `SharedExplanationTests`; mutation (no delay) caught.
+  - `CandidateEngine`: ceiling `MAX_RECIPIENTS = 1000`, batches of `CAP = 200`, `batch(i)`. `AttentionEngine`: every selected member decided normally; a DM in batch k waits k minutes (reason `CANDIDATE_BATCH:k+1`); close calls only for the first batch; metrics `attention.candidates.deferred` / `overflow`. `DeliveryService.enqueue` takes a delay. `Explanations`: batch line; overflow text says "more than 1000".
+  - Docs: blueprint (§6.6, V-AUTH-06), review finding P48 resolved, security review R3; chapters 02, 03 (UC-41), 04, 05, 06, 07, 08, 10.
+- **Output:** a Redis outage matching 250 members → 248 DM decisions (one muted, one blocked); 200 DMs at once, 48 about a minute later with *Why?: …sent in batch 2 of 200 members, about 1 minute after the first*.
+- **Scenarios covered:** R-DEL-01 (199/200/201: every eligible member accounted for, no inbox-only because of rank), R-DEL-02 (blocked and muted never decided; quiet hours and caps from the normal decision), R-DEL-03 (a member past 200 still gets the DM, later; a muted one nothing). Past 1000 → inbox only.
+- **Verification:** clean build `./mvnw clean test` → **500 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on real Discord (it would DM real accounts).
+- **Pros / cons / limits:** nobody misses an alert only because of rank; spam protection by pacing. Members 201–1000 wait 1–4 minutes; past 1000 still inbox only; Jev close calls only for the first 200.
+- **Status:** not committed.

@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 493 automated tests on a real database; contract cross-checked in two languages; 248-case manual plan |
+| **Well tested** | 500 automated tests on a real database; contract cross-checked in two languages; 248-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -36,7 +36,7 @@
 | **Synthetic tuning data** | Real-world accuracy unknown | Re-measure on a real server; feedback loop |
 | **Privileged intents** | Above 10,000 users the app needs Discord's review (renewed yearly) | Limited mode works without Message Content |
 | **One process** | In-memory rate limits and caches; no horizontal scaling | Move limits to Redis if scaled out |
-| **Candidate cap 200** | In huge servers, members beyond 200 for one message get it in the inbox | Product decision pending (P48) |
+| **Fan-out ceiling 1000** | Past 1000 members for one message it's inbox only; members 201–1000 get their DM up to 4 minutes later (DEV-19) | Owner's choice (P48 closed) |
 | **At-least-once delivery** | A crash mid-send can repeat one DM | Accepted (rare) |
 
 ## 6.3 Limits by design
@@ -53,7 +53,7 @@
 |---|---|---|
 | R1 | Duplicate DM after a crash mid-send | Accepted |
 | R2 | Long database outage: messages wait in memory; beyond ~30 s some could be lost | Accepted for now; follow-up: bounded retry buffer |
-| R3 | Candidate cap 200 | Product decision pending |
+| R3 | Candidate cap 200 | Resolved by DEV-19 (batches of 200, ceiling 1000) |
 | R4 | Single process assumption | Accepted for V1 |
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
@@ -152,3 +152,10 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - Under heavy load, two calls racing for the last unit can both be refused for a moment, because a server's unit is given back only after the shared ceiling refuses. Never more calls than the ceiling, sometimes one fewer.
 - The concurrency limit is per bot instance, not shared across instances.
 - Old rows in `model_daily_usage` are not deleted (one row per job, server and day: small).
+
+## DEV-19 remaining limitations
+- Members 201–1000 get their DM 1–4 minutes after the first 200 (on purpose: one message never sends hundreds of DMs at once). Past 1000 members it's still inbox only.
+- Batch order is by match strength, then by Discord id, so among equally strong matches the order is fixed, not rotated.
+- Close calls are judged by Jev only for the first 200; later batches get the rules' outcome.
+- If the same member already has another DM being sent, a waiting batch DM can ride along in that combined DM (P59), so they may get it slightly earlier. Never an extra DM.
+- Not tested on real Discord: a 1000-member fan-out would DM real accounts. Discord's own limits for a bot DMing that many members are not measured.

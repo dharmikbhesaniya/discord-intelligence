@@ -321,7 +321,7 @@ Per-guild **compiled rule index** (rebuilt on rule version change, cached in Caf
 - `roleMentionIndex[role_id] → opted-in users with role` (from member cache)
 - `alwaysRules`, `neverRules` per user
 
-Candidates = ∪ of hits + directly mentioned opted-in users (for the duplicate-ping check) + users with channel `HIGH`. Then remove users with channel `IGNORE` or a matching `NEVER` (cheap early exit). Cap: **200 candidates per event**, ordered by explicit strength. Overflow is recorded as a metric, and the dropped candidates get `INBOX` only.
+Candidates = ∪ of hits + directly mentioned opted-in users (for the duplicate-ping check) + users with channel `HIGH`. Then remove users with channel `IGNORE` or a matching `NEVER` (cheap early exit). Ordered by explicit strength. **DEV-19:** up to **1000 candidates per event** are decided normally, in batches of **200**; the DMs of batch k (k = 0, 1, …) wait k minutes, so one message never sends hundreds of DMs at once. Beyond 1000 they get `INBOX` only. Metrics: `attention.candidates.deferred` (DMs queued in a later batch) and `attention.candidates.overflow` (inbox only).
 
 ### 6.6 Eligibility (auth #1)
 For each candidate: `enrollment == OPTED_IN` and `member != null` and `member.hasAccess(channel)` (thread: parent access + private-thread membership) and the bot itself can still view the channel. Cache `(guild, user, channel) → bool` for 5 min, invalidated by F7 events. Unknown → **deny**.
@@ -520,7 +520,7 @@ Every check has an ID, used in code (`ValidationCode` enum), metrics and logs.
 | V-AUTH-03 | Thread: parent access, and membership if it's a private thread | remove |
 | V-AUTH-04 | Unknown member/cache miss → fetch member (rate-limited) or **deny** | deny |
 | V-AUTH-05 | Author ≠ candidate (no notifying people of their own messages) | remove |
-| V-AUTH-06 | Candidate count ≤ cap (200) | overflow → INBOX |
+| V-AUTH-06 | Candidates decided ≤ 1000, in batches of 200, a minute apart (DEV-19) | beyond 1000 → INBOX |
 | V-AUTH-07 | Auth #2 at dispatch: re-run 01–04; permission epoch unchanged or re-checked | cancel |
 | V-AUTH-08 | Auth #3 at read: `/inbox`, digest build, `[Open]` and `[Why?]` re-check | hide |
 
@@ -750,7 +750,7 @@ attention:
     intents: [GUILDS, GUILD_MESSAGES, MESSAGE_CONTENT, GUILD_MEMBERS]
   processing:
     lanes: { p0-threads: 8, p1-threads: 16, queue-capacity: 10000 }
-    candidate-cap: 200
+    candidate-cap: 200              # batch size (DEV-19); ceiling 1000
     content-max-chars: 4000
   policy:
     version: 1
