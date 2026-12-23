@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 586 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 590 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (268 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (270 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -162,3 +162,6 @@ Nothing to configure; migration V18 runs at startup. API: `GET /api/me/inbox?q=�
 - **Live embeddings comparison (paid, a fraction of a cent, synthetic text only):** `OPENAI_API_KEY=… ./mvnw test -Dtest=SemanticEmbeddingsLiveTests -Dsurefire.excludedGroups=none`. Results go to `target/benchmarks/semantic-embeddings.json`.
 - **`live` tag:** tests with `@Tag("live")` are now excluded from normal runs, like `load`.
 - **Set version:** if the frozen set changes, bump its `version` and re-pin the numbers.
+
+## DEV-31: templates and accessibility
+Nothing to configure. Templates are in `SetupTemplates.java`; change them there (a test checks they use real topics and kinds). Rebuild the web bundle after pulling (`cd bot/web-ui && npm run build`). Live: U-96, W-35 (keyboard and screen reader), plus chapter 11's FUT-08.

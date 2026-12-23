@@ -210,6 +210,19 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 				boolean removed = profiles.removeCustomKind(g, u, java.util.UUID.fromString(values.iterator().next()));
 				reply(event, removed ? "Removed. Run `/attention events` to see the rest." : "That kind was already gone.");
 			}
+			case "setup-template" -> {
+				// DEV-31: pre-fill only; the member reviews every menu and confirms with "Save and opt in".
+				SetupTemplates.Template t = SetupTemplates.find(values.iterator().next())
+						.orElseThrow(() -> new UserError("That template no longer exists. Run `/attention setup` again."));
+				List<String> options = setupTopicOptions(g);
+				Set<String> chosen = new LinkedHashSet<>(t.topics());
+				chosen.retainAll(options);
+				SetupDrafts.Draft d = drafts.update(key, chosen, new LinkedHashSet<>(t.eventTypes()), t.mode());
+				event.editMessage(new net.dv8tion.jda.api.utils.messages.MessageEditBuilder()
+						.setContent(CONSENT + "\n\n**Template: " + t.name() + "** — " + t.description()
+								+ ". Check the menus below, change anything, then **Save and opt in**. Nothing is saved yet.")
+						.setComponents(setupRows(options, d)).build()).queue();
+			}
 			case "setup-topics" -> { drafts.update(key, values, null, null); event.deferEdit().queue(); }
 			case "setup-events" -> { drafts.update(key, null, values, null); event.deferEdit().queue(); }
 			case "setup-mode" -> { drafts.update(key, null, null, mode(values)); event.deferEdit().queue(); }
@@ -408,17 +421,34 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 	}
 
 	private List<ActionRow> setupRows(long g) {
+		return setupRows(setupTopicOptions(g), null);
+	}
+
+	private List<String> setupTopicOptions(long g) {
 		List<String> options = new ArrayList<>(topics.serverTopics(g).keySet());
 		options.addAll(topics.defaultIds());
+		return options;
+	}
+
+	/**
+	 * DEV-31: a "start from a template" menu first; then the topic, kind and delivery menus showing the draft's choices (a
+	 * template's, or the member's own), all still editable; nothing is saved until "Save and opt in".
+	 */
+	static List<ActionRow> setupRows(List<String> topicOptions, SetupDrafts.Draft draft) {
+		StringSelectMenu templates = StringSelectMenu.create(CustomId.of(PREFIX, "setup-template"))
+				.setPlaceholder("Start from a template (optional, you can change everything)")
+				.addOptions(SetupTemplates.ALL.stream().map(t -> SelectOption.of(t.name(), t.id()).withDescription(t.description())).toList())
+				.setRequiredRange(1, 1).build();
 		return List.of(
-				ActionRow.of(topicMenu("setup-topics", "Topics you care about (pick 1–10)", options, Set.of(), 1)),
-				ActionRow.of(eventMenu("setup-events", Set.of())),
-				ActionRow.of(modeMenu("setup-mode", Enrollment.DeliveryMode.IMMEDIATE)),
+				ActionRow.of(templates),
+				ActionRow.of(topicMenu("setup-topics", "Topics you care about (pick 1–10)", topicOptions, draft == null ? Set.of() : draft.topics(), 1)),
+				ActionRow.of(eventMenu("setup-events", draft == null ? Set.of() : draft.eventTypes())),
+				ActionRow.of(modeMenu("setup-mode", draft == null ? Enrollment.DeliveryMode.IMMEDIATE : draft.mode())),
 				ActionRow.of(Button.success(CustomId.of(PREFIX, "setup-save"), "Save and opt in"),
 						Button.secondary(CustomId.of(PREFIX, "setup-cancel"), "Cancel")));
 	}
 
-	private StringSelectMenu topicMenu(String action, String placeholder, List<String> ids, Set<String> selected, int min) {
+	private static StringSelectMenu topicMenu(String action, String placeholder, List<String> ids, Set<String> selected, int min) {
 		int max = action.startsWith("setup") ? 10 : ProfileService.MAX_TOPICS;
 		List<String> options = ids.stream().limit(25).toList();
 		return StringSelectMenu.create(CustomId.of(PREFIX, action))

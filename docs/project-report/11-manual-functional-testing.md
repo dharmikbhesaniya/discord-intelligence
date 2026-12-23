@@ -800,7 +800,7 @@ Setup and failure cases. Each needs a change in `bot/.env` and a restart; put th
 | FUT-05 | DEV-28 snooze/reminders | B snoozes one rule, C unchanged; explicit future deadline reminder honors timezone, quiet mode and canceled/edited source; no unsolicited ping | IMPLEMENTED (DEV-28: snooze, reminders, temporary interests, digest-only priority; web, plus the rule option in Discord) / NOT RUN — live F-22, F-23 |
 | FUT-06 | DEV-29 search/bookmark | B searches by category/server/topic/time; C can't find private source; revoke role/delete, results gone; source-based retention | IMPLEMENTED (DEV-29, web: search + saved items) / NOT RUN — live W-33, W-34 |
 | FUT-07 | DEV-30 semantic comparison | Compare rules baseline with new semantic engine on frozen text fixture and held-out domain/language; no grant of permission or hidden metadata, no default persistent embeddings | RUN (DEV-30, automated benchmark): rules F1 0.226, local fuzzy 0.395 (more false matches), OpenAI embeddings 0.690 (more corpus false topics); nothing adopted, nothing stored |
-| FUT-08 | DEV-31 templates/accessibility | Choose backend/student/moderator template; edit and confirm before opt-in; keyboard-only flow and locale review; user can revert/forget | NOT IMPLEMENTED / NOT RUN |
+| FUT-08 | DEV-31 templates/accessibility | Choose backend/student/moderator template; edit and confirm before opt-in; keyboard-only flow and locale review; user can revert/forget | IMPLEMENTED (DEV-31: templates in Discord and web, accessibility fixes; English only) / NOT RUN — live U-96, W-35 |
 
 ## 11.9 Execution waves and acceptance
 

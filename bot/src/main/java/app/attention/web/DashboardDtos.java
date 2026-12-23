@@ -110,7 +110,12 @@ final class DashboardDtos {
 			List<OptionDto> feedbackReasonOptions,
 			List<KindPresetDto> kindPresets,
 			Map<String, String> snoozedUntil,
-			List<TemporaryInterestDto> temporary) {
+			List<TemporaryInterestDto> temporary,
+			List<SetupTemplateDto> setupTemplates) {
+	}
+
+	/** DEV-31: a guided starting point; it only pre-fills the opt-in form. */
+	record SetupTemplateDto(String id, String name, String description, List<String> topics, List<String> eventTypes, String deliveryMode) {
 	}
 
 	/** DEV-28: a topic or keyword followed until {@code until} (ISO instant). */

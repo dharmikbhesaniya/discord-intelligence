@@ -135,6 +135,8 @@ export interface MemberWorkspace {
   /** DEV-28: rule or kind id → ISO time it matches again */
   snoozedUntil: Record<string, string>;
   temporary: TemporaryInterest[];
+  /** DEV-31: guided starting points; they only pre-fill the opt-in form */
+  setupTemplates: SetupTemplate[];
 }
 
 export interface KindPreset {
@@ -316,4 +318,14 @@ export interface TemporaryInterest {
   type: 'TOPIC' | 'KEYWORD';
   value: string;
   until: string;
+}
+
+/** DEV-31 */
+export interface SetupTemplate {
+  id: string;
+  name: string;
+  description: string;
+  topics: string[];
+  eventTypes: string[];
+  deliveryMode: string;
 }

@@ -145,7 +145,9 @@ class MemberDashboardService {
 				CONSENT_NOTICE, toEnrollmentDto(enrollment), toProfileDto(profile), visible, topics.defaultIds(),
 				serverTopics, eventTypeOptions(), deliveryModeOptions(), feedbackReasonOptions(),
 				app.attention.profile.KindPresets.ALL.stream().map(p -> new KindPresetDto(p.key(), p.name(), p.words())).toList(),
-				snoozed(guildId, session.userId()), temporaryDtos(guildId, session.userId()));
+				snoozed(guildId, session.userId()), temporaryDtos(guildId, session.userId()),
+				app.attention.enrollment.SetupTemplates.ALL.stream().map(t -> new SetupTemplateDto(t.id(), t.name(), t.description(), t.topics(),
+						t.eventTypes(), t.mode().name())).toList());
 	}
 
 	// ------------------------------------------------------------------ DEV-28: timing controls

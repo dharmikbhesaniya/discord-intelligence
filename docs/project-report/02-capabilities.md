@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 268 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 270 manual cases.
 
 ---
 
@@ -546,3 +546,14 @@ A comparison, not a new feature; the bot is unchanged. A frozen synthetic held-o
 - **Recommended next step:** evaluate embeddings only as a *suggestion* source (e.g. proposing words for a member's topic), or with a stricter threshold measured on real (consented) data. Never as a silent extra match.
 - **Unchanged:** members' own rules stay in charge; no message embeddings are stored; Jev can't be measured until its key works.
 - Owner's choices (2026-12-23): compare local similarity and OpenAI embeddings against a rules baseline; add a winner only if it clearly wins, off by default. None did.
+
+## DEV-31: guided templates and accessibility (2026-12-23)
+- **Templates:** *Developer*, *Designer*, *Moderator*, *Founder* and *Student*, in `/attention setup` (a **Start from a template** menu) and in the web onboarding (buttons). Each fills in topics, kinds of message and a delivery mode, for example Developer → api, backend, CI, deploy, kubernetes, postgres, redis, monitoring, security; incidents, security alerts, requests, deadlines, releases; DM right away. Student → events, hackathon, community, meeting; events, deadlines, announcements, meetings; one daily digest.
+- **Explicit opt-in:** a template only pre-fills; every choice stays editable, and **nothing is saved until Save and opt in / Opt in**. Opt-in is never inferred, and Cancel leaves you not opted in.
+- **Accessibility:**
+  - every toggle chip and the Neutral/Watch/Mute buttons say whether they're pressed (`aria-pressed`);
+  - the topic buttons are grouped and named after the topic;
+  - notices are always in a live region, so screen readers read them;
+  - templates have a screen-reader description.
+  - Existing labels, focusable native controls and plain error messages are unchanged.
+- **Language:** English only (owner's choice, 2026-12-23); localization isn't done.

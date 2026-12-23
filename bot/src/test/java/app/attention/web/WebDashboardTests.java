@@ -288,6 +288,19 @@ class WebDashboardTests {
 				.andExpect(status().isBadRequest());                                                         // not opted in / not theirs
 	}
 
+	/** DEV-31: the web offers the guided templates; looking at them opts nobody in. */
+	@Test
+	void setupTemplatesAreOfferedAndOptInStaysExplicit_DEV31() throws Exception {
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		mvc.perform(get("/api/servers/{g}/member", GUILD_ID).cookie(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.setupTemplates.length()").value(5))
+				.andExpect(jsonPath("$.setupTemplates[0].id").value("developer"))
+				.andExpect(jsonPath("$.setupTemplates[4].deliveryMode").value("DIGEST_ONLY"))
+				.andExpect(jsonPath("$.enrollment").doesNotExist());
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {
