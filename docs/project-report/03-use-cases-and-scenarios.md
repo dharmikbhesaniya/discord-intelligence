@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 250 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 252 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -272,3 +272,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** 16 release announcements a member follows land in their digest; one contains `[Release notes](https://…) @everyone`.
 - **Output:** at digest time one DM *Your daily digest · Acme (16)* with as many lines as fit, each with its own **open** link, then *…and N more in `/attention inbox`*. The inbox lists all 16. The fake link shows as plain text and pings nobody.
 - **Evidence:** `LifecycleTests.aDigestOfAnySizeFitsOneDiscordMessage_DEV20` (1, 8, 15, 16 items), `digestAndInboxLinesCantCarryAFakeLink_DEV20`, `oneFailingDigestDoesntStopTheOthers_DEV20`; live F-18, F-19.
+
+## UC-43 — A message from before anyone opted in (DEV-21)
+- **Situation:** an outage with `@everyone` is posted while nobody in the server has opted in, so the bot keeps only its metadata. Then members opt in and the catch-up sweeper runs.
+- **Output:** no decision, DM or inbox item about that message; the next outage is handled normally.
+- **Evidence:** `MessageLifecycleTests.aMessageJournaledWithoutTextIsNeverDecidedLater_DEV21` (failed first with 4 decisions); live L-13.

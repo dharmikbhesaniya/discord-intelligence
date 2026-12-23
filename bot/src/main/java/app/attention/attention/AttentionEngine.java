@@ -81,6 +81,13 @@ public class AttentionEngine {
 	/** @return number of decisions written (0 if already processed, not a new message, or no candidates) */
 	public int process(JournaledMessage m) {
 		Instant started = Instant.now();
+		if (!"DELETE".equals(m.op()) && m.text() == null) {
+			// DEV-21: no text to judge (journaled while nobody had opted in, or its text expired before it was processed; live
+			// messages always carry their text). Nothing is decided as if it said something; marked done so it isn't swept again.
+			journal.markProcessed(m.eventId(), null, null);
+			meters.counter("attention.pipeline.no_text").increment();
+			return 0;
+		}
 		// Understanding may call Jev (≤ timeout), so it runs before the transaction, never inside it. One call at most: the
 		// second opinion when the rules are unsure, and "is it about X?" for what members follow (P69).
 		Understanding.Understood understood = "DELETE".equals(m.op()) ? null

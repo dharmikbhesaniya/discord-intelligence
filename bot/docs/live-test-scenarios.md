@@ -303,6 +303,8 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | L-10 | B got a DM for a message | A **pins** that message | **no new DM**: Discord's *pinned a message* notice is a system message, and the bot ignores those | |
 | L-11 | create a channel webhook (*Edit Channel → Integrations → Webhooks*) that is **not** in `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS`, and post M-CRIT through it: `curl -H 'Content-Type: application/json' -d '{"content":"<M-CRIT #10>"}' <webhook URL>` | — | **nothing**; `attention_ingest_events_total{verdict="DROP_BOT"}` goes up by 1. Messages from other bots are dropped the same way | |
 | L-12 | add that webhook's id to `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS`, restart the bot, post again (`#11`) | — | **DM**: allow-listed webhooks are read (monitoring alerts, `live_feed.py`) | |
+| L-13 | every member pauses (`/attention pause`), so nobody is opted in | A posts M-CRIT `#13` with `@everyone`; then everyone resumes; wait one minute (the catch-up sweeper runs every 30 s) | **no DM and nothing in `/attention inbox`** about `#13` (the bot never stored its text); the next M-CRIT is handled normally (DEV-21) | |
+| L-14 | baseline | A posts M-CRIT, and within 1 s edits it to `Sorry, wrong channel, please ignore` | **no DM** about the outage text (DEV-21) | |
 
 ---
 

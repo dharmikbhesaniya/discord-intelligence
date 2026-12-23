@@ -845,3 +845,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **509 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** digests and DMs can't get stuck on length. A digest shows about 8–9 linked items; the rest are counted and wait in the inbox. Combined items have no buttons of their own.
 - **Status:** committed `df3bece` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-18, F-19.
+
+### W-52 · 2026-12-23 · DEV-21: message lifecycle checked end to end
+- **Request:** "start working on DEV-21".
+- **Situation:** duplicates, stale and unchanged edits, deletes and edit escalations were already handled, mostly tested at the journal level. A gap was found: the catch-up sweeper judged messages journaled without text as empty messages, so members who opted in later could get decisions about them (P74).
+- **Use case:** members are never told about something the bot never read; edits and deletes behave the same whichever order they arrive in.
+- **Steps taken:**
+  - New `MessageLifecycleTests` (5, end to end). The text-less test failed first with 4 decisions; the other 4 pin behaviour that already worked.
+  - `AttentionEngine.process`: a create or edit revision with no stored text is marked processed with no decision; new metric `attention.pipeline.no_text`.
+  - Docs: chapters 02, 03 (UC-43), 04, 05, 06, 07, 08, 10; review finding P74; live cases L-13, L-14 (checklist 250 → 252).
+- **Output:** an `@everyone` outage posted before anyone opted in → after opt-in and the sweeper: no decision, DM or inbox item; the next outage is handled normally.
+- **Scenarios covered:** R-DEL-10 (same event twice: one revision, one outcome), R-DEL-11 (calm → severe escalation and typo fixes: existing tests; severe → calm before sending: no DM), R-DEL-12 (delete removes from the inbox; several deletes cancel every queued DM; a sent DM can't be recalled), R-DEL-13 (late older edit ignored), R-DEL-14 (no text → no decision), R-DEL-15 (downtime: new messages from the last hour caught up as before; missed edits and deletes not recovered, documented).
+- **Verification:** clean build `./mvnw clean test` → **514 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
+- **Pros / cons / limits:** no phantom decisions, no wasted AI calls on empty text. Edits and deletes during downtime are still not recovered.
+- **Status:** committed `e6911f4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live L-13, L-14.
