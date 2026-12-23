@@ -54,6 +54,9 @@ public class DecisionQueries {
 	public List<DecisionView> pendingDigest(long guildId, long userId) {
 		return jdbc.sql("select " + COLUMNS + """
 				 from decision where guild_id = ? and user_id = ? and outcome = 'DIGEST' and digested_at is null
+				  -- DEV-16: a member held while Jev judges a close call isn't a digest item yet; after 2 minutes nobody settled
+				  -- it (a failed or lost settle), so the rules' outcome — this digest item — stands.
+				  and not ('AI_CLOSE_CALL_PENDING' = any(reason_codes) and created_at > now() - interval '2 minutes')
 				order by created_at""")
 				.params(guildId, userId).query(this::map).list();
 	}

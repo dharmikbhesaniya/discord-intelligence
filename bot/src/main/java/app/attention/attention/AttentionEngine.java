@@ -46,11 +46,19 @@ public class AttentionEngine {
 	private final MeterRegistry meters;
 	private final app.attention.guild.GuildService guilds;
 	private final app.attention.authorization.MemberAccess access;
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AttentionEngine.class);
 	private final JsonMapper json = JsonMapper.builder().build();
+	/** DEV-16: settles close calls off the message lanes; null = in the caller's thread (tests). */
+	private final java.util.concurrent.ThreadPoolExecutor closeCallWorkers;
 
 	AttentionEngine(Understanding understanding, ClusterService clusters, CandidateEngine candidates, DecisionTable table,
 			EnrollmentService enrollments, DeliveryService delivery, JournalReader journal, JdbcClient jdbc, TransactionTemplate tx,
-			MeterRegistry meters, app.attention.guild.GuildService guilds, app.attention.authorization.MemberAccess access) {
+			MeterRegistry meters, app.attention.guild.GuildService guilds, app.attention.authorization.MemberAccess access,
+			PipelineProperties pipeline) {
+		this.closeCallWorkers = pipeline.closeCallThreads() <= 0 ? null : new java.util.concurrent.ThreadPoolExecutor(
+				pipeline.closeCallThreads(), pipeline.closeCallThreads(), 60, java.util.concurrent.TimeUnit.SECONDS,
+				new java.util.concurrent.ArrayBlockingQueue<>(Math.max(1, pipeline.closeCallQueue())),
+				Thread.ofPlatform().name("close-call-", 0).daemon(true).factory());
 		this.guilds = guilds;
 		this.access = access;
 		this.understanding = understanding;
@@ -147,7 +155,7 @@ public class AttentionEngine {
 			return written;
 		});
 		if (pending != null && !pending.isEmpty()) {
-			settleCloseCalls(m, pending);
+			scheduleCloseCalls(m, pending);
 		}
 		meters.timer("attention.pipeline.decide").record(Duration.between(started, Instant.now()));
 		return n == null ? 0 : n;
@@ -293,8 +301,34 @@ public class AttentionEngine {
 	 * with Jev's answer — cooldown and hourly cap re-read, quiet hours and delivery mode still applied — and gets the DM if
 	 * that's the outcome. No answer (Jev failed, over a limit, beyond 5 labels) means the rules' own outcome.
 	 */
-	private void settleCloseCalls(JournaledMessage m, List<Pending> pending) {
-		Map<String, Double> now = understanding.closeCalls(m.guildId(), m.text(), pending.stream().map(Pending::label).toList());
+	/**
+	 * DEV-16: Jev is asked on the close-call workers, so a slow answer never holds up the next message on this lane. If they
+	 * are busy, the held members get the rules' outcome at once, without Jev; if a settle is lost, the digest falls back to
+	 * the rules' outcome after 2 minutes (DecisionQueries.pendingDigest).
+	 */
+	private void scheduleCloseCalls(JournaledMessage m, List<Pending> pending) {
+		if (closeCallWorkers == null) {
+			settleCloseCalls(m, pending, true);
+			return;
+		}
+		try {
+			closeCallWorkers.execute(() -> {
+				try {
+					settleCloseCalls(m, pending, true);
+				}
+				catch (RuntimeException e) {
+					log.warn("Close call for event {} not settled; the digest keeps the rules' outcome", m.eventId(), e);
+				}
+			});
+		}
+		catch (java.util.concurrent.RejectedExecutionException busy) {
+			meters.counter("attention.model.close_calls.skipped").increment();
+			settleCloseCalls(m, pending, false);                                     // rules' outcome, no Jev, no waiting
+		}
+	}
+
+	private void settleCloseCalls(JournaledMessage m, List<Pending> pending, boolean askJev) {
+		Map<String, Double> now = askJev ? understanding.closeCalls(m.guildId(), m.text(), pending.stream().map(Pending::label).toList()) : Map.of();
 		tx.executeWithoutResult(status -> {
 			// An edit or delete that arrived meanwhile decides again on its own; this revision's held members stay in the digest.
 			boolean superseded = jdbc.sql("select exists (select 1 from source_event where message_id = ? and revision > ?)")
@@ -318,7 +352,7 @@ public class AttentionEngine {
 						update decision set outcome = ?, score = ?, reason_codes = ?, components = ?::jsonb,
 						       model_version = case when ? and model_version not like 'model:%' and model_version not like '%+jev'
 						                            then model_version || '+jev' else model_version end
-						where decision_id = ? and 'AI_CLOSE_CALL_PENDING' = any(reason_codes)""")
+						where decision_id = ? and 'AI_CLOSE_CALL_PENDING' = any(reason_codes) and digested_at is null""")
 						.params(outcome.name(), r.score(), reasons.toArray(String[]::new), json.writeValueAsString(components), yes != null,
 								p.decisionId())
 						.update();
