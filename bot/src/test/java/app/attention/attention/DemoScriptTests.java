@@ -1,5 +1,6 @@
 package app.attention.attention;
 
+import static app.attention.TestMessages.OUTAGE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.OffsetDateTime;
@@ -72,7 +73,7 @@ class DemoScriptTests {
 
 	@Test
 	void scene1_outage() {
-		assertThat(scene("incidents", "m-engineer-paused", "Production Redis is down, checkout API returning 500 errors for everyone", List.of()))
+		assertThat(scene("incidents", "m-engineer-paused", OUTAGE, List.of()))
 				.containsEntry("p-backend", "IMMEDIATE").containsEntry("p-devops", "IMMEDIATE").containsEntry("p-pm", "IMMEDIATE")
 				.doesNotContainKeys("p-designer", "p-moderator");
 	}

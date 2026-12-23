@@ -1,5 +1,6 @@
 package app.attention.attention;
 
+import static app.attention.TestMessages.OUTAGE;
 import app.attention.TestMessages;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,7 +35,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import(PipelineTestConfig.class)
 class FanOutBatchTests {
 
-	static final String OUTAGE = "Production Redis is down, checkout API returning 500 errors for everyone";
 	static final long BASE = 990_000_000_000_000_000L;
 
 	@Autowired IngestService ingest;

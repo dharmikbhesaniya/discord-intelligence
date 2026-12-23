@@ -1,5 +1,6 @@
 package app.attention.text;
 
+import static app.attention.TestMessages.OUTAGE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,7 @@ class FactExtractorTests {
 
 	/** No invented facts: no owner without an explicit owner, no time without a time, no deadline from "by the way". */
 	@ParameterizedTest
-	@ValueSource(strings = { "Production Redis is down, checkout API returning 500 errors for everyone", "lol good morning everyone",
+	@ValueSource(strings = { OUTAGE, "lol good morning everyone",
 			"by the way, the docs are updated", "fixed 3 bugs today", "Can you review the API PR?", "@B can you review API PR before lunch?" })
 	void nothingIsInvented(String text) {
 		MessageFacts f = FactExtractor.extract(text);
@@ -66,7 +67,7 @@ class FactExtractorTests {
 
 	@Test
 	void nothingAtAllForPlainMessages() {
-		assertThat(FactExtractor.extract("Production Redis is down, checkout API returning 500 errors for everyone").isEmpty()).isTrue();
+		assertThat(FactExtractor.extract(OUTAGE).isEmpty()).isTrue();
 		assertThat(FactExtractor.extract(null).isEmpty()).isTrue();
 	}
 

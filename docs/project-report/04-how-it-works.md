@@ -60,6 +60,11 @@ One application, split into modules with checked boundaries (`ModularityTests`):
   - services: only rules, checks, events and audit; they map entities to the module's public records (`GuildPolicy`, `Enrollment`, `DecisionView`…);
   - DTOs: web only, split into `CommonDtos`, `MemberDtos`, `InboxDtos` and `AdminDtos`.
   20 entities, 20 repositories, 135 queries: 66 JPQL or derived, 69 native SQL where PostgreSQL features are needed (`on conflict` upserts, `for update skip locked` claims, `returning`, jsonb and array operators, interval arithmetic). A module reads another module's table only through a native read in its own repository, never through that module's entity.
+- **Shared pieces:**
+  - repeated query parts are named constants joined inside `@Query` (`EventClusterRepository.CLUSTER_COLUMNS`, `CONVERSATION_WHERE`, `IN_THREAD`, `IN_CHANNEL`; `DeliveryOutboxRepository.CLAIM_RETURNING`). Java builds these at compile time, so they are still fixed text;
+  - the host's AI settings are read once in `guild.AiConfig` (Discord admin, web admin, runtime info);
+  - the demo IDs are in `authorization.DemoIds`;
+  - tests share `TestMessages.OUTAGE` and `WebTestSupport.send(...)`.
 - **SQL injection:** every query is a constant (an annotation string or a derived method name), and every value is a bound named parameter. `SqlSafetyTests` fails the build if main code uses `JdbcClient`, `JdbcTemplate`, JDBC statements or `createQuery`/`createNativeQuery`, or puts SpEL in a `@Query`. The two statements that used to build SQL text are now fixed: the policy update sets entity fields, and the cluster scope is fixed query variants.
 
 ## 4.3 Pipeline: from message to DM

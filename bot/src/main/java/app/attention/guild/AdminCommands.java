@@ -101,16 +101,12 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 
 	AdminCommands(GuildService guilds, ObjectProvider<OptedInCounter> optedIn,
 			@org.springframework.beans.factory.annotation.Value("${attention.discord.message-content-intent:true}") boolean contentIntent,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.decision:auto}") String decision,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.writer:auto}") String writer,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.jev.api-key:}") String jevKey,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.claude.api-key:}") String claudeKey,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.openai.api-key:}") String openAiKey) {
+			AiConfig ai) {
 		this.limitedMode = !contentIntent;
 		this.guilds = guilds;
 		this.optedIn = optedIn;
-		this.modelAvailable = AiSetup.configured(decision, writer, jevKey, claudeKey, openAiKey);
-		this.modelNotice = notice(AiSetup.jevOn(decision, jevKey), AiSetup.writerName(writer, claudeKey, openAiKey));
+		this.modelAvailable = ai.configured();
+		this.modelNotice = notice(ai.jevOn(), ai.writerName());
 	}
 
 	@Override

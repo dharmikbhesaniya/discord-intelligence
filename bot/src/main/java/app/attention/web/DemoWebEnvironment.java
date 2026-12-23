@@ -21,6 +21,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import static app.attention.authorization.DemoIds.*;
+
 /**
  * Local preview directory and idempotent sample data seeder activated only with {@code --spring.profiles.active=demo}.
  * Provides an Owner persona (1001), an opted-in Member persona (1002), and a not-yet-enrolled Member (1003).
@@ -29,27 +31,6 @@ import org.springframework.stereotype.Component;
 @Primary
 @Profile("demo")
 class DemoWebEnvironment implements DiscordDirectory, ApplicationRunner {
-
-	static final long ACME_GUILD = 900_001L;
-	static final long DESIGN_GUILD = 900_002L;
-
-	static final long OWNER_ID = 1001L;
-	static final long MEMBER_ID = 1002L;
-	static final long NEW_USER_ID = 1003L;
-
-	static final long CH_GENERAL = 910_001L;
-	static final long CH_INCIDENTS = 910_002L;
-	static final long CH_DEPLOYMENTS = 910_003L;
-	static final long CH_EXEC_PRIVATE = 910_004L;
-	static final long CH_RESTRICTED = 910_005L;
-
-	static final long CH_DESIGN = 911_001L;
-	static final long CH_ROADMAP = 911_002L;
-	static final long CH_ANNOUNCE = 911_003L;
-
-	static final long ROLE_BACKEND = 920_001L;
-	static final long ROLE_QA = 920_002L;
-	static final long ROLE_LEADERSHIP = 920_003L;
 
 	private final GuildService guilds;
 	private final EnrollmentService enrollments;
@@ -79,11 +60,11 @@ class DemoWebEnvironment implements DiscordDirectory, ApplicationRunner {
 					"Acme Engineering",
 					null,
 					List.of(
-							new ChannelInfo(CH_GENERAL, "general", "TEXT", false, true),
-							new ChannelInfo(CH_INCIDENTS, "incidents", "TEXT", true, true),
-							new ChannelInfo(CH_DEPLOYMENTS, "deployments", "NEWS", false, true),
-							new ChannelInfo(CH_EXEC_PRIVATE, "exec-private", "TEXT", true, true),
-							new ChannelInfo(CH_RESTRICTED, "restricted-audit", "TEXT", true, false)),
+							new ChannelInfo(CH_GENERAL, channelName(CH_GENERAL), "TEXT", false, true),
+							new ChannelInfo(CH_INCIDENTS, channelName(CH_INCIDENTS), "TEXT", true, true),
+							new ChannelInfo(CH_DEPLOYMENTS, channelName(CH_DEPLOYMENTS), "NEWS", false, true),
+							new ChannelInfo(CH_EXEC_PRIVATE, channelName(CH_EXEC_PRIVATE), "TEXT", true, true),
+							new ChannelInfo(CH_RESTRICTED, channelName(CH_RESTRICTED), "TEXT", true, false)),
 					List.of(
 							new RoleInfo(ROLE_LEADERSHIP, "Leadership", false, 0xf59e0b),
 							new RoleInfo(ROLE_BACKEND, "Backend", false, 0x3b82f6),
@@ -96,9 +77,9 @@ class DemoWebEnvironment implements DiscordDirectory, ApplicationRunner {
 					"Design & Product Guild",
 					null,
 					List.of(
-							new ChannelInfo(CH_ANNOUNCE, "announcements", "NEWS", false, true),
-							new ChannelInfo(CH_DESIGN, "design-critique", "TEXT", false, true),
-							new ChannelInfo(CH_ROADMAP, "product-roadmap", "TEXT", true, true)),
+							new ChannelInfo(CH_ANNOUNCE, channelName(CH_ANNOUNCE), "NEWS", false, true),
+							new ChannelInfo(CH_DESIGN, channelName(CH_DESIGN), "TEXT", false, true),
+							new ChannelInfo(CH_ROADMAP, channelName(CH_ROADMAP), "TEXT", true, true)),
 					List.of(
 							new RoleInfo(DESIGN_GUILD, "@everyone", true, 0))));
 		}

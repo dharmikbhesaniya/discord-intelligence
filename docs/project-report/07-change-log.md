@@ -127,3 +127,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `6d4b8da` | JPA part 3: enrollment, member preferences, profile rules, server topics. |
 | 2026-12-23 | `4d63e9d` | JPA part 4: message journal, decisions, incident clusters, delivery outbox, dead letters; the dispatcher's atomic claim stays one `for update skip locked` statement; cluster scope is fixed query variants instead of built SQL. |
 | 2026-12-23 | `0a9e02a` | **SQL-injection guard** `SqlSafetyTests` (no raw JDBC, no built queries, no SpEL in main code). 599 tests, 0 failures, 1 skipped. |
+| 2026-12-23 | this commit | Duplication review: shared query parts as constants in the cluster and outbox repositories; `AiConfig` (AI settings read once instead of in 3 classes); `DemoIds` (16 demo ids and names in one place); tests: `TestMessages.OUTAGE` (26 copies → 1) and `WebTestSupport.send` (39 requests). 599 tests, 0 failures, 1 skipped. |

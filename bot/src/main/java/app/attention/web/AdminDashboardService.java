@@ -71,14 +71,8 @@ class AdminDashboardService {
 	}
 
 	AdminDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
-			TopicCatalog topics, AuditLog audit, DiscordDirectory directory,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.decision:auto}") String decision,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.writer:auto}") String writer,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.jev.api-key:}") String jevKey,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.claude.api-key:}") String claudeKey,
-			@org.springframework.beans.factory.annotation.Value("${attention.model.openai.api-key:}") String openAiKey) {
-		this.modelNotice = notice(app.attention.guild.AiSetup.jevOn(decision, jevKey),
-				app.attention.guild.AiSetup.writerName(writer, claudeKey, openAiKey));
+			TopicCatalog topics, AuditLog audit, DiscordDirectory directory, app.attention.guild.AiConfig ai) {
+		this.modelNotice = notice(ai.jevOn(), ai.writerName());
 		this.guard = guard;
 		this.guilds = guilds;
 		this.optedInCounter = optedInCounter;

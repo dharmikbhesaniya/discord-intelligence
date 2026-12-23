@@ -9,6 +9,9 @@ import app.attention.events.IncomingMessage;
 /** Builds test messages. All ids are fake. */
 public final class TestMessages {
 
+	/** The standard sample outage: a severe incident every outage test posts. */
+	public static final String OUTAGE = "Production Redis is down, checkout API returning 500 errors for everyone";
+
 	private TestMessages() {
 	}
 
