@@ -744,4 +744,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-RULE-01 (harness-assisted), 02–08 (contract + existing live cases U-15, U-31, U-55, U-56, U-70, U-71, L-06, L-08).
 - **Verification:** clean build `./mvnw clean test` → **470 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
 - **Pros / cons / limits:** stronger guard rails, no behaviour change. Two current-policy choices recorded for the owner: low-confidence critical → digest; always-notify still deferred by limit, cooldown and catch-up.
-- **Status:** not committed.
+- **Status:** committed `3b27553` on `feature/capability-improvements`, merged into `main` and pushed.
