@@ -16,7 +16,8 @@ final class Explanations {
 			Map.entry("SCORE_INBOX", "the score put it in your inbox"),
 			Map.entry("SCORE_SUPPRESS", "the score was too low to show"),
 			Map.entry("RULE_ALWAYS", "one of your always-notify keywords matched"),
-			Map.entry("NATIVE_PING_DUPLICATE", "Discord already pinged you, so no second notification"),
+			Map.entry("NATIVE_PING_DUPLICATE", "Discord itself already notified you about the mention, and you chose not to get a second notification from the bot"),
+			Map.entry("RULE_NEVER", "one of your own “never” settings matched (a muted topic or a never-rule)"),
 			Map.entry("LOW_SIGNIFICANCE_CAP", "casual chat is never pushed"),
 			Map.entry("LOW_CONFIDENCE_DEFERRED", "I wasn't confident enough to interrupt you"),
 			Map.entry("BACKFILL_DEFERRED", "it was older than 15 minutes when processed"),
@@ -40,8 +41,45 @@ final class Explanations {
 	}
 
 	static String explain(DecisionView d) {
+		return explain(d, java.util.Optional.empty());
+	}
+
+	/** DEV-23: why a planned DM didn't go out, by the dispatcher's reason. */
+	static final Map<String, String> NOT_SENT = Map.ofEntries(
+			Map.entry("RESOLVED_BEFORE_SEND", "the problem was reported fixed before it went out"),
+			Map.entry("SOURCE_DELETED", "the message was deleted"),
+			Map.entry("SOURCE_SUPERSEDED", "the message was edited, and the new version was judged again"),
+			Map.entry("SUPERSEDED", "the message was edited, and the new version was judged again"),
+			Map.entry("DM_NOT_ALLOWED", "your server's admins turned the bot's DMs off"),
+			Map.entry("SOURCE_OUT_OF_SCOPE", "the bot no longer reads that channel"),
+			Map.entry("NOT_OPTED_IN", "you had paused or left"),
+			Map.entry("QUIET_MODE", "you switched to Quiet mode"),
+			Map.entry("MOVED_TO_DIGEST", "you changed your delivery mode, so it moved to your digest"),
+			Map.entry("SHARE_REVOKED", "the admins stopped sharing that channel's alerts with your role"),
+			Map.entry("ACCESS_REVOKED", "you could no longer open the channel"),
+			Map.entry("DM_CLOSED_EARLIER", "Discord had refused an earlier DM, so the bot waits until you turn DMs back on"));
+
+	/** DEV-23 (R-UI-02): the header says what really happened to the DM, not only what was decided. */
+	static String headline(DecisionView d, java.util.Optional<app.attention.delivery.DeliveryService.DeliveryStatus> delivery) {
+		String decided = OUTCOME.getOrDefault(d.outcome(), d.outcome());
+		if (!"IMMEDIATE".equals(d.outcome()) || delivery.isEmpty()) {
+			return decided;
+		}
+		var s = delivery.get();
+		return switch (s.status()) {
+			case "SENT" -> s.combined() ? decided + ", in one DM together with other alerts" : decided;
+			case "PENDING", "SENDING" -> "a DM is on its way";
+			case "FAILED_DM_CLOSED" -> "a DM was planned, but Discord refused the DM (your privacy settings block DMs from this server)";
+			case "DEAD" -> "a DM was planned, but it couldn't be delivered";
+			case "CANCELLED" -> "a DM was planned but not sent: " + NOT_SENT.getOrDefault(s.lastError(), "it was no longer needed");
+			default -> decided;
+		};
+	}
+
+	static String explain(DecisionView d, java.util.Optional<app.attention.delivery.DeliveryService.DeliveryStatus> delivery) {
 		List<String> matched = new ArrayList<>();
 		List<String> because = new ArrayList<>();
+		boolean wouldHaveBeenADm = false;
 		for (String r : app.attention.candidates.SharedAlerts.safeReasons(d.reasons())) {   // DEV-04, also for older rows
 			String[] kv = r.split(":", 2);
 			String detail = kv.length > 1 ? kv[1] : "";
@@ -49,7 +87,21 @@ final class Explanations {
 				case "TOPIC" -> matched.add("topic **" + detail + "**");
 				case "KEYWORD" -> matched.add("keyword **" + detail + "**");
 				case "ALWAYS_KEYWORD" -> matched.add("always-notify keyword **" + detail + "**");
-				case "MENTIONED" -> matched.add("you were mentioned");
+				case "MENTIONED" -> {
+					matched.add("you were mentioned");
+					if ("IMMEDIATE".equals(d.outcome())) {
+						because.add("Discord pings you for a mention itself; this DM is the bot's own alert, separate from Discord's ping");
+					}
+				}
+				// DEV-23 (R-UI-02): it would have been a DM, and the reasons that follow say why it wasn't.
+				case "SCORE_IMMEDIATE", "RULE_ALWAYS" -> {
+					if ("IMMEDIATE".equals(d.outcome())) {
+						because.add(CODES.get(kv[0]));
+					}
+					else {
+						wouldHaveBeenADm = true;
+					}
+				}
 				case "ROLE_MENTIONED" -> matched.add("a role you have was mentioned");
 				case "CHANNEL_HIGH" -> matched.add("a channel you marked important");
 				case "EVENT_TYPE" -> matched.add("you follow **" + EventTypes.LABELS.getOrDefault(detail, detail) + "**");
@@ -74,6 +126,10 @@ final class Explanations {
 				}
 			}
 		}
+		String decision = String.join("; ", because);
+		if (wouldHaveBeenADm) {
+			decision = because.isEmpty() ? "it would have been a DM right away" : "it would have been a DM right away, but " + decision;
+		}
 		Map<String, Object> c = d.components();
 		return """
 				**Why you saw this** (%s)
@@ -82,8 +138,8 @@ final class Explanations {
 				Decision: %s
 				Score %s = 0.35 × relevance %s + 0.45 × max(urgency %s, action %s) + 0.20 × your rules %s · confidence %s
 				-# policy v%d · %s"""
-				.formatted(OUTCOME.getOrDefault(d.outcome(), d.outcome()), EventTypes.LABELS.getOrDefault(d.eventType(), d.eventType()),
-						matched.isEmpty() ? "nothing specific" : String.join(", ", matched), String.join("; ", because),
+				.formatted(headline(d, delivery), EventTypes.LABELS.getOrDefault(d.eventType(), d.eventType()),
+						matched.isEmpty() ? "nothing specific" : String.join(", ", matched), decision,
 						d.score().toPlainString(), c.get("R"), c.get("U"), c.get("A"), c.get("X"), c.get("C"), d.policyVersion(),
 						modelNote(d.modelVersion()));
 	}

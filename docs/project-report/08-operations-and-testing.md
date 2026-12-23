@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 518 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 545 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (254 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (256 cases, incl. AI cases A-01…A-28 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -126,3 +126,6 @@ Metric `attention.pipeline.no_text` counts messages the pipeline skipped because
 
 ## DEV-22: queued DMs and member choices
 Nothing to configure. An outbox row `CANCELLED` with `last_error = 'MOVED_TO_DIGEST'` means the member switched to Digest only or Important only after the DM was queued; the item is in their digest. Live: U-94, U-95, plus chapter 11's R-DEL-16…20 (P70 on a real account: U-75, U-76).
+
+## DEV-23: explanations
+Nothing to configure. **Why?** now reads `delivery_outbox` for the decision, so what it says matches the outbox status and `last_error` (e.g. `CANCELLED / RESOLVED_BEFORE_SEND` → *a DM was planned but not sent: the problem was reported fixed before it went out*). Live: F-20, F-21, plus chapter 11's R-UI-01…05.

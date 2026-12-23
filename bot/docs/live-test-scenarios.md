@@ -333,6 +333,8 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | F-17 | **Not useful** → *Not relevant* → **Apply** (e.g. *Mute the topic api*); change something else in `/attention keywords`; then **Undo** | *Undone: Unmuted the topic **api** and watch it again.*; the keyword change is still there; a second **Undo** answers *Nothing to undo.* (DEV-15) | |
 | F-18 | B's digest mode on, digest time a few minutes ahead; post 16 different announcements B follows (e.g. *v2.10 is live! …* … *v2.25 is live! …*) | at digest time **one** DM: *Your daily digest · … (16)*, as many lines as fit with **open** links, then *…and N more in `/attention inbox`*; `/attention inbox` lists all 16 (2 pages) (DEV-20) | |
 | F-19 | A posts in #incidents a many-line outage (one line *Production Redis is down*, then 60 lines of `.`), and an announcement with `[Release notes](https://example.com) @everyone` | the outage DM arrives (not stuck), quoted plainly; the digest line shows *(Release notes)(https://example.com)* as plain text, no fake link, no ping (DEV-20) | |
+| F-20 | A posts M-CRIT; B runs `/attention pause` before the DM leaves (or A posts `resolved: redis is back` within a second); B resumes, then `/attention why <link>` | *Why you saw this (a DM was planned but not sent: you had paused or left)* (or *…the problem was reported fixed before it went out*), not *notified right away* (DEV-23) | |
+| F-21 | B has quiet hours covering now; A posts M-CRIT-like but non-critical alert (e.g. `api latency is high, please check`) that B follows; `/attention why <link>` | *(added to your daily digest)* … *Decision: it would have been a DM right away, but it arrived during your quiet hours* (DEV-23) | |
 
 ---
 
