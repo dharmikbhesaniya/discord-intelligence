@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 243 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 244 manual cases.
 
 ---
 
@@ -373,7 +373,7 @@ AI never decides who may see a message, and every answer is checked before use. 
 |---|---|---|---|---|
 | **Second opinion** | Jev | rules unsure (confidence < 0.7) | kind, urgency and actionability | an incident the rules were fairly sure of stays an incident |
 | **Match by meaning** | Jev (same call) | messages of 20+ characters that aren't chatter | a member who follows a topic or their own kind hears about a message *about* it even without its words ("Stripe webhooks are failing" → *payments*) | one yes/no per interest (at most 40, most-followed first); yes ≥ 0.8; at most 5 matches; relevance 0.7, so a meaning match alone never DMs; access checks, mutes and ignored channels still apply |
-| **Close calls** | Jev (second call) | a member's score is within ±0.05 of the DM line (0.85) and the answer could change their outcome | yes ≥ 0.8 → DM now; ≤ 0.2 → daily digest; otherwise the rules' outcome | the member waits in the digest while Jev is asked, everyone else's DM goes out at once; quiet hours, hourly caps, cooldowns, confidence and delivery mode still apply after Jev; an outage, a direct mention or an always-notify rule is never moved down; at most 5 questions per message |
+| **Close calls** | Jev (second call) | a member's score is within ±0.05 of the DM line (0.85) and the answer could change their outcome | yes ≥ 0.8 → DM now; ≤ 0.2 → daily digest; otherwise the rules' outcome | the member waits in the digest while Jev is asked, everyone else's DM goes out at once; quiet hours, hourly caps, cooldowns, confidence and delivery mode still apply after Jev; an outage, a direct mention or an always-notify rule is never moved down; at most 5 questions per message. DEV-16: never for a critical alert; Jev is asked on separate workers so no other message waits; a held item isn't put in the digest for 2 minutes, after which the rules' outcome stands; a late answer never adds a DM to an item already in a digest |
 | **Describe in words** | writer | a member asks for a draft (Discord or web) | the rule with variants and synonyms | only choices the member could make are kept; the member reviews it; rule-based draft as fallback |
 | **Summaries** | writer | messages of 200+ characters, in DMs and the digest | "✨ **In short (AI):** …" above the quoted message; in the digest instead of the cut-off text | one plain line, no links, mentions or markdown; written once per message; never for shared alerts |
 
@@ -428,3 +428,6 @@ Members' own rules already combined their parts with AND and checked channel acc
 
 ## DEV-15: feedback with a way back (2026-12-23)
 Feedback still changes nothing until the member clicks **Apply**, and now every applied suggestion can be undone with one click, exactly, in Discord and on the web. A new reason, *Wrong kind or urgency*, lets members say the bot misread a message; it is recorded only as an aggregate count for tuning and changes no setting.
+
+## DEV-16: close calls that never get in the way (2026-12-23)
+When Jev judges a close call, nothing else waits for it: the question is asked on separate workers, a critical alert is never held for Jev at all, and if Jev is slow, busy or failing the member simply gets the rules' outcome. A held item doesn't appear in a digest while it's being judged, and a late answer never sends a DM for something already in a digest.

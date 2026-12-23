@@ -85,4 +85,13 @@ class CloseCallTableTests {
 			assertThat(TABLE.decide(in, DecisionTable.Nudge.DOWN, BAND)).isEqualTo(TABLE.decide(in));
 		}
 	}
+
+	/** DEV-16 (R-AI-09, 11): a critical alert is never held behind Jev, even just under the DM line where UP would be allowed. */
+	@Test
+	void aCriticalAlertIsNeverACloseCall_DEV16() {
+		DecisionInput outage = input("INCIDENT", 0.95, 0.9, 0.8, 0.6, false, false, false, "IMMEDIATE");
+		assertThat(TABLE.decide(outage).score()).isEqualByComparingTo(new BigDecimal("0.828"));
+		assertThat(TABLE.decide(outage).outcome()).isEqualTo(Outcome.DIGEST);
+		assertThat(TABLE.closeCall(outage, BAND)).isFalse();
+	}
 }

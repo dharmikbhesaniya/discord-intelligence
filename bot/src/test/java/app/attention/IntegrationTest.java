@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = { "attention.discord.enabled=false", "attention.pipeline.async=false",
+		"attention.pipeline.close-call-threads=0",
 		"attention.delivery.dispatcher-enabled=false",
 		// Never call a real AI service from tests, even if a key is set in the shell; tests that need a model add a fake.
 		"attention.model.claude.api-key=", "attention.model.jev.api-key=", "attention.model.openai.api-key=",

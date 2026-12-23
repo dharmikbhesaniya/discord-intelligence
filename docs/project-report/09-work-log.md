@@ -773,3 +773,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **477 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** the web undo path (no automated test possible in the current web test setup) and live Discord/web (F-16, F-17, W-26).
 - **Pros / cons / limits:** exact, targeted undo; suggestions applied before this change can't be undone; the new reason doesn't capture the right kind.
 - **Status:** committed `d578a96` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-16, F-17, W-26 and R-RULE-15…18.
+
+### W-47 · 2026-12-23 · DEV-16: close calls that never get in the way
+- **Request:** "start working on DEV-16".
+- **Situation:** Jev's close-call question ran after commit on the message's lane thread (up to 3 s before the next message on that lane); a critical alert scoring just under the DM line counted as a close call and waited for Jev; a digest built during the hold could include an item Jev then turned into a DM; a failed settle left the item in the digest only by accident (R18).
+- **Use case:** a slow or failing AI service never delays outage alerts or any other message, and members never get the same item both in a digest and as a DM.
+- **Steps taken:**
+  - Tests first: critical alert at 0.828 is not a close call; held item not in the digest while Jev is asked; unsettled item falls back to the digest after 2 minutes; a late "now" after the digest changes nothing — 4 failed. New `CloseCallWorkerTests` with a blocked Jev: posts return at once, the outage is decided at once, the held item settles when Jev answers; with the workers off (old inline behaviour) it fails after ~10 s.
+  - `DecisionTable.closeCall` excludes critical; `AttentionEngine.scheduleCloseCalls` on a bounded pool (`attention.pipeline.close-call-threads` 2, `close-call-queue` 200; busy → rules' outcome, `attention.model.close_calls.skipped`); `DecisionQueries.pendingDigest` skips fresh held items; settle requires `digested_at is null`. `IntegrationTest` runs close calls inline.
+  - Docs: chapters 02 (§2.17, DEV-16), 04, 05, 06 (R18 fixed), 08 (settings, metric), 10; change log; live case A-25 (checklist 243 → 244); test counts 477 → 482.
+- **Output:** with Jev blocked for 10 s, posting the unclear message and an outage takes well under 3 s and the outage is IMMEDIATE at once; the held member gets a DM once Jev answers "now".
+- **Scenarios covered:** R-AI-09 (critical not delayed), 11 (no prohibited downgrade; critical never asked), 12 (no digest + DM; deterministic fallback), 13 (failure/busy → rules' outcome; settle idempotent). R-AI-10 (summary vs urgent DM) relies on DEV-01's per-DM flow; unchanged.
+- **Verification:** clean build `./mvnw clean test` → **482 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** with real Jev (A-25).
+- **Pros / cons / limits:** in-process workers (a restart mid-hold falls back to the digest after 2 minutes); the held member still waits up to Jev's timeout for a possible DM.
+- **Status:** committed `9118b8a` on `feature/capability-improvements`, merged into `main` and pushed. Open: live A-25 and R-AI-09…13 with real Jev.

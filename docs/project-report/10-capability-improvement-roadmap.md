@@ -138,4 +138,5 @@ Branch: `feature/capability-improvements`. All 31 IDs remain subject to the orig
 | DEV-13 | Done, merged to `main` (`3b27553`) | Edges and exceptions pinned: 12 new contract cases (51 total, Java + Python) and a mute/ignore-vs-always guard; no bug found; policy v2 kept (no evidence for per-kind thresholds) (W-44). |
 | DEV-14 | Merged to `main` (`917d5fa`) | Identical rules refused; conflicts (never vs notify/important, mute, ignored channel, always keyword) shown as warnings on draft and save in Discord and web; AND/any-all/validation/drafts/save-time access already in place and pinned; 4 tests, 474 passing (W-45). Not done: negative phrases, rule priority (need an approved spec). |
 | DEV-15 | Merged to `main` (`d578a96`) | "Wrong kind or urgency" reason (recorded, changes nothing); exact one-click Undo of an applied suggestion in Discord and web (V12); 3 tests, 477 passing (W-46). Web undo covered by build and live case only. |
-| DEV-16–DEV-31 | Pending | See individual requirements above. |
+| DEV-16 | Merged to `main` (`9118b8a`) | Critical alerts never held for Jev; close calls settled on bounded workers (busy → rules' outcome); held items out of the digest for 2 min, then rules' fallback; no DM after a digest; closes R18; 5 tests, 482 passing (W-47). |
+| DEV-17–DEV-31 | Pending | See individual requirements above. |

@@ -33,6 +33,10 @@ public class DecisionTable {
 	 * outage, a direct mention or an always-notify rule).
 	 */
 	public boolean closeCall(DecisionInput in, double band) {
+		// DEV-16: a critical alert is never held behind an external model, whatever its score.
+		if (p.criticalTypes.contains(in.eventType()) && dec(in.urgency()).compareTo(p.criticalMinUrgency) >= 0) {
+			return false;
+		}
 		Outcome base = decide(in, Nudge.NONE, band).outcome();
 		return decide(in, Nudge.UP, band).outcome() != base || decide(in, Nudge.DOWN, band).outcome() != base;
 	}

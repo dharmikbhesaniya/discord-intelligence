@@ -263,6 +263,51 @@ class AiHelpTests {
 		optedInCache.clear();
 	}
 
+	@Autowired app.attention.attention.DecisionQueries decisionQueries;
+
+	/** DEV-16 (R-AI-12): while Jev is being asked, the held member's item is not offered to the digest. */
+	@Test
+	void aHeldItemIsNotInTheDigestWhileJevIsAsked_DEV16() {
+		allowAi();
+		long designer = g.member("p-designer");
+		jevSaysDeadline(0.8);
+		jev.nowYes.put(DESIGN_LABEL, 0.9);
+		java.util.concurrent.atomic.AtomicInteger inDigest = new java.util.concurrent.atomic.AtomicInteger(-1);
+		jev.onCloseCall = () -> inDigest.set(decisionQueries.pendingDigest(g.guildId, designer).size());
+		post("general", DESIGN_UNCLEAR);
+		assertThat(jev.closeCallRequests).hasSize(1);
+		assertThat(inDigest.get()).as("held, so not yet a digest item").isZero();
+	}
+
+	/** DEV-16 (R-AI-12, 13): an item still held after 2 minutes (lost settle) falls back to the digest — the rules' outcome. */
+	@Test
+	void aHeldItemNobodySettledFallsBackToTheDigest_DEV16() {
+		allowAi();
+		long designer = g.member("p-designer");
+		jevSaysDeadline(0.8);
+		long msg = post("general", DESIGN_UNCLEAR);                         // Jev unsure (0.5): stays a digest item
+		jdbc.sql("""
+				update decision set reason_codes = array_append(reason_codes, 'AI_CLOSE_CALL_PENDING'), created_at = now() - interval '1 minute'
+				where user_id = ? and event_id = (select event_id from source_event where message_id = ?)""").params(designer, msg).update();
+		assertThat(decisionQueries.pendingDigest(g.guildId, designer)).as("still being settled").isEmpty();
+		jdbc.sql("update decision set created_at = now() - interval '3 minutes' where user_id = ?").param(designer).update();
+		assertThat(decisionQueries.pendingDigest(g.guildId, designer)).as("nobody settled it: fall back").hasSize(1);
+	}
+
+	/** DEV-16 (R-AI-12): once a held item went out in a digest, a late "now" from Jev doesn't send a DM on top. */
+	@Test
+	void aLateSettleAfterTheDigestChangesNothing_DEV16() {
+		allowAi();
+		long designer = g.member("p-designer");
+		jevSaysDeadline(0.8);
+		jev.nowYes.put(DESIGN_LABEL, 0.9);
+		jev.onCloseCall = () -> jdbc.sql("update decision set digested_at = now() where user_id = ?").param(designer).update();
+		long msg = post("general", DESIGN_UNCLEAR);
+		assertThat(outcome(msg, designer)).isEqualTo("DIGEST");
+		dispatcher.dispatchOnce();
+		assertThat(dms.recipients()).doesNotContain(designer);
+	}
+
 	@Test
 	void justUnderTheDmLineJevCanSayItNeedsAttentionNow() {
 		allowAi();
