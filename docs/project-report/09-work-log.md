@@ -1159,4 +1159,4 @@ One entry per work session that changed something, oldest first. New entries go 
     - 28 test messages that differ on purpose are still written out;
     - the reorganised UI wasn't clicked through in a browser.
   - Found and not changed: `bot/docs/security-review.md` T6 names a test `AiHelpTests.anAnswerOutsideTheAllowedValuesIsIgnored_V_AI_03` that doesn't exist (it predates this refactor).
-- **Status:** committed on `feature/capability-improvements`: step 1 `222a6e0`, step 2 `649e6f7`, step 3 `188f175`, step 4 `7857f9b`; docs in the next commit. **Not merged into `main` or pushed yet:** waiting for the owner.
+- **Status:** committed on `feature/capability-improvements`: step 1 `222a6e0`, step 2 `649e6f7`, step 3 `188f175`, step 4 `7857f9b`; docs `b7dce31`; merged into `main` and pushed. Open: click through the reorganised web UI once.
