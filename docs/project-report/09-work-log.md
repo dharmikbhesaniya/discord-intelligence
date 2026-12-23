@@ -758,4 +758,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-RULE-09 (pinned), 10–13 (already in place), 14 (conflicts explained per member; decisions per member and server unchanged).
 - **Verification:** `npm run build` OK; clean build `./mvnw clean test` → **474 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord and web (R-16, W-25).
 - **Pros / cons / limits:** warnings, not blocks; overlap by shared parts, not exact message analysis; negative phrases and rule priority left for an approved spec.
-- **Status:** not committed.
+- **Status:** committed `917d5fa` on `feature/capability-improvements`, merged into `main` and pushed. Open: live R-16, W-25 and R-RULE-09…14.
