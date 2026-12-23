@@ -8,7 +8,7 @@
 | Framework | Spring Boot 4.2, Spring Modulith 2.2 (enforced module boundaries) |
 | Web UI | React 19 + TypeScript + Vite (`bot/web-ui/`), bundled into `src/main/resources/static/` |
 | Discord library | JDA 6.7 (gateway WebSocket + REST) |
-| Database | PostgreSQL 17, schema managed by Flyway (migrations V1–V9) |
+| Database | PostgreSQL 17, schema managed by Flyway (migrations V1–V13) |
 | Metrics | Micrometer + Prometheus |
 | Tests | JUnit 5, AssertJ, Testcontainers (real PostgreSQL), ArchUnit/Modulith checks |
 | Packaging | Distroless container (non-root), Docker Compose |
@@ -196,3 +196,6 @@ Flyway **V12**: `feedback.reason` accepts `WRONG_CLASSIFICATION`; new column `fe
 
 ## DEV-17 implementation note
 `understanding.ProviderHealth` (WORKING / KEY_REJECTED / UNREACHABLE + a short detail, never a key). `DecisionModel.check` / `WriterGateway.check` (defaults: working): `JevModel` posts one noul question ("Is this message a health check?"), 401/403 → rejected; `OpenAiGateway` and `AnthropicGateway` GET `/v1/models` (free). `understanding.AiHealth` runs the checks on a virtual thread after startup and every 6 h, logs one line, and implements `guild.AiStatusSource` (an interface owned by the guild module so `AdminCommands` and `web.AdminDashboardService` can show it without depending on understanding). `Understanding.decisionsAvailable` and `AiAssist.available` also require `jevUsable()` / `writerUsable()` (false only after KEY_REJECTED).
+
+## DEV-18 implementation note
+Flyway **V13**: `model_daily_usage(day, quota, guild_id, used)`, primary key (day, quota, guild_id); `guild_id = 0` is the count across all servers. `understanding.DailyUsage.take` raises the server's row and then the shared row, each with one `insert … on conflict do update … where used < limit` (so two bot instances can't both pass). If the shared row is full, the server's unit is given back. Results: `OK`, `SERVER_DAILY_LIMIT` (server share = ceil(limit × `per-server-share`), at least 1) or `DAILY_LIMIT`. `ModelGate.call` order: per-minute budget, then the daily unit, then a per-provider `Semaphore(max-concurrent).tryAcquire()` (fails → `BUSY`, unit given back), then the breaker (refused → `BREAKER_OPEN`, unit given back), then the call. The `attention.model.calls` metric has the new results `SERVER_DAILY_LIMIT` and `BUSY`. `ModelProperties.Governance(summaryTimeout 6s, perServerShare 0.5, maxConcurrent 4)` is validated at startup (share in (0, 1], concurrency ≥ 1, timeout > 0). `AiAssist.summarize` passes `summaryTimeout`; rule drafts keep `claude.draft-timeout` (10 s), and Jev keeps `timeout` (3 s).

@@ -21,13 +21,15 @@ import org.springframework.validation.annotation.Validated;
  * @param closeCallBand          how close to the DM line a member's score must be for Jev to judge it
  * @param dailyLimits            ceilings across all servers, so spend can't grow with traffic
  * @param features               jobs that can be switched off one by one
+ * @param governance             summary timeout, each server's share of a daily ceiling, calls at once per AI service (DEV-18)
  */
 @Validated
 @ConfigurationProperties("attention.model")
 public record ModelProperties(@DefaultValue("auto") String decision, @DefaultValue("auto") String writer,
 		@DefaultValue("3s") Duration timeout, @DefaultValue("0.7") double minRuleConfidence, @DefaultValue("60") int callsPerMinutePerGuild,
 		@DefaultValue("0.05") double closeCallBand, @DefaultValue DailyLimits dailyLimits, @DefaultValue Jev jev,
-		@DefaultValue Claude claude, @DefaultValue OpenAi openai, @DefaultValue Features features) {
+		@DefaultValue Claude claude, @DefaultValue OpenAi openai, @DefaultValue Features features,
+		@DefaultValue Governance governance) {
 
 	/**
 	 * @param jev        Jev calls that understand a message (second opinion and meaning match)
@@ -94,6 +96,17 @@ public record ModelProperties(@DefaultValue("auto") String decision, @DefaultVal
 			@DefaultValue("true") boolean ruleDrafts, @DefaultValue("true") boolean summaries) {
 	}
 
+	/**
+	 * DEV-18 (R-AI-19, R-AI-20).
+	 *
+	 * @param summaryTimeout summaries wait longer than Jev's quick judgments; a writer answer took about 2.8 s in the live check
+	 * @param perServerShare the most of any daily ceiling one server may use (0 to 1), so one busy server can't use up the day
+	 * @param maxConcurrent  calls at once per AI service; beyond it a call is skipped and the rules decide (nothing waits)
+	 */
+	public record Governance(@DefaultValue("6s") Duration summaryTimeout, @DefaultValue("0.5") double perServerShare,
+			@DefaultValue("4") int maxConcurrent) {
+	}
+
 	/** Jev is configured and allowed to make the judgment calls. */
 	public boolean decisionsEnabled() {
 		return !"none".equals(decision) && jev.hasKey();
@@ -115,7 +128,8 @@ public record ModelProperties(@DefaultValue("auto") String decision, @DefaultVal
 	}
 
 	@AssertTrue(message = "attention.model.decision must be auto, jev or none ('jev' needs TYPESAFE_API_KEY); attention.model.writer must be "
-			+ "auto, claude, openai or none ('claude' needs ANTHROPIC_API_KEY, 'openai' needs OPENAI_API_KEY)")
+			+ "auto, claude, openai or none ('claude' needs ANTHROPIC_API_KEY, 'openai' needs OPENAI_API_KEY); attention.model.governance needs "
+			+ "per-server-share above 0 and at most 1, max-concurrent at least 1 and a positive summary-timeout")
 	public boolean isConfigurationValid() {
 		boolean decisionOk = switch (decision) {
 			case "auto", "none" -> true;
@@ -128,7 +142,9 @@ public record ModelProperties(@DefaultValue("auto") String decision, @DefaultVal
 			case "openai" -> openai.hasKey();
 			default -> false;
 		};
-		return decisionOk && writerOk;
+		boolean governanceOk = governance.perServerShare() > 0 && governance.perServerShare() <= 1 && governance.maxConcurrent() >= 1
+				&& governance.summaryTimeout().isPositive();
+		return decisionOk && writerOk && governanceOk;
 	}
 
 	private static boolean hasText(String s) {

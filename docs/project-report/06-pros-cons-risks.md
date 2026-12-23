@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 489 automated tests on a real database; contract cross-checked in two languages; 246-case manual plan |
+| **Well tested** | 493 automated tests on a real database; contract cross-checked in two languages; 248-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [246 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [248 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 246 live scenarios (including the AI cases A-01…A-26 if AI will be used);
+- run the 248 live scenarios (including the AI cases A-01…A-28 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -145,3 +145,10 @@ The close-call workers live in one process: a restart while an item is held leav
 
 ## DEV-17 remaining limitations
 A replaced key takes effect after a restart (or the next 6-hourly check). The Jev check costs one tiny call per check (about a fraction of a cent a day). Accuracy, speed and cost with a working Jev (R-AI-18) can't be measured until TypeSafe accepts the key; the Claude check is covered by code review and the shared HTTP helper, not by its own test.
+
+## DEV-18 remaining limitations
+- **A bot that serves only one server gets half of each daily ceiling by default.** The share stops one server using up the day for all the others, but with one server nobody else would have used the rest. Set `ATTENTION_AI_SERVER_SHARE=1` for a single-server bot.
+- Each AI call now costs two small database updates (their cost was not measured).
+- Under heavy load, two calls racing for the last unit can both be refused for a moment, because a server's unit is given back only after the shared ceiling refuses. Never more calls than the ceiling, sometimes one fewer.
+- The concurrency limit is per bot instance, not shared across instances.
+- Old rows in `model_daily_usage` are not deleted (one row per job, server and day: small).

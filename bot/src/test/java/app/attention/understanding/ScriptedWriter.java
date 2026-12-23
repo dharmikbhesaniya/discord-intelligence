@@ -29,9 +29,13 @@ public class ScriptedWriter implements WriterGateway {
 		return "openai".equals(provider) ? "gpt-6-luna" : "claude-haiku-5-5";
 	}
 
+	/** DEV-18: the timeout of the last request. */
+	public volatile Duration lastTimeout;
+
 	@Override
 	public String ask(Ask ask, Duration timeout) {
 		asks.add(ask);
+		lastTimeout = timeout;
 		if (fail) {
 			throw new DecisionModel.ModelUnavailable("scripted failure");
 		}

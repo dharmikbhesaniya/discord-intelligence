@@ -176,7 +176,7 @@ public class Understanding {
 		return gate.state(m == null ? "none" : m.name());
 	}
 
-	/** The breakers, budgets and daily counts live in memory; tests reset them. */
+	/** Tests reset the breakers, budgets and daily counts. */
 	void reset() {
 		gate.reset();
 	}

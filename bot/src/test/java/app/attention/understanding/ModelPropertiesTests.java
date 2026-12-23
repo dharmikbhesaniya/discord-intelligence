@@ -14,7 +14,7 @@ class ModelPropertiesTests {
 				new ModelProperties.Jev("https://api.typesafe.ai", "jev-1.16.0", jevKey),
 				new ModelProperties.Claude("claude-haiku-5-5", claudeKey, "https://api.anthropic.com", Duration.ofSeconds(10)),
 				new ModelProperties.OpenAi("gpt-6-luna", openAiKey, "https://api.openai.com", "none"),
-				new ModelProperties.Features(true, true, true, true));
+				new ModelProperties.Features(true, true, true, true), new ModelProperties.Governance(java.time.Duration.ofSeconds(6), 1.0, 4));
 	}
 
 	@Test

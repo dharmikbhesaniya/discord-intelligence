@@ -266,6 +266,15 @@ class AiHelpTests {
 	@Autowired app.attention.attention.DecisionQueries decisionQueries;
 	@Autowired AiHealth aiHealth;
 
+	/** DEV-18: summaries have their own, longer timeout (6 s by default), not the 3 s meant for Jev's quick judgments. */
+	@Test
+	void summariesGetTheirOwnTimeout_DEV18() {
+		allowAi();
+		writer.answers.put("summary", a -> "{\"summary\":\"Redis outage, rollback in progress.\"}");
+		assertThat(assist.summarize(g.guildId, 778, LONG_OUTAGE)).isPresent();
+		assertThat(writer.lastTimeout).isEqualTo(java.time.Duration.ofSeconds(6));
+	}
+
 	/** DEV-17 (R-AI-14): with Jev's key rejected the rules decide alone (no calls), and the writer still summarizes. */
 	@Test
 	void aRejectedJevKeyStopsJevCallsButNotTheWriter_DEV17() {
