@@ -830,4 +830,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-DEL-01 (199/200/201: every eligible member accounted for, no inbox-only because of rank), R-DEL-02 (blocked and muted never decided; quiet hours and caps from the normal decision), R-DEL-03 (a member past 200 still gets the DM, later; a muted one nothing). Past 1000 → inbox only.
 - **Verification:** clean build `./mvnw clean test` → **500 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on real Discord (it would DM real accounts).
 - **Pros / cons / limits:** nobody misses an alert only because of rank; spam protection by pacing. Members 201–1000 wait 1–4 minutes; past 1000 still inbox only; Jev close calls only for the first 200.
-- **Status:** not committed.
+- **Status:** committed `7672bcd` on `feature/capability-improvements`, merged into `main` and pushed.
