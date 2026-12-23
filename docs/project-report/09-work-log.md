@@ -759,3 +759,17 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** `npm run build` OK; clean build `./mvnw clean test` → **474 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord and web (R-16, W-25).
 - **Pros / cons / limits:** warnings, not blocks; overlap by shared parts, not exact message analysis; negative phrases and rule priority left for an approved spec.
 - **Status:** committed `917d5fa` on `feature/capability-improvements`, merged into `main` and pushed. Open: live R-16, W-25 and R-RULE-09…14.
+
+### W-46 · 2026-12-23 · DEV-15: feedback with a way back
+- **Request:** "start working on DEV-15".
+- **Situation:** feedback already changed nothing until **Apply**, buttons were signed and owner-only, and one row per decision kept the latest verdict (R-RULE-15, 18). Missing: a reason for "the bot misread this" (R-RULE-17) and any way to undo an applied suggestion (R-RULE-16).
+- **Use case:** members can correct the bot and take back a change they regret, and nothing is ever learned or changed without their click.
+- **Steps taken:**
+  - Tests first (`LifecycleTests`): new reason recorded and changes nothing; mute suggestion undone exactly once, with a keyword changed meanwhile surviving and an audit row; hourly limit and the "not important" suggestion (here an important channel) undone to the exact earlier profile — 3 failed. My first version of the last test assumed the wrong suggestion; corrected to compare the whole profile.
+  - Flyway **V12** (reason constraint, `feedback.undo`). `FeedbackService`: `WRONG_CLASSIFICATION` ("Wrong kind or urgency"); each suggestion carries its reverse as data, stored on apply; `undo()` applies it to current settings, clears it, audits. Discord: **Undo** button on the *Done* reply; web: `undo-feedback` endpoint and **Undo** button (bundle `index-C7-c5wgU.js`).
+  - Docs: chapters 02 (§2.12, DEV-15), 04, 05, 06, 08, 10; change log (+ V12); live cases F-16, F-17, W-26 (checklist 240 → 243); test counts 474 → 477.
+- **Output:** *Done: Mute the topic **api**…* → **Undo** → *Undone: Unmuted the topic **api** and watch it again.*; a second Undo: *Nothing to undo.*
+- **Scenarios covered:** R-RULE-15 (per member), 16 (undo, per member and server), 17 (new reason; already knew / too many unchanged), 18 (unchanged guards).
+- **Verification:** clean build `./mvnw clean test` → **477 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** the web undo path (no automated test possible in the current web test setup) and live Discord/web (F-16, F-17, W-26).
+- **Pros / cons / limits:** exact, targeted undo; suggestions applied before this change can't be undone; the new reason doesn't capture the right kind.
+- **Status:** committed `d578a96` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-16, F-17, W-26 and R-RULE-15…18.

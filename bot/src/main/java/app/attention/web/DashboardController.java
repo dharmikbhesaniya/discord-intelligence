@@ -158,6 +158,12 @@ class DashboardController {
 		return members.submitFeedback(session, guild(guildId), decisionId, body);
 	}
 
+	@PostMapping("/servers/{guildId}/member/inbox/{decisionId}/undo-feedback")
+	MessageResponse undoFeedback(@PathVariable String guildId, @PathVariable String decisionId, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		return new MessageResponse(members.undoFeedbackSuggestion(session, guild(guildId), decisionId));
+	}
+
 	@PostMapping("/servers/{guildId}/member/inbox/{decisionId}/apply-feedback")
 	MessageResponse applyFeedback(
 			@PathVariable String guildId,

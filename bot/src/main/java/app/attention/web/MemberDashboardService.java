@@ -343,6 +343,14 @@ class MemberDashboardService {
 		return feedback.apply(decision, parseFeedbackReason(req.reason())).orElse("No setting change was needed.");
 	}
 
+	/** DEV-15: take back the suggestion applied for this notification. */
+	String undoFeedbackSuggestion(WebSession session, long guildId, String rawDecisionId) {
+		guard.requireMember(guildId, session.userId());
+		enrollments.requireEnrolled(guildId, session.userId());
+		DecisionView decision = requireOwnedDecision(guildId, session.userId(), rawDecisionId);
+		return feedback.undo(decision).map(u -> "Undone: " + u + ".").orElse("Nothing to undo.");
+	}
+
 	private DecisionView requireOwnedDecision(long guildId, long userId, String rawDecisionId) {
 		UUID decisionId;
 		try {

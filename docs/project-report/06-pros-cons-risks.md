@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 474 automated tests on a real database; contract cross-checked in two languages; 240-case manual plan |
+| **Well tested** | 477 automated tests on a real database; contract cross-checked in two languages; 243-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [240 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [243 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 240 live scenarios (including the AI cases A-01…A-24 if AI will be used);
+- run the 243 live scenarios (including the AI cases A-01…A-24 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -136,3 +136,6 @@ Per-kind thresholds and recalibration were not done: DEV-13 allows them only wit
 
 ## DEV-14 remaining limitations
 Conflicts are found by shared parts, not by analysing which messages could really match both (e.g. "staging" and "staging & down" overlap; a rule on *#qa* and one with no channel overlap too). Warnings don't block saving, and nothing warns about two rules that merely repeat each other's effect (two *notify* rules). Negative phrases and rule priority are left for after the owner approves a spec, as DEV-14 asks.
+
+## DEV-15 remaining limitations
+Undo covers the latest applied suggestion per notification; it can't undo a suggestion applied before this change (no stored reverse). *Wrong kind or urgency* doesn't ask which kind was right; it's a count for tuning, and nothing adjusts the rules automatically (by design). The web undo path has no automated test.
