@@ -1053,4 +1053,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - locale review: English only by choice.
 - **Verification:** clean build `./mvnw clean test` → **590 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** faster, explicit setup and better screen-reader support. English only; no automated accessibility test.
-- **Status:** not committed. Open: live U-96, W-35.
+- **Status:** committed `588652b` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-96, W-35.
