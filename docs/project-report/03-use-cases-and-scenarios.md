@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 252 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 254 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -277,3 +277,8 @@ A private thread inside a public team channel should not be collected when the a
 - **Situation:** an outage with `@everyone` is posted while nobody in the server has opted in, so the bot keeps only its metadata. Then members opt in and the catch-up sweeper runs.
 - **Output:** no decision, DM or inbox item about that message; the next outage is handled normally.
 - **Evidence:** `MessageLifecycleTests.aMessageJournaledWithoutTextIsNeverDecidedLater_DEV21` (failed first with 4 decisions); live L-13.
+
+## UC-44 — Changing your mind while an alert is on its way (DEV-22)
+- **Situation:** a DM for a member's always-notify keyword is queued; before it leaves, the member switches to **Digest only**.
+- **Output:** no DM; the item is in their next digest, and **Why?** says the delivery mode deferred it. A critical outage queued at the same time still arrives.
+- **Evidence:** `MemberControlTests.switchingToDigestOnlyMovesAQueuedDmToTheDigest_DEV22` (failed first: the DM was sent), `currentModeStillLetsImportantAndCriticalDmsThrough_DEV22`, `pauseAndForgetInOneServerLeaveTheOtherAlone_DEV22`, `aMemberWhoLeftGetsNothingUntilTheyOptInAgain_DEV22`; live U-94, U-95.

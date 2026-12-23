@@ -261,6 +261,8 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | U-91 | A posts M-CRIT here | one **DM** that names this server; S2's settings play no part | |
 | U-92 | B runs `/attention pause` in S2; A posts M-CRIT `#…` here | **DM**: pausing one server doesn't pause the other. Resume S2 afterwards | |
 | U-93 | B runs `/attention forget` in S2; A posts M-CRIT `#…` here | **DM**; `/attention profile` here is unchanged | |
+| U-94 | B has an always-notify keyword (e.g. `kraken`), mode **Everything**; A will post twice within 5 s | A posts M-CRIT `#94a`, then at once `kraken deploy moved to 5pm` (B's second DM waits for the 5-second gap); B switches to **Digest only** within those 5 s | B gets the outage DM; the `kraken` item is **not** DMed, it appears in B's next digest; **Why?** in the inbox says the delivery mode deferred it (DEV-22) | |
+| U-95 | B is opted in on two servers S1 and S2 | B runs `/attention pause` in S1; A posts M-CRIT in both servers | DM only from **S2**; after `/attention resume` in S1, the next M-CRIT in S1 is DMed; `/attention forget` in S1 leaves B's S2 settings and inbox untouched (DEV-22) | |
 
 ---
 
