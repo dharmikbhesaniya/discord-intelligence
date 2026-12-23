@@ -1215,4 +1215,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Pros / cons / limits:**
   - Pros: one place each for these values and query parts.
   - Cons: a query is now spread over a few constants, so you read the constants to see the full SQL. A shared constant must carry its own spaces at the join; don't use a text block for a piece that starts with a space.
-- **Status:** committed on `feature/capability-improvements`; not merged into `main` or pushed yet.
+- **Status:** committed `2351c08` on `feature/capability-improvements`; not merged into `main` or pushed yet.
