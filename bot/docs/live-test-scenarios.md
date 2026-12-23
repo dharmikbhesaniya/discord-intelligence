@@ -283,6 +283,7 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | R-13 | right-click M-CALM → **Apps → Alert me like this** | — | the form is prefilled with *Treat as important*, not *Notify me right away*: the example isn't an incident or security alert | |
 | R-14 | right-click a message inside a **thread** of #general → **Alert me like this** | — | the channel in the form is **#general**: a thread counts as its parent | |
 | R-15 | **Describe in words…**, wait 16 minutes, then click **Save** | — | *This draft expired. Run `/attention rules` again.* Nothing is saved | |
+| R-16 | B has R-06's *never* rule on `staging` | **Describe in words…**: `alert me right away when "staging" is down`; **Save**; then **Add a rule** with exactly R-06's rule again | the draft and the save reply show *⚠️ Your rule “staging” (never notify me) … never wins*; the repeated rule is refused: *You already have this rule* (DEV-14) | |
 
 ---
 
@@ -383,6 +384,7 @@ Needs `DISCORD_CLIENT_SECRET` in `bot/.env` and the redirect URL (`WEB_REDIRECT_
 | W-22 | B signed in | in the browser's developer tools copy the `ATTN_SESSION` cookie value; **Sign out**; put the copied value back as `ATTN_SESSION` and reload | still signed out: the API answers *sign in*. The server ended the session, so a copied cookie is useless (DEV-05) | |
 | W-23 | A (Manage Server) has Server settings open | another admin removes A's Manage Server in Discord; A changes a setting and saves | refused (403), nothing saved (DEV-05) | |
 | W-24 | B opted in | Message Kinds → click a ready-made kind (e.g. *Internships*); click it again from another tab | it appears as one of B's own kinds, ticked; `/attention events` shows it; the second add is refused (already have it) (DEV-11) | |
+| W-25 | B opted in, with a *never* rule on `staging` | Rules → **Draft Rule** with `alert me right away when "staging" is down`, then **Save Rule**; then save the *never* rule again | a warning notice naming the *never* rule on draft and on save; saving the same rule twice is refused (DEV-14) | |
 
 ## 9. Understanding and conversation context
 

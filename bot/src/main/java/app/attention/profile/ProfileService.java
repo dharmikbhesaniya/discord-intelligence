@@ -118,6 +118,15 @@ public class ProfileService {
 		if (existing >= CustomRule.MAX_PER_MEMBER) {
 			throw new UserError("You can have at most " + CustomRule.MAX_PER_MEMBER + " rules. Delete one first.");
 		}
+		// DEV-14: the same rule twice is refused rather than stored again.
+		Set<Long> channelIds = channels.stream().map(ChannelChoice::id).collect(java.util.stream.Collectors.toSet());
+		CustomRule candidate = new CustomRule(null, rule.name(), phrases, rule.allPhrases(), rule.topics(), rule.eventTypes(), channelIds,
+				rule.action());
+		for (CustomRule r : rules(guildId, userId)) {
+			if (sameRule(r, candidate)) {
+				throw new UserError("You already have this rule: " + r.describe() + ".");
+			}
+		}
 		Map<String, Object> condition = new java.util.LinkedHashMap<>();
 		condition.put("name", rule.name().strip());
 		condition.put("phrases", phrases);
@@ -136,6 +145,65 @@ public class ProfileService {
 				"topics", rule.topics().size(), "event_types", rule.eventTypes().size(), "channels", channels.size()));
 		return new CustomRule(id, rule.name().strip(), phrases, rule.allPhrases(), rule.topics(), rule.eventTypes(),
 				new LinkedHashSet<>(channels.stream().map(ChannelChoice::id).toList()), rule.action());
+	}
+
+	/**
+	 * DEV-14: what would silently overrule this rule, or be silenced by it, as plain warnings (empty = none). Only things
+	 * that share something specific with the rule count: a word, topic, kind or channel, with no part where both are set
+	 * and differ. A "never" rule meeting a "notify"/"important" rule; a muted topic or ignored channel meeting a rule that
+	 * wants alerts; a "never" rule meeting an always-notify keyword. Watching a topic is not an override.
+	 */
+	public List<String> conflicts(long guildId, long userId, CustomRule rule, Set<Long> channelIds) {
+		Profile p = profile(guildId, userId);
+		CustomRule mine = new CustomRule(null, rule.name(), Keywords.parse(String.join(",", rule.phrases())), rule.allPhrases(), rule.topics(),
+				rule.eventTypes(), channelIds, rule.action());
+		boolean never = mine.action() == CustomRule.Action.NEVER;
+		List<String> out = new java.util.ArrayList<>();
+		for (CustomRule r : p.rules()) {
+			boolean otherNever = r.action() == CustomRule.Action.NEVER;
+			if (never == otherNever || !overlap(mine, r)) {
+				continue;
+			}
+			out.add(otherNever
+					? "⚠️ Your rule “" + r.name() + "” (never notify me) covers some of the same messages, and *never* wins: those won't reach you."
+					: "⚠️ This *never* rule will silence your rule “" + r.name() + "” (" + r.action().label + ") for messages that match both.");
+		}
+		if (!never) {
+			mine.topics().stream().filter(p.mutedTopics()::contains).sorted()
+					.forEach(t -> out.add("⚠️ You muted the topic **" + t + "**; a muted topic wins, so this rule won't fire for it."));
+			channelIds.stream().filter(id -> p.channels().get(id) == Profile.ChannelLevel.IGNORE).sorted()
+					.forEach(id -> out.add("⚠️ You marked <#" + id + "> as ignored; ignored channels win, so this rule won't fire there."));
+		}
+		else {
+			mine.phrases().stream().filter(w -> p.alwaysKeywords().stream().anyMatch(a -> a.equalsIgnoreCase(w)))
+					.forEach(w -> out.add("⚠️ This *never* rule will silence your always-notify keyword “" + w + "” for messages that match both."));
+		}
+		return out;
+	}
+
+	/** DEV-14: both rules can match the same message: they share a specific part and no part is set on both but different. */
+	private static boolean overlap(CustomRule a, CustomRule b) {
+		Set<String> pa = lower(a.phrases()), pb = lower(b.phrases());
+		boolean shares = intersects(pa, pb) || intersects(a.topics(), b.topics()) || intersects(a.eventTypes(), b.eventTypes())
+				|| intersects(a.channels(), b.channels());
+		boolean clash = (!pa.isEmpty() && !pb.isEmpty() && !intersects(pa, pb))
+				|| (!a.topics().isEmpty() && !b.topics().isEmpty() && !intersects(a.topics(), b.topics()))
+				|| (!a.eventTypes().isEmpty() && !b.eventTypes().isEmpty() && !intersects(a.eventTypes(), b.eventTypes()))
+				|| (!a.channels().isEmpty() && !b.channels().isEmpty() && !intersects(a.channels(), b.channels()));
+		return shares && !clash;
+	}
+
+	private static boolean sameRule(CustomRule a, CustomRule b) {
+		return lower(a.phrases()).equals(lower(b.phrases())) && a.allPhrases() == b.allPhrases() && a.topics().equals(b.topics())
+				&& a.eventTypes().equals(b.eventTypes()) && a.channels().equals(b.channels()) && a.action() == b.action();
+	}
+
+	private static Set<String> lower(java.util.Collection<String> words) {
+		return words.stream().map(w -> w.strip().toLowerCase(java.util.Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
+	}
+
+	private static <T> boolean intersects(Set<T> a, Set<T> b) {
+		return a.stream().anyMatch(b::contains);
 	}
 
 	@Transactional

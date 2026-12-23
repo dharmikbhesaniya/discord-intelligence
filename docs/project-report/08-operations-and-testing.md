@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 470 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 474 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (238 cases, incl. AI cases A-01…A-24 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (240 cases, incl. AI cases A-01…A-24 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -99,3 +99,6 @@ Automated part done 2026-12-23 (457 passing, clean build). Live: I-18 and I-19 i
 
 ## DEV-13 test gate
 Done 2026-12-23: 51 contract cases in Java and Python; clean build 470 passing. R-RULE-01 is harness-assisted; R-RULE-02…08 map to existing live cases (U-15, U-31, U-55, U-56, U-70, U-71, L-06, L-08).
+
+## DEV-14 test gate
+Automated part done 2026-12-23 (474 passing, clean build). Live: R-16 and W-25 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-RULE-09…14.

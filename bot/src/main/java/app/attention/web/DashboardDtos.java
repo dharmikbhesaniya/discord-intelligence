@@ -53,7 +53,9 @@ final class DashboardDtos {
 			List<String> channelIds,
 			String action,
 			String description,
-			boolean aiDrafted) {
+			boolean aiDrafted,
+			/** DEV-14: what would silently overrule this rule, or be silenced by it; empty when nothing. */
+			List<String> warnings) {
 	}
 
 	record EnrollmentDto(

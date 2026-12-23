@@ -1019,10 +1019,11 @@ export function MemberWorkspace({
                         setRuleChannels(draft.channelIds);
                         setRuleAction(draft.action);
                         onNotify(
-                          'info',
-                          draft.aiDrafted
+                          draft.warnings?.length ? 'warning' : 'info',
+                          (draft.aiDrafted
                             ? 'Drafted with AI help and filled in below. Check it, then click Save Rule.'
-                            : 'Draft rule populated below. Review and click Save Rule.',
+                            : 'Draft rule populated below. Review and click Save Rule.') +
+                            (draft.warnings?.length ? ' ' + draft.warnings.join(' ') : ''),
                         );
                       })
                     }
@@ -1169,7 +1170,7 @@ export function MemberWorkspace({
                           .split(',')
                           .map((s) => s.trim())
                           .filter(Boolean);
-                        await api.addRule(guildId, {
+                        const saved = await api.addRule(guildId, {
                           name: ruleName,
                           phrases,
                           allPhrases: ruleAllPhrases,
@@ -1184,7 +1185,10 @@ export function MemberWorkspace({
                         setRuleTopics([]);
                         setRuleEvents([]);
                         setRuleChannels([]);
-                        onNotify('success', 'Custom rule saved.');
+                        onNotify(
+                          saved.warnings?.length ? 'warning' : 'success',
+                          'Custom rule saved.' + (saved.warnings?.length ? ' ' + saved.warnings.join(' ') : ''),
+                        );
                         await loadWorkspace();
                       })
                     }

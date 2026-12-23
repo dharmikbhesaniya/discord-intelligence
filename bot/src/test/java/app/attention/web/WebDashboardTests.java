@@ -117,6 +117,33 @@ class WebDashboardTests {
 		ownerCanManage = true;
 	}
 
+	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
+	@Test
+	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		Cookie session = oauthSession(MEMBER_ID, List.of());
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk());
+		String never = """
+				{"name":"staging","phrases":["staging"],"allPhrases":false,"topics":[],"eventTypes":[],"channelIds":[],"action":"NEVER"}""";
+		mvc.perform(post("/api/servers/{g}/member/rules", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON).content(never))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.warnings").isEmpty());
+		mvc.perform(post("/api/servers/{g}/member/rules", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON).content(never))
+				.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/servers/{g}/member/rules/propose", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"description":"alert me right away when \\"staging\\" is down"}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.warnings[0]").value(org.hamcrest.Matchers.containsString("never")));
+	}
+
 	/** DEV-11: the dashboard offers the ready-made kinds and adds one in a click. */
 	@Test
 	void memberAddsAReadyMadeKind_DEV11() throws Exception {

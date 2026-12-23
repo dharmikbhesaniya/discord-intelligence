@@ -257,7 +257,8 @@ class MemberDashboardService {
 				req.topics() == null ? Set.of() : new LinkedHashSet<>(req.topics()),
 				req.eventTypes() == null ? Set.of() : new LinkedHashSet<>(req.eventTypes()),
 				channelIds, parseRuleAction(req.action()));
-		return toRuleDto(profiles.addRule(guildId, session.userId(), draft, channels));
+		List<String> warnings = profiles.conflicts(guildId, session.userId(), draft, channelIds);           // DEV-14
+		return toRuleDto(profiles.addRule(guildId, session.userId(), draft, channels), false, warnings);
 	}
 
 	CustomRuleDto proposeRule(WebSession session, long guildId, ProposeRuleRequest req) {
@@ -276,8 +277,9 @@ class MemberDashboardService {
 		CustomRule draft = drafted.rule();
 		Set<Long> allowed = new LinkedHashSet<>();
 		draft.channels().stream().filter(member.visibleChannelIds()::contains).forEach(allowed::add);
-		return toRuleDto(new CustomRule(null, draft.name(), draft.phrases(), draft.allPhrases(),
-				draft.topics(), draft.eventTypes(), allowed, draft.action()), drafted.byAi());
+		CustomRule proposed = new CustomRule(null, draft.name(), draft.phrases(), draft.allPhrases(), draft.topics(), draft.eventTypes(),
+				allowed, draft.action());
+		return toRuleDto(proposed, drafted.byAi(), profiles.conflicts(guildId, session.userId(), proposed, allowed));   // DEV-14
 	}
 
 	void removeRule(WebSession session, long guildId, String rawRuleId) {
@@ -395,9 +397,13 @@ class MemberDashboardService {
 	}
 
 	private static CustomRuleDto toRuleDto(CustomRule r, boolean aiDrafted) {
+		return toRuleDto(r, aiDrafted, List.of());
+	}
+
+	private static CustomRuleDto toRuleDto(CustomRule r, boolean aiDrafted, List<String> warnings) {
 		return new CustomRuleDto(r.id() == null ? null : r.id().toString(), r.name(), r.phrases(), r.allPhrases(),
 				List.copyOf(r.topics()), List.copyOf(r.eventTypes()),
-				r.channels().stream().map(String::valueOf).sorted().toList(), r.action().name(), r.describe(), aiDrafted);
+				r.channels().stream().map(String::valueOf).sorted().toList(), r.action().name(), r.describe(), aiDrafted, warnings);
 	}
 
 	private static List<OptionDto> eventTypeOptions() {
