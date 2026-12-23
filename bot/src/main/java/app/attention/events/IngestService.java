@@ -86,7 +86,9 @@ public class IngestService {
 		boolean enabled = policy.map(GuildPolicy::intelligenceEnabled).orElse(false);
 		long channelId = m.channelId();
 		String origin = m.origin().name();
-		boolean reads = policy.map(p -> p.readsSource(channelId, privateChannel, origin)).orElse(false);
+		// Age-restricted (NSFW) channels: not read at all unless the server's admin turned them on.
+		boolean ageBlocked = m.extras().ageRestricted() && !policy.map(p -> p.sources().ageRestricted()).orElse(false);
+		boolean reads = !ageBlocked && policy.map(p -> p.readsSource(channelId, privateChannel, origin)).orElse(false);
 		long members = enabled && reads ? optedIn.countOptedIn(m.guildId()) : 0;
 		IngestGate.Verdict verdict = IngestGate.check(m,
 				new IngestGate.Context(enabled, ch -> reads, botCanViewSource, members, allowedWebhooks));

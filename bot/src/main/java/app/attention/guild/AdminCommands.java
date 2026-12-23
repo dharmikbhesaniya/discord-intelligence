@@ -161,13 +161,14 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 			case "dm" -> guilds.setAllowDm(guildId, actor, version, !current.allowDm());
 			case "scope" -> guilds.setAllChannels(guildId, actor, version, !current.allChannels());
 			case "private" -> guilds.setExcludePrivate(guildId, actor, version, !current.excludePrivate());
-			case "src-embeds", "src-files", "src-tags", "src-events" -> {               // DEV-27
+			case "src-embeds", "src-files", "src-tags", "src-events", "src-age" -> {       // DEV-27, age-restricted channels
 				GuildPolicy.Sources s = current.sources();
 				yield guilds.setSources(guildId, actor, version, switch (id.action()) {
-					case "src-embeds" -> new GuildPolicy.Sources(!s.embeds(), s.attachmentNames(), s.forumTags(), s.scheduledEvents());
-					case "src-files" -> new GuildPolicy.Sources(s.embeds(), !s.attachmentNames(), s.forumTags(), s.scheduledEvents());
-					case "src-tags" -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), !s.forumTags(), s.scheduledEvents());
-					default -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), s.forumTags(), !s.scheduledEvents());
+					case "src-embeds" -> new GuildPolicy.Sources(!s.embeds(), s.attachmentNames(), s.forumTags(), s.scheduledEvents(), s.ageRestricted());
+					case "src-files" -> new GuildPolicy.Sources(s.embeds(), !s.attachmentNames(), s.forumTags(), s.scheduledEvents(), s.ageRestricted());
+					case "src-tags" -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), !s.forumTags(), s.scheduledEvents(), s.ageRestricted());
+					case "src-events" -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), s.forumTags(), !s.scheduledEvents(), s.ageRestricted());
+					default -> new GuildPolicy.Sources(s.embeds(), s.attachmentNames(), s.forumTags(), s.scheduledEvents(), !s.ageRestricted());
 				});
 			}
 			case "retention" -> {
@@ -285,8 +286,9 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 	/** DEV-27: which optional message sources the bot reads here (each off until an admin turns it on). */
 	static String sourcesSummary(GuildPolicy p) {
 		GuildPolicy.Sources s = p.sources();
-		return "embed text **%s** · attachment names **%s** · forum tags **%s** · scheduled events **%s**".formatted(
-				onOff(s.embeds()), onOff(s.attachmentNames()), onOff(s.forumTags()), onOff(s.scheduledEvents()));
+		return "embed text **%s** · attachment names **%s** · forum tags **%s** · scheduled events **%s** · age-restricted channels **%s**"
+				.formatted(onOff(s.embeds()), onOff(s.attachmentNames()), onOff(s.forumTags()), onOff(s.scheduledEvents()),
+						onOff(s.ageRestricted()));
 	}
 
 	private static String onOff(boolean b) {
@@ -334,7 +336,8 @@ class AdminCommands implements SlashCommandHandler, ComponentHandler {
 		}
 		GuildPolicy.Sources s = p.sources();
 		List<Button> sources = List.of(source("src-embeds", v, "Embed text", s.embeds()), source("src-files", v, "Attachment names", s.attachmentNames()),
-				source("src-tags", v, "Forum tags", s.forumTags()), source("src-events", v, "Scheduled events", s.scheduledEvents()));
+				source("src-tags", v, "Forum tags", s.forumTags()), source("src-events", v, "Scheduled events", s.scheduledEvents()),
+				source("src-age", v, "Age-restricted", s.ageRestricted()));
 		return List.of(ActionRow.of(buttons), ActionRow.of(scope), ActionRow.of(channels), ActionRow.of(sources));
 	}
 

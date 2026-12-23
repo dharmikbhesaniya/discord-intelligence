@@ -108,6 +108,7 @@ export function MemberWorkspace({
   const [timezone, setTimezone] = useState('UTC');
   const [hourlyCap, setHourlyCap] = useState('6');
   const [alsoDmOnMention, setAlsoDmOnMention] = useState(false);
+  const [ageRestrictedOptIn, setAgeRestrictedOptIn] = useState(false);
 
   // Inbox state
   const [inboxPage, setInboxPage] = useState(0);
@@ -153,6 +154,7 @@ export function MemberWorkspace({
       setTimezone(data.enrollment.timezone || 'UTC');
       setHourlyCap(String(data.enrollment.hourlyCap || 6));
       setAlsoDmOnMention(!data.enrollment.skipNativePings);
+      setAgeRestrictedOptIn(data.enrollment.ageRestrictedOptIn);
       setObTopics(data.profile.topics.length > 0 ? data.profile.topics : data.builtInTopics.slice(0, 2));
       setObEvents(
         data.profile.eventTypes.length > 0
@@ -1431,6 +1433,7 @@ export function MemberWorkspace({
                         timezone,
                         hourlyCap,
                         skipNativePings: !alsoDmOnMention,
+                        ageRestrictedOptIn,
                       }, seen.current.enrollment);
                       onNotify('success', 'Notification schedule saved.');
                       await loadWorkspace();
@@ -1446,6 +1449,12 @@ export function MemberWorkspace({
                 description="Off (default): Discord's own mention ping is enough, so the bot doesn't DM you again. On: the bot DMs you too, under your usual settings. Saved with Save Schedule."
                 checked={alsoDmOnMention}
                 onChange={setAlsoDmOnMention}
+              />
+              <SwitchRow
+                label="Include age-restricted (NSFW) channels"
+                description="Off (default): you're never alerted about age-restricted channels, even ones you can open. On: you are, if this server's admins allow them. Saved with Save Schedule."
+                checked={ageRestrictedOptIn}
+                onChange={setAgeRestrictedOptIn}
               />
 
               <div className="grid-2">

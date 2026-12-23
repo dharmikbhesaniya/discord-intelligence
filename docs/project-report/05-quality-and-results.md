@@ -4,7 +4,7 @@ All numbers are from real runs. The date of each measurement is given.
 
 ## 5.1 Automated tests (2026-12-17)
 
-- **593 tests, 0 failures, 1 skipped** (2026-12-23, after the mention-DM setting, clean build; 590 after DEV-31; 586 after DEV-30; 584 after DEV-29; 579 after DEV-28; 572 after DEV-27; 560 after DEV-26; 552 after DEV-25; 546 after DEV-24; 545 after DEV-23; 518 after DEV-22; 514 after DEV-21; 509 after DEV-20; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
+- **596 tests, 0 failures, 1 skipped** (2026-12-23, after the age-restricted opt-in, clean build; 593 after the mention-DM setting; 590 after DEV-31; 586 after DEV-30; 584 after DEV-29; 579 after DEV-28; 572 after DEV-27; 560 after DEV-26; 552 after DEV-25; 546 after DEV-24; 545 after DEV-23; 518 after DEV-22; 514 after DEV-21; 509 after DEV-20; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
 - **AI roles (P69):** Jev decides, Claude or ChatGPT writes. New or reworked tests: `AiHelpTests` (19, pipeline with a scripted Jev and writer: consent, second opinion, meaning match and its limits, one Jev call per message, no call for short or caught-up messages, redacted labels, five close-call cases, drafts, summaries, ChatGPT as writer, an AI outage), `CloseCallTableTests` (5), `JevModelTests` (10, against a local fake Jev: only the needed questions, yes/no answers, partial answers, close calls, tokens), `OpenAiGatewayTests` (5, against a local fake OpenAI server: request shape, tokens, cut-off/refused/empty answers, HTTP errors, timeout), `ModelGateTests` (5, daily ceilings, token counts, a used-up ceiling never sticks the breaker, unexpected errors never escape), `ModelPropertiesTests` (5), `WriterAnswerTests` (4), `CloseCallExplanationTests` (2), `AiNoticeTests` (1). `AiHelpTests` has 20 and `OpenAiGatewayTests` 7 after the review (a stalled answer body times out; a bad base URL is "unavailable", not a crash; a meaning match is credited to Jev in **Why?**). No test calls a real service. **Accuracy, latency and cost with real Jev, Claude or ChatGPT are not measured yet** (no keys).
 - **AI help (P68, as first built; reworked in P69 above):** 18 new tests: 7 answer-checking tests and 11 pipeline tests with a scripted Claude: consent, second opinion, invalid answers, meaning match (and its confidence and access limits), AI rule drafts and their fallback, summaries (cleaned, written once, never for shared alerts), and an AI outage. No test calls the real service. **Accuracy with real Claude is not measured yet** (needs a key; see §5.3).
 - **Database:** the tests run on a real PostgreSQL database (Testcontainers). Only Discord is replaced, at the edges.
@@ -79,7 +79,7 @@ Details: [benchmark report](../../bot/docs/benchmark-report.md).
 | Errors / warnings in logs | none |
 | Prometheus | scraping; 8 rules loaded; none firing |
 
-Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 309 manual scenarios (including the AI cases A-01…A-29), own rules, server topics and sharing.
+Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 310 manual scenarios (including the AI cases A-01…A-29), own rules, server topics and sharing.
 
 ## 5.6 Security checks (2026-12-06)
 
@@ -288,3 +288,13 @@ Clean build: **590 tests, 0 failures, 1 skipped**; web build OK; `check_contract
 - `WebDashboardTests.theNativePingChoiceIsShownAndSaved` checks it's shown, saved and stored.
 
 Clean build: **593 tests, 0 failures, 1 skipped**; web build OK; `check_contracts.py` → ALL CHECKS PASSED. Not run on Discord (U-102).
+
+## Age-restricted opt-in verification — 2026-12-23
+`AgeRestrictedTests` (3, end to end):
+- with the server off, nothing is stored;
+- with the server on, a member who isn't opted in is never considered, and once they opt in they get the DM;
+- opting out cancels a queued DM (`AGE_RESTRICTED`) and hides the inbox item, which also stays hidden when the server turns it off.
+
+Three mutations are caught: removing the ingest check, the candidate check, or the send-time check each makes a test fail. The admin, member and web tests are extended. An older client's admin save without the new field still works (caught and fixed during this change: it returned 400 at first).
+
+Clean build: **596 tests, 0 failures, 1 skipped**; web build OK; `ModularityTests` pass; `check_contracts.py` → ALL CHECKS PASSED. Not run on Discord (P-67, S-29).

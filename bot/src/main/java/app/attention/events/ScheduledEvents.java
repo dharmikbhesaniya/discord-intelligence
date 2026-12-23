@@ -18,7 +18,12 @@ public final class ScheduledEvents {
 	private ScheduledEvents() {
 	}
 
-	public record Info(long guildId, long eventId, long channelId, long creatorId, String name, String description, OffsetDateTime start) {
+	public record Info(long guildId, long eventId, long channelId, long creatorId, String name, String description, OffsetDateTime start,
+			boolean ageRestricted) {
+
+		public Info(long guildId, long eventId, long channelId, long creatorId, String name, String description, OffsetDateTime start) {
+			this(guildId, eventId, channelId, creatorId, name, description, start, false);
+		}
 	}
 
 	public static IncomingMessage created(Info e) {
@@ -51,6 +56,6 @@ public final class ScheduledEvents {
 	private static IncomingMessage item(Info e, String text, OffsetDateTime editedAt) {
 		return new IncomingMessage(e.guildId(), e.channelId(), null, e.eventId(), e.creatorId(), false, null, false,
 				OffsetDateTime.now(ZoneOffset.UTC), editedAt, text, List.of(), List.of(), false, null, 0, 0, 0,
-				IncomingMessage.Origin.SCHEDULED_EVENT, IncomingMessage.Extras.NONE);
+				IncomingMessage.Origin.SCHEDULED_EVENT, new IncomingMessage.Extras(List.of(), List.of(), List.of(), e.ageRestricted()));
 	}
 }

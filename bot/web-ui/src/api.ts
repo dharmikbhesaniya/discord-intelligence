@@ -222,6 +222,7 @@ export const api = {
       timezone: string;
       hourlyCap: string;
       skipNativePings?: boolean;
+      ageRestrictedOptIn?: boolean;
     },
     previous?: Enrollment | null
   ) =>

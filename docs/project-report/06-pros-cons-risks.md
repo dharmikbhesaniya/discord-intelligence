@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 593 automated tests on a real database; contract cross-checked in two languages; 309-case manual plan |
+| **Well tested** | 596 automated tests on a real database; contract cross-checked in two languages; 310-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [309 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [310 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 309 live scenarios (including the AI cases A-01…A-29 if AI will be used);
+- run the 310 live scenarios (including the AI cases A-01…A-29 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -236,4 +236,4 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - ~~**No control for "skip a second notification when Discord already pings me".**~~ Resolved the same day: members can now choose **Also DM me when I'm @mentioned** (live cases F-24, U-102). The default is unchanged (skip).
 
 ## Found in the permission-coverage review (2026-12-23)
-- **Age-restricted (NSFW) channels are treated like any channel the member can view.** A member who can view one gets DMs with a preview of its text, outside Discord's age gate. Owner decision: exclude them, or make them opt-in (live case P-67 records today's behaviour).
+- ~~**Age-restricted (NSFW) channels are treated like any channel the member can view.**~~ Resolved the same day (owner's choice): excluded by default; the bot reads them only if a server admin turns them on, and a member hears about them only if they turned them on too (live cases P-67, S-29).

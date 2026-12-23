@@ -350,6 +350,9 @@ class MemberDashboardService {
 		if (req.skipNativePings() != null) {
 			enrollments.setSkipNativePings(guildId, session.userId(), req.skipNativePings());
 		}
+		if (req.ageRestrictedOptIn() != null) {
+			enrollments.setAgeRestrictedOptIn(guildId, session.userId(), req.ageRestrictedOptIn());
+		}
 		return toEnrollmentDto(enrollments.find(guildId, session.userId()).orElse(null));
 	}
 
@@ -622,7 +625,7 @@ class MemberDashboardService {
 				e.digestTime().toString(), e.timezone(),
 				e.quietStart() == null ? "" : e.quietStart().toString(),
 				e.quietEnd() == null ? "" : e.quietEnd().toString(),
-				e.hourlyCap(), e.dmAvailable(), e.skipNativePings());
+				e.hourlyCap(), e.dmAvailable(), e.skipNativePings(), e.ageRestrictedOptIn());
 	}
 
 	private static ProfileDto toProfileDto(Profile p) {

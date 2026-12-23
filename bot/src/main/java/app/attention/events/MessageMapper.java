@@ -59,7 +59,13 @@ final class MessageMapper {
 				tags = thread.getAppliedTags().stream().map(ForumTag::getName).toList();
 			}
 		}
-		return new IncomingMessage.Extras(embeds, files, tags);
+		return new IncomingMessage.Extras(embeds, files, tags, ageRestricted(msg));
+	}
+
+	/** The channel (a thread: its parent) is age-restricted (NSFW). */
+	static boolean ageRestricted(Message msg) {
+		var channel = msg.getChannel().getType().isThread() ? msg.getChannel().asThreadChannel().getParentChannel() : msg.getChannel();
+		return channel instanceof net.dv8tion.jda.api.entities.channel.attribute.IAgeRestrictedChannel a && a.isNSFW();
 	}
 
 	static String embedText(MessageEmbed e) {

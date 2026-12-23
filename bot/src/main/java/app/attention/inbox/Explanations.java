@@ -57,6 +57,7 @@ final class Explanations {
 			Map.entry("MOVED_TO_DIGEST", "you changed your delivery mode, so it moved to your digest"),
 			Map.entry("SHARE_REVOKED", "the admins stopped sharing that channel's alerts with your role"),
 			Map.entry("ACCESS_REVOKED", "you could no longer open the channel"),
+			Map.entry("AGE_RESTRICTED", "the channel is age-restricted and age-restricted channels are off for you or the server"),
 			Map.entry("DM_CLOSED_EARLIER", "Discord had refused an earlier DM, so the bot waits until you turn DMs back on"));
 
 	/** DEV-23 (R-UI-02): the header says what really happened to the DM, not only what was decided. */

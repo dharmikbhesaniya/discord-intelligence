@@ -15,6 +15,8 @@ public class SwitchableAccess implements MemberAccess {
 	public volatile boolean allowUnknownMembers = false;
 	/** Threads known to be public (DEV-04); every other thread is private or unknown. */
 	public final Set<Long> publicThreads = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	/** Channels marked age-restricted (NSFW) in Discord. */
+	public final Set<Long> ageRestricted = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 	public SwitchableAccess(FixtureGuild fixture) {
 		this.fixture = fixture;
@@ -27,6 +29,7 @@ public class SwitchableAccess implements MemberAccess {
 	public synchronized void reset() {
 		revoked.clear();
 		publicThreads.clear();
+		ageRestricted.clear();
 		allowUnknownMembers = false;
 	}
 
@@ -52,5 +55,10 @@ public class SwitchableAccess implements MemberAccess {
 	@Override
 	public Set<Long> roleIds(long guildId, long userId) {
 		return new HashSet<>(fixture.roleIds(guildId, userId));
+	}
+
+	@Override
+	public java.util.Optional<Boolean> ageRestricted(long guildId, long channelId) {
+		return java.util.Optional.of(ageRestricted.contains(channelId));
 	}
 }

@@ -27,6 +27,11 @@ public interface MemberAccess {
 		return java.util.Optional.empty();
 	}
 
+	/** Whether the channel (a thread: its parent) is age-restricted (NSFW) in Discord. Empty when unknown. */
+	default java.util.Optional<Boolean> ageRestricted(long guildId, long channelId) {
+		return java.util.Optional.empty();
+	}
+
 	/** A channel's name for summaries shown to members who can't open it (shared alerts, P64). */
 	default java.util.Optional<String> channelName(long guildId, long channelId) {
 		return java.util.Optional.empty();
