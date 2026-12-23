@@ -1033,4 +1033,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - An honest, repeatable baseline that shows a real gap the rules leave.
   - No method met the bar.
   - One author, synthetic text, incomplete corpus labels.
-- **Status:** not committed. Open: R7 vendor review; Jev measurement once its key works; a real-data evaluation if the owner wants to pursue embeddings.
+- **Status:** committed `0267eb5` on `feature/capability-improvements`, merged into `main` and pushed. Open: R7 vendor review; Jev measurement once its key works; a real-data evaluation if the owner wants to pursue embeddings.
