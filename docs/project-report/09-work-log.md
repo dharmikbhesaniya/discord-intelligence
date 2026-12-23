@@ -1074,4 +1074,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - **Found:** members can't turn off "skip a second notification when Discord pings" (no control exists); noted in chapter 06.
   - L-15 needs a bot that bulk-deletes.
   - The cases are still not run.
-- **Status:** not committed.
+- **Status:** committed `8ddbd02` on `feature/capability-improvements`, merged into `main` and pushed.
