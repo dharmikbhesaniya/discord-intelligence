@@ -41,6 +41,36 @@ interface EventClusterRepository extends JpaRepository<EventClusterEntity, UUID>
 		Long[] getDeniers();
 	}
 
+	/** The {@link ClusterRow} columns of {@code event_cluster c}. */
+	String CLUSTER_COLUMNS = """
+			select c.cluster_id as "clusterId", c.max_urgency as "maxUrgency", c.state as "state", c.event_type as "eventType",
+			       c.entities as "entities", c.resolved_at as "resolvedAt", c.deniers as "deniers"
+			""";
+
+	/** Clusters with this fingerprint seen within the window. */
+	String FINGERPRINT_WINDOW = """
+			from event_cluster c
+			where c.fingerprint = :fingerprint and c.last_seen >= now() - make_interval(mins => :minutes)
+			order by c.last_seen desc
+			""";
+
+	/**
+	 * Messages of a cluster's conversation within the window (the first report, replies and thread messages), not counting
+	 * this message or anyone who denied the problem.
+	 */
+	String CONVERSATION_WHERE = """
+			where cluster_id = :clusterId and received_at >= now() - make_interval(mins => :minutes) and event_id <> :eventId
+			  and (event_id = cast(:rootId as uuid) or reply_to_message_id is not null or thread_id is not null)
+			  and not exists (select 1 from event_cluster d where d.cluster_id = source_event.cluster_id and source_event.author_id = any(d.deniers))
+			""";
+
+	/** DEV-03 scope: a thread on its own. */
+	String IN_THREAD = " and thread_id = :threadId";
+
+	/** DEV-03 scope: a channel together with the threads started from its messages. */
+	String IN_CHANNEL = " and channel_id = :channelId and (thread_id is null or thread_id in"
+			+ " (select message_id from source_event where channel_id = :channelId and thread_id is null))";
+
 	@Transactional
 	@Query(nativeQuery = true, value = """
 			insert into event_cluster (guild_id, channel_id, thread_id, fingerprint, event_type, state, max_urgency, entities, resolved_at)
@@ -63,34 +93,19 @@ interface EventClusterRepository extends JpaRepository<EventClusterEntity, UUID>
 			@Param("entities") String[] entities, @Param("addDenier") boolean addDenier, @Param("authorId") long authorId,
 			@Param("resolves") boolean resolves, @Param("resolvedAt") OffsetDateTime resolvedAt);
 
-	@Query(nativeQuery = true, value = """
-			select cluster_id as "clusterId", max_urgency as "maxUrgency", state as "state", event_type as "eventType",
-			       entities as "entities", resolved_at as "resolvedAt", deniers as "deniers"
-			from event_cluster where cluster_id = :clusterId for update""")
+	@Query(nativeQuery = true, value = CLUSTER_COLUMNS + "from event_cluster c where c.cluster_id = :clusterId for update")
 	Optional<ClusterRow> lock(@Param("clusterId") UUID clusterId);
 
 	/** The most recent cluster with this fingerprint seen within the window, locked. */
-	@Query(nativeQuery = true, value = """
-			select cluster_id as "clusterId", max_urgency as "maxUrgency", state as "state", event_type as "eventType",
-			       entities as "entities", resolved_at as "resolvedAt", deniers as "deniers"
-			from event_cluster
-			where fingerprint = :fingerprint and last_seen >= now() - make_interval(mins => :minutes)
-			order by last_seen desc limit 1 for update""")
+	@Query(nativeQuery = true, value = CLUSTER_COLUMNS + FINGERPRINT_WINDOW + "limit 1 for update")
 	Optional<ClusterRow> lockLatestByFingerprint(@Param("fingerprint") byte[] fingerprint, @Param("minutes") int minutes);
 
 	/** Up to 20 clusters with this fingerprint seen within the window, most recent first (not locked). */
-	@Query(nativeQuery = true, value = """
-			select cluster_id as "clusterId", max_urgency as "maxUrgency", state as "state", event_type as "eventType",
-			       entities as "entities", resolved_at as "resolvedAt", deniers as "deniers"
-			from event_cluster
-			where fingerprint = :fingerprint and last_seen >= now() - make_interval(mins => :minutes)
-			order by last_seen desc limit 20""")
+	@Query(nativeQuery = true, value = CLUSTER_COLUMNS + FINGERPRINT_WINDOW + "limit 20")
 	List<ClusterRow> recentByFingerprint(@Param("fingerprint") byte[] fingerprint, @Param("minutes") int minutes);
 
 	/** The recent cluster of the message this revision replies to (same server). */
-	@Query(nativeQuery = true, value = """
-			select c.cluster_id as "clusterId", c.max_urgency as "maxUrgency", c.state as "state", c.event_type as "eventType",
-			       c.entities as "entities", c.resolved_at as "resolvedAt", c.deniers as "deniers"
+	@Query(nativeQuery = true, value = CLUSTER_COLUMNS + """
 			from source_event cur
 			join source_event par on par.message_id = cur.reply_to_message_id and par.guild_id = cur.guild_id
 			join event_cluster c on c.cluster_id = par.cluster_id
@@ -99,9 +114,7 @@ interface EventClusterRepository extends JpaRepository<EventClusterEntity, UUID>
 	Optional<ClusterRow> replyCluster(@Param("eventId") UUID eventId, @Param("hours") int hours);
 
 	/** The recent cluster of a thread's starting message (same server, not the message itself). */
-	@Query(nativeQuery = true, value = """
-			select c.cluster_id as "clusterId", c.max_urgency as "maxUrgency", c.state as "state", c.event_type as "eventType",
-			       c.entities as "entities", c.resolved_at as "resolvedAt", c.deniers as "deniers"
+	@Query(nativeQuery = true, value = CLUSTER_COLUMNS + """
 			from source_event par join event_cluster c on c.cluster_id = par.cluster_id
 			where par.message_id = :threadId and par.guild_id = :guildId and par.message_id <> :messageId
 			  and c.last_seen >= now() - make_interval(hours => :hours)
@@ -110,9 +123,7 @@ interface EventClusterRepository extends JpaRepository<EventClusterEntity, UUID>
 			@Param("messageId") long messageId, @Param("hours") int hours);
 
 	/** The first identical message (keyed content hash) posted in another place of the same server within the window. */
-	@Query(nativeQuery = true, value = """
-			select c.cluster_id as "clusterId", c.max_urgency as "maxUrgency", c.state as "state", c.event_type as "eventType",
-			       c.entities as "entities", c.resolved_at as "resolvedAt", c.deniers as "deniers"
+	@Query(nativeQuery = true, value = CLUSTER_COLUMNS + """
 			from source_event cur
 			join source_event par on par.content_hash = cur.content_hash and par.guild_id = cur.guild_id
 			     and par.message_id <> cur.message_id
@@ -142,42 +153,28 @@ interface EventClusterRepository extends JpaRepository<EventClusterEntity, UUID>
 	/** Distinct people in a thread's conversation (first report, replies, thread messages) within the window, deniers excluded. */
 	@Query(nativeQuery = true, value = """
 			select distinct author_id from source_event
-			where cluster_id = :clusterId and received_at >= now() - make_interval(mins => :minutes) and event_id <> :eventId
-			  and (event_id = cast(:rootId as uuid) or reply_to_message_id is not null or thread_id is not null)
-			  and not exists (select 1 from event_cluster d where d.cluster_id = source_event.cluster_id and source_event.author_id = any(d.deniers))
-			  and thread_id = :threadId""")
+			""" + CONVERSATION_WHERE + IN_THREAD)
 	List<Long> threadReporters(@Param("clusterId") UUID clusterId, @Param("minutes") int minutes, @Param("eventId") UUID eventId,
 			@Param("rootId") UUID rootId, @Param("threadId") long threadId);
 
 	/** Like {@link #threadReporters}, for a channel and the threads started from its messages. */
 	@Query(nativeQuery = true, value = """
 			select distinct author_id from source_event
-			where cluster_id = :clusterId and received_at >= now() - make_interval(mins => :minutes) and event_id <> :eventId
-			  and (event_id = cast(:rootId as uuid) or reply_to_message_id is not null or thread_id is not null)
-			  and not exists (select 1 from event_cluster d where d.cluster_id = source_event.cluster_id and source_event.author_id = any(d.deniers))
-			  and channel_id = :channelId and (thread_id is null or thread_id in
-			      (select message_id from source_event where channel_id = :channelId and thread_id is null))""")
+			""" + CONVERSATION_WHERE + IN_CHANNEL)
 	List<Long> channelReporters(@Param("clusterId") UUID clusterId, @Param("minutes") int minutes, @Param("eventId") UUID eventId,
 			@Param("rootId") UUID rootId, @Param("channelId") long channelId);
 
 	/** How many distinct people {@link #threadReporters} counts. */
 	@Query(nativeQuery = true, value = """
 			select count(distinct author_id) from source_event
-			where cluster_id = :clusterId and received_at >= now() - make_interval(mins => :minutes) and event_id <> :eventId
-			  and (event_id = cast(:rootId as uuid) or reply_to_message_id is not null or thread_id is not null)
-			  and not exists (select 1 from event_cluster d where d.cluster_id = source_event.cluster_id and source_event.author_id = any(d.deniers))
-			  and thread_id = :threadId""")
+			""" + CONVERSATION_WHERE + IN_THREAD)
 	long countThreadReporters(@Param("clusterId") UUID clusterId, @Param("minutes") int minutes, @Param("eventId") UUID eventId,
 			@Param("rootId") UUID rootId, @Param("threadId") long threadId);
 
 	/** How many distinct people {@link #channelReporters} counts. */
 	@Query(nativeQuery = true, value = """
 			select count(distinct author_id) from source_event
-			where cluster_id = :clusterId and received_at >= now() - make_interval(mins => :minutes) and event_id <> :eventId
-			  and (event_id = cast(:rootId as uuid) or reply_to_message_id is not null or thread_id is not null)
-			  and not exists (select 1 from event_cluster d where d.cluster_id = source_event.cluster_id and source_event.author_id = any(d.deniers))
-			  and channel_id = :channelId and (thread_id is null or thread_id in
-			      (select message_id from source_event where channel_id = :channelId and thread_id is null))""")
+			""" + CONVERSATION_WHERE + IN_CHANNEL)
 	long countChannelReporters(@Param("clusterId") UUID clusterId, @Param("minutes") int minutes, @Param("eventId") UUID eventId,
 			@Param("rootId") UUID rootId, @Param("channelId") long channelId);
 
@@ -189,8 +186,6 @@ interface EventClusterRepository extends JpaRepository<EventClusterEntity, UUID>
 
 	/** The cluster's first message within a channel and the threads started from its messages. */
 	@Query(nativeQuery = true, value = """
-			select event_id from source_event where cluster_id = :clusterId and channel_id = :channelId and (thread_id is null or thread_id in
-			    (select message_id from source_event where channel_id = :channelId and thread_id is null))
-			order by received_at, revision limit 1""")
+			select event_id from source_event where cluster_id = :clusterId""" + IN_CHANNEL + " order by received_at, revision limit 1")
 	Optional<UUID> channelRoot(@Param("clusterId") UUID clusterId, @Param("channelId") long channelId);
 }

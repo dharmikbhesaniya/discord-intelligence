@@ -33,15 +33,11 @@ class JdaDiscordDirectory implements DiscordDirectory {
 	private final boolean modelAvailable;
 
 	JdaDiscordDirectory(ObjectProvider<JDA> jdaProvider, WebProperties webProperties,
-			@Value("${attention.discord.message-content-intent:true}") boolean contentIntent,
-			@Value("${attention.model.decision:auto}") String decision, @Value("${attention.model.writer:auto}") String writer,
-			@Value("${attention.model.jev.api-key:}") String jevKey, @Value("${attention.model.claude.api-key:}") String claudeKey,
-			@Value("${attention.model.openai.api-key:}") String openAiKey) {
+			@Value("${attention.discord.message-content-intent:true}") boolean contentIntent, app.attention.guild.AiConfig ai) {
 		this.jdaProvider = jdaProvider;
 		this.webProperties = webProperties;
 		this.limitedMode = !contentIntent;
-		// Some AI is configured (P68, P69): Jev for decisions, or the chosen writer with its key.
-		this.modelAvailable = app.attention.guild.AiSetup.configured(decision, writer, jevKey, claudeKey, openAiKey);
+		this.modelAvailable = ai.configured();
 	}
 
 	@Override

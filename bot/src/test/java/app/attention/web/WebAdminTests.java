@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
 
 /** Web dashboard: a server owner edits policy, topics and sharing; others are refused. */
 class WebAdminTests extends WebTestSupport {
@@ -34,23 +33,15 @@ class WebAdminTests extends WebTestSupport {
 				.andExpect(jsonPath("$.roles[0].name").value("QA"));
 
 		// Including channel without bot View Channel fails (V-CFG-02)
-		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
+		send(put("/api/servers/{g}/admin/policy", GUILD_ID), ownerCookie, """
 								{"version":1,"intelligenceEnabled":true,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":false,"excludePrivate":true,"retentionDays":30,"contentTtlHours":24,"includedChannelIds":["%d"],"excludedChannelIds":[]}"""
-								.formatted(CH_NO_BOT)))
+								.formatted(CH_NO_BOT))
 				.andExpect(status().isBadRequest());
 
 		// Valid policy save bumps version to 2
-		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
+		send(put("/api/servers/{g}/admin/policy", GUILD_ID), ownerCookie, """
 								{"version":1,"intelligenceEnabled":true,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":true,"excludePrivate":false,"retentionDays":14,"contentTtlHours":12,"includedChannelIds":[],"excludedChannelIds":["%d"]}"""
-								.formatted(CH_NO_BOT)))
+								.formatted(CH_NO_BOT))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.policy.version").value(2))
 				.andExpect(jsonPath("$.policy.intelligenceEnabled").value(true))
@@ -62,13 +53,9 @@ class WebAdminTests extends WebTestSupport {
 				.andExpect(jsonPath("$.policy.sources.embeds").value(false))
 				.andExpect(jsonPath("$.policy.sources.scheduledEvents").value(false))
 				.andExpect(jsonPath("$.policy.sources.ageRestricted").value(false));
-		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
+		send(put("/api/servers/{g}/admin/policy", GUILD_ID), ownerCookie, """
 								{"version":2,"intelligenceEnabled":true,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":true,"excludePrivate":false,"retentionDays":14,"contentTtlHours":12,"includedChannelIds":[],"excludedChannelIds":["%d"],"sources":{"embeds":true,"attachmentNames":false,"forumTags":true,"scheduledEvents":false}}"""
-								.formatted(CH_NO_BOT)))
+								.formatted(CH_NO_BOT))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.policy.sources.embeds").value(true))
 				.andExpect(jsonPath("$.policy.sources.forumTags").value(true))
@@ -77,39 +64,23 @@ class WebAdminTests extends WebTestSupport {
 				.isEqualTo(new app.attention.guild.GuildPolicy.Sources(true, false, true, false));
 
 		// Stale version returns 409 CONFLICT
-		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"version":1,"intelligenceEnabled":false,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":false,"excludePrivate":true,"retentionDays":30,"contentTtlHours":24,"includedChannelIds":[],"excludedChannelIds":[]}"""))
+		send(put("/api/servers/{g}/admin/policy", GUILD_ID), ownerCookie, """
+								{"version":1,"intelligenceEnabled":false,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":false,"excludePrivate":true,"retentionDays":30,"contentTtlHours":24,"includedChannelIds":[],"excludedChannelIds":[]}""")
 				.andExpect(status().isConflict());
 
 		// Server topics CRUD
-		mvc.perform(put("/api/servers/{g}/admin/topics/{id}", GUILD_ID, "qa")
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"words":"staging, regression"}"""))
+		send(put("/api/servers/{g}/admin/topics/{id}", GUILD_ID, "qa"), ownerCookie, """
+								{"words":"staging, regression"}""")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].id").value("qa"));
 
 		// Role sharing blocks @everyone and allows @QA
-		mvc.perform(post("/api/servers/{g}/admin/shares", GUILD_ID)
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"channelId":"%d","roleId":"%d"}""".formatted(CH_INCIDENTS, ROLE_EVERYONE)))
+		send(post("/api/servers/{g}/admin/shares", GUILD_ID), ownerCookie, """
+								{"channelId":"%d","roleId":"%d"}""".formatted(CH_INCIDENTS, ROLE_EVERYONE))
 				.andExpect(status().isBadRequest());
 
-		mvc.perform(post("/api/servers/{g}/admin/shares", GUILD_ID)
-						.cookie(ownerCookie)
-						.header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"channelId":"%d","roleId":"%d"}""".formatted(CH_INCIDENTS, ROLE_QA)))
+		send(post("/api/servers/{g}/admin/shares", GUILD_ID), ownerCookie, """
+								{"channelId":"%d","roleId":"%d"}""".formatted(CH_INCIDENTS, ROLE_QA))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].channelName").value("incidents"))
 				.andExpect(jsonPath("$[0].roleName").value("QA"));

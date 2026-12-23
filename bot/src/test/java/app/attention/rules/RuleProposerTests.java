@@ -1,5 +1,6 @@
 package app.attention.rules;
 
+import static app.attention.TestMessages.OUTAGE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
@@ -77,7 +78,7 @@ class RuleProposerTests {
 
 	@Test
 	void anExampleMessageProposesItsKindTopicsChannelAndUrgency() {
-		String text = "Production Redis is down, checkout API returning 500 errors for everyone";
+		String text = OUTAGE;
 		CustomRule r = proposer.fromMessage(g.guildId, text, 777L, understanding.rulesOnly(text, false));
 		assertThat(r.eventTypes()).containsExactly("INCIDENT");
 		assertThat(r.topics()).contains("redis", "api");

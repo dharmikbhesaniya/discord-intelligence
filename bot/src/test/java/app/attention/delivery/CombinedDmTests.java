@@ -1,5 +1,6 @@
 package app.attention.delivery;
 
+import static app.attention.TestMessages.OUTAGE;
 import app.attention.TestMessages;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,7 +31,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import(PipelineTestConfig.class)
 class CombinedDmTests {
 
-	static final String FIRST = "Production Redis is down, checkout API returning 500 errors for everyone";
+	static final String FIRST = OUTAGE;
 	static final String SECOND = "sev1: payments API not responding, all requests timing out";
 	static final String THIRD = "URGENT: postgres primary is down, orders API failing for all customers";
 

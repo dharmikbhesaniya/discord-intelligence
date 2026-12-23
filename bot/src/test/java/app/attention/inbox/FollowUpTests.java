@@ -1,5 +1,6 @@
 package app.attention.inbox;
 
+import static app.attention.TestMessages.OUTAGE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.OffsetDateTime;
@@ -34,7 +35,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import(PipelineTestConfig.class)
 class FollowUpTests {
 
-	static final String OUTAGE = "Production Redis is down, checkout API returning 500 errors for everyone";
 	static final String FIXED = "Update: Redis is back up, error rate back to normal";
 
 	@Autowired IngestService ingest;

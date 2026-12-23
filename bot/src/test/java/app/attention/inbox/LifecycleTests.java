@@ -1,5 +1,6 @@
 package app.attention.inbox;
 
+import static app.attention.TestMessages.OUTAGE;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,7 +41,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import(PipelineTestConfig.class)
 class LifecycleTests {
 
-	static final String OUTAGE = "Production Redis is down, checkout API returning 500 errors for everyone";
 	static final String RELEASE = "v2.3 is live! Release notes in the changelog";
 
 	@Autowired IngestService ingest;

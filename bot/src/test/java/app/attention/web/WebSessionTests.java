@@ -61,10 +61,8 @@ class WebSessionTests extends WebTestSupport {
 		Cookie owner = oauthSession(OWNER_ID, List.of());
 		mvc.perform(get("/api/servers/{g}/admin", GUILD_ID).cookie(owner)).andExpect(status().isOk());
 		ownerCanManage = false;
-		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID).cookie(owner).header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"version":1,"intelligenceEnabled":false,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":false,"excludePrivate":true,"retentionDays":30,"contentTtlHours":24,"includedChannelIds":[],"excludedChannelIds":[]}"""))
+		send(put("/api/servers/{g}/admin/policy", GUILD_ID), owner, """
+								{"version":1,"intelligenceEnabled":false,"allowDm":true,"allowModel":false,"confirmModelNotice":false,"allChannels":false,"excludePrivate":true,"retentionDays":30,"contentTtlHours":24,"includedChannelIds":[],"excludedChannelIds":[]}""")
 				.andExpect(status().isForbidden());
 		assertThat(guilds.policy(GUILD_ID).version()).as("nothing written").isEqualTo(1);
 	}
@@ -74,10 +72,8 @@ class WebSessionTests extends WebTestSupport {
 	void anotherMembersNotificationIsNotFound_DEV05() throws Exception {
 		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
 		Cookie member = oauthSession(MEMBER_ID, List.of());
-		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(member).header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+		send(post("/api/servers/{g}/member/opt-in", GUILD_ID), member, """
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}""")
 				.andExpect(status().isOk());
 		java.util.UUID event = jdbc.sql("""
 				insert into source_event (guild_id, channel_id, message_id, revision, op, origin, author_id, created_at)
@@ -87,10 +83,8 @@ class WebSessionTests extends WebTestSupport {
 				insert into decision (event_id, guild_id, user_id, outcome, score, components, reason_codes, policy_version, model_version)
 				values (?, ?, ?, 'INBOX', 0.5, '{}', '{SCORE_INBOX}', 2, 'rules') returning decision_id""")
 				.params(event, GUILD_ID, OWNER_ID).query(java.util.UUID.class).single();
-		mvc.perform(post("/api/servers/{g}/member/inbox/{d}/feedback", GUILD_ID, ownersDecision).cookie(member)
-						.header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"useful":true}"""))
+		send(post("/api/servers/{g}/member/inbox/{d}/feedback", GUILD_ID, ownersDecision), member, """
+								{"useful":true}""")
 				.andExpect(status().isNotFound());
 		assertThat(jdbc.sql("select count(*) from feedback").query(Long.class).single()).isZero();
 	}

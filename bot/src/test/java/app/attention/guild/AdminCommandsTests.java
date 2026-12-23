@@ -30,7 +30,7 @@ class AdminCommandsTests {
 
 	@Test
 	void commandIsGuildOnlyAndHiddenFromNonAdminsByDefault() {
-		var def = new AdminCommands(null, null, true, "none", "none", "", "", "").definition();
+		var def = new AdminCommands(null, null, true, new AiConfig("none", "none", "", "", "")).definition();
 		assertThat(def.getName()).isEqualTo("admin");
 		assertThat(def.getContexts()).containsExactly(InteractionContextType.GUILD);
 		assertThat(def.getDefaultPermissions().getPermissionsRaw()).isEqualTo(Permission.MANAGE_SERVER.getRawValue());
@@ -103,12 +103,12 @@ class AdminCommandsTests {
 
 	@Test
 	void aiCountsAsSetUpWhenJevOrTheChosenWriterHasItsKey_P69() {
-		assertThat(AiSetup.configured("auto", "auto", "", "", "")).isFalse();
-		assertThat(AiSetup.configured("auto", "auto", "ts-key", "", "")).as("Jev").isTrue();
-		assertThat(AiSetup.configured("auto", "auto", "", "", "sk-openai")).as("ChatGPT").isTrue();
-		assertThat(AiSetup.configured("auto", "claude", "", "sk-ant", "")).as("Claude").isTrue();
-		assertThat(AiSetup.configured("none", "none", "ts-key", "sk-ant", "sk-openai")).as("both roles off").isFalse();
-		assertThat(AiSetup.configured("auto", "openai", "", "sk-ant", "")).as("ChatGPT chosen, only a Claude key").isFalse();
+		assertThat(new AiConfig("auto", "auto", "", "", "").configured()).isFalse();
+		assertThat(new AiConfig("auto", "auto", "ts-key", "", "").configured()).as("Jev").isTrue();
+		assertThat(new AiConfig("auto", "auto", "", "", "sk-openai").configured()).as("ChatGPT").isTrue();
+		assertThat(new AiConfig("auto", "claude", "", "sk-ant", "").configured()).as("Claude").isTrue();
+		assertThat(new AiConfig("none", "none", "ts-key", "sk-ant", "sk-openai").configured()).as("both roles off").isFalse();
+		assertThat(new AiConfig("auto", "openai", "", "sk-ant", "").configured()).as("ChatGPT chosen, only a Claude key").isFalse();
 	}
 
 	@Test

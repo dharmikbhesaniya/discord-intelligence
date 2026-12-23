@@ -1,5 +1,6 @@
 package app.attention.attention;
 
+import static app.attention.TestMessages.OUTAGE;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -158,7 +159,7 @@ class LoadTests {
 		long id = nextId[0]++;
 		Instant start = Instant.now();
 		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("incidents"), null, id, g.member("m-engineer-paused"), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, "Production Redis is down, checkout API returning 500 errors for everyone",
+				OffsetDateTime.now(ZoneOffset.UTC), null, OUTAGE,
 				List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
 		long sent, immediate;
 		do {

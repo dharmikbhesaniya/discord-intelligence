@@ -1,5 +1,6 @@
 package app.attention.understanding;
 
+import static app.attention.TestMessages.OUTAGE;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -145,7 +146,7 @@ class AiSummaryTests extends AiTestSupport {
 		long pm = g.member("p-pm");
 		guilds.addShare(g.guildId, 1, g.channel("devops"), g.roles.get("pm"));
 		post("devops", LONG_OUTAGE);
-		post("incidents", "Production Redis is down, checkout API returning 500 errors for everyone");
+		post("incidents", OUTAGE);
 		dispatcher.dispatchOnce();
 		assertThat(dms.sent.stream().filter(s -> s.userId() == pm).map(s -> s.message().text()))
 				.as("a shared alert carries no text, so no summary either")

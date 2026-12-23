@@ -116,9 +116,15 @@ abstract class WebTestSupport {
 	@Autowired app.attention.profile.ProfileTimingService timing;
 	@Autowired app.attention.enrollment.EnrollmentService enrollmentService;
 
+	/** Sends {@code json} as the signed-in person, with the CSRF header the web page sends. */
+	org.springframework.test.web.servlet.ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+			Cookie session, String json) throws Exception {
+		return mvc.perform(request.cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	/** Saves one member settings section. */
 	org.springframework.test.web.servlet.ResultActions saveAs(Cookie session, String path, String json) throws Exception {
-		return mvc.perform(put("/api/servers/{g}/member/" + path, GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
-				.contentType(MediaType.APPLICATION_JSON).content(json));
+		return send(put("/api/servers/{g}/member/" + path, GUILD_ID), session, json);
 	}
 
 	@Autowired WebSessionService sessions;

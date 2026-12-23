@@ -22,10 +22,8 @@ class WebMemberInboxTests extends WebTestSupport {
 		mvc.perform(get("/api/me/inbox")).andExpect(status().isUnauthorized());
 		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
 		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
-		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+		send(post("/api/servers/{g}/member/opt-in", GUILD_ID), session, """
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}""")
 				.andExpect(status().isOk());
 		mvc.perform(get("/api/me/inbox").cookie(session))
 				.andExpect(status().isOk())
@@ -36,9 +34,8 @@ class WebMemberInboxTests extends WebTestSupport {
 		mvc.perform(get("/api/me/inbox").param("outcome", "EVERYTHING").cookie(session)).andExpect(status().isBadRequest());
 		mvc.perform(put("/api/me/preferences").cookie(session).contentType(MediaType.APPLICATION_JSON).content("""
 				{"combineDigests":true}""")).andExpect(status().isForbidden());                     // not from the dashboard page
-		mvc.perform(put("/api/me/preferences").cookie(session).header("X-Requested-With", "AttentionWeb")
-						.contentType(MediaType.APPLICATION_JSON).content("""
-								{"combineDigests":true}"""))
+		send(put("/api/me/preferences"), session, """
+								{"combineDigests":true}""")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.combineDigests").value(true));
 		mvc.perform(get("/api/me/inbox").cookie(session)).andExpect(jsonPath("$.combineDigests").value(true));
@@ -57,12 +54,10 @@ class WebMemberInboxTests extends WebTestSupport {
 		String path = "/api/me/follow-ups/" + GUILD_ID + "/123456789";
 		mvc.perform(put(path).cookie(session).contentType(MediaType.APPLICATION_JSON).content("""
 				{"state":"DONE"}""")).andExpect(status().isForbidden());
-		mvc.perform(put(path).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
-				.content("""
-						{"state":"FINISHED"}""")).andExpect(status().isBadRequest());
-		mvc.perform(put(path).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"state":"DONE"}"""))
+		send(put(path), session, """
+						{"state":"FINISHED"}""").andExpect(status().isBadRequest());
+		send(put(path), session, """
+								{"state":"DONE"}""")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error").value(Matchers.containsString("isn't one of your follow-ups")));
 	}

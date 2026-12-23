@@ -1,5 +1,6 @@
 package app.attention.understanding;
 
+import static app.attention.TestMessages.OUTAGE;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,7 +40,7 @@ class AiMatchingTests extends AiTestSupport {
 	@Test
 	void jevGivesTheSecondOpinionWhenRulesAreUnsure() {
 		allowAi();
-		assertThat(understanding.understand(g.guildId, "Production Redis is down, checkout API returning 500 errors for everyone", false)
+		assertThat(understanding.understand(g.guildId, OUTAGE, false)
 				.source()).as("rules were sure").isEqualTo("rules");
 		assertThat(jev.calls).as("no interests, rules sure: nothing to ask").hasValue(0);
 		EventSignals s = understanding.understand(g.guildId, UNCLEAR, false);
@@ -74,7 +75,7 @@ class AiMatchingTests extends AiTestSupport {
 		long designer = g.member("p-designer");
 		profiles.addCustomKind(g.guildId, designer, "Customer complaints", "complaint");
 		jev.interestYes.put("Customer complaints", 0.92);
-		long msg = post("general", "Production Redis is down, checkout API returning 500 errors for everyone");
+		long msg = post("general", OUTAGE);
 		assertThat(jev.understandRequests.getFirst().allowedEventTypes()).as("the rules were sure").isEmpty();
 		assertThat(reasons(msg, designer)).contains("MEANING:Customer complaints");
 		assertThat(modelVersion(msg, designer)).isEqualTo("rules+jev");

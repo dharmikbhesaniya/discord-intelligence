@@ -1,5 +1,6 @@
 package app.attention.understanding;
 
+import static app.attention.TestMessages.OUTAGE;
 import app.attention.TestMessages;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,7 +47,7 @@ class ModelIntegrationTests {
 	}
 
 	static final String UNCLEAR = "the checkout thing is acting weird again";      // no rule cues → OTHER, confidence 0.5
-	static final String CLEAR = "Production Redis is down, checkout API returning 500 errors for everyone";
+	static final String CLEAR = OUTAGE;
 
 	@Autowired Understanding understanding;
 	@Autowired ScriptedModel model;

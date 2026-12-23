@@ -10,10 +10,6 @@ public final class AiSetup {
 	private AiSetup() {
 	}
 
-	public static boolean configured(String decision, String writer, String jevKey, String claudeKey, String openAiKey) {
-		return jevOn(decision, jevKey) || writerName(writer, claudeKey, openAiKey) != null;
-	}
-
 	private static boolean has(String key) {
 		return key != null && !key.isBlank();
 	}

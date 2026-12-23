@@ -46,6 +46,16 @@ interface DeliveryOutboxRepository extends JpaRepository<DeliveryOutboxEntity, U
 		Boolean getClusterResolved();
 	}
 
+	/** What a claim returns: the {@link ClaimRow} of each claimed delivery. */
+	String CLAIM_RETURNING = """
+			returning o.delivery_id as "deliveryId", o.decision_id as "decisionId", o.guild_id as "guildId", o.user_id as "userId",
+			    o.attempts as "attempts", o.kind as "kind",
+			    (select event_id from decision d where d.decision_id = o.decision_id) as "eventId",
+			    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id) as "reasons",
+			    (select components->>'event_type' from decision d where d.decision_id = o.decision_id) as "eventType",
+			    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
+			              where d.decision_id = o.decision_id), false) as "clusterResolved\"""";
+
 	/**
 	 * Claims the next ready delivery (priority order) and counts an attempt. P59: a member who is being sent to right now
 	 * is skipped; their worker takes these rows along.
@@ -59,13 +69,7 @@ interface DeliveryOutboxRepository extends JpaRepository<DeliveryOutboxEntity, U
 			                                       where x.user_id = delivery_outbox.user_id
 			                                         and x.status = 'SENDING')
 			                     order by priority, created_at limit 1 for update skip locked)
-			returning o.delivery_id as "deliveryId", o.decision_id as "decisionId", o.guild_id as "guildId", o.user_id as "userId",
-			    o.attempts as "attempts", o.kind as "kind",
-			    (select event_id from decision d where d.decision_id = o.decision_id) as "eventId",
-			    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id) as "reasons",
-			    (select components->>'event_type' from decision d where d.decision_id = o.decision_id) as "eventType",
-			    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
-			              where d.decision_id = o.decision_id), false) as "clusterResolved\"""")
+			""" + CLAIM_RETURNING)
 	Optional<ClaimRow> claimNext();
 
 	/** P59: a member's other queued DMs in this server, claimed without counting an attempt. */
@@ -75,13 +79,7 @@ interface DeliveryOutboxRepository extends JpaRepository<DeliveryOutboxEntity, U
 			where delivery_id in (select delivery_id from delivery_outbox
 			                      where status = 'PENDING' and user_id = :userId and guild_id = :guildId and delivery_id <> :deliveryId
 			                      order by priority, created_at limit :max for update skip locked)
-			returning o.delivery_id as "deliveryId", o.decision_id as "decisionId", o.guild_id as "guildId", o.user_id as "userId",
-			    o.attempts as "attempts", o.kind as "kind",
-			    (select event_id from decision d where d.decision_id = o.decision_id) as "eventId",
-			    (select array_to_string(reason_codes, ',') from decision d where d.decision_id = o.decision_id) as "reasons",
-			    (select components->>'event_type' from decision d where d.decision_id = o.decision_id) as "eventType",
-			    coalesce((select c.state = 'RESOLVED' from decision d join event_cluster c on c.cluster_id = d.cluster_id
-			              where d.decision_id = o.decision_id), false) as "clusterResolved\"""")
+			""" + CLAIM_RETURNING)
 	List<ClaimRow> claimCompanions(@Param("userId") long userId, @Param("guildId") long guildId, @Param("deliveryId") UUID deliveryId,
 			@Param("max") int max);
 

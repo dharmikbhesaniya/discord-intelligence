@@ -1,5 +1,6 @@
 package app.attention.attention;
 
+import static app.attention.TestMessages.OUTAGE;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,7 +33,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import(PipelineTestConfig.class)
 class ResolutionAndPrivacyTests {
 
-	static final String OUTAGE = "Production Redis is down, checkout API returning 500 errors for everyone";
 	static final String RESOLVED = "Update: Redis is back up, error rate back to normal";
 
 	@Autowired IngestService ingest;

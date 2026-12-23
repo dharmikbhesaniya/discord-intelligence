@@ -1195,3 +1195,24 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Status:**
   - Committed on `feature/capability-improvements`: `61c095f`, `1365cd5`, `28a6ff7`, `6d4b8da`, `81aee3a`, `4d63e9d`, and `0a9e02a` (guard test and docs).
   - Merged into `main` and pushed.
+
+### W-69 · 2026-12-23 · Duplication review and fixes
+- **Request:** "review the code again for any duplication left", then "fix all of them including the test items".
+- **Situation:** a scan of Java, TypeScript and Python for repeated 4–6 line blocks (blank lines, comments and imports ignored) found the leftovers listed below. The React app and the Python tools had none worth sharing.
+  - `EventClusterRepository`: one column list ×6, the conversation filter ×4, the scope conditions ×2. These came from the JPA move's fixed query variants.
+  - `DeliveryOutboxRepository`: the claim's `returning` part ×2.
+  - 16 demo IDs plus channel names copied between `DemoMemberAccess` and `DemoWebEnvironment`.
+  - The 5 AI settings read separately by `AdminCommands`, `AdminDashboardService` and `JdaDiscordDirectory`.
+  - Tests: the sample outage sentence in 26 places (15 constants, 11 literals); the JSON-request boilerplate in 39 web-test requests.
+- **Steps taken:**
+  - Query parts became named constants joined inside the annotations. These are compile-time constants, so they're still fixed text and `SqlSafetyTests` still passes.
+  - Added `guild.AiConfig`, which reads the settings once. `AiSetup.configured` was removed; its tests now test `AiConfig`.
+  - Added `authorization.DemoIds`, which the web demo uses (`web` may depend on `authorization`; `ModularityTests` passes).
+  - Tests: `TestMessages.OUTAGE`; `WebTestSupport.send(request, session, json)`, with `saveAs` now built on it.
+- **Found while testing:** the first full run failed (31 failures, 5 errors). The `IN_CHANNEL` constant was a Java text block, and a text block strips its common leading whitespace, including the leading space before `and`. Joined after `:clusterId`, it produced `:clusterIdand`, so processing failed on the channel path. Both such pieces are now plain strings, and the rerun passed.
+- **Output:** the repeat scan now finds only entity column declarations in main code. The test repeats left are each class's own `@Autowired` fields, kept on purpose so unrelated tests don't share a base class.
+- **Verification:** clean build `./mvnw clean test` → **599 tests, 0 failures, 1 skipped**; no "Processing failed" in the log; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+- **Pros / cons / limits:**
+  - Pros: one place each for these values and query parts.
+  - Cons: a query is now spread over a few constants, so you read the constants to see the full SQL. A shared constant must carry its own spaces at the join; don't use a text block for a piece that starts with a space.
+- **Status:** committed `2351c08` (docs `b0b3ab6`) on `feature/capability-improvements`; merged into `main` and pushed.

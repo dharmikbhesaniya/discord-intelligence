@@ -1,5 +1,6 @@
 package app.attention.understanding;
 
+import static app.attention.TestMessages.OUTAGE;
 import app.attention.TestMessages;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -92,7 +93,7 @@ class CloseCallWorkerTests {
 
 		long started = System.nanoTime();
 		long held = post("general", AiCloseCallTests.DESIGN_UNCLEAR);
-		long outage = post("incidents", "Production Redis is down, checkout API returning 500 errors for everyone");
+		long outage = post("incidents", OUTAGE);
 		Duration took = Duration.ofNanos(System.nanoTime() - started);
 
 		assertThat(took).as("posting didn't wait for Jev").isLessThan(Duration.ofSeconds(3));
