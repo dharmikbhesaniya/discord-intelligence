@@ -901,4 +901,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-UI-06 (topic and kind edits in Discord, then web: same store, now no stale overwrite), R-UI-07 (rule drafts saved only on confirm: existing), R-UI-08 (admin settings, current role each action: existing), R-UI-09 (two tabs / Discord + web: refused, not overwritten), R-UI-10 (forbidden admin routes 403: existing), R-UI-11 (keyboard: live only, W-28), R-UI-12 (per-server state: existing).
 - **Verification:** clean build `./mvnw clean test` → **546 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser.
 - **Pros / cons / limits:** no lost changes. A refused save must be redone; Discord menus left open aren't checked; no automated accessibility test.
-- **Status:** not committed. Open: live W-27, W-28.
+- **Status:** committed `4a9ddb4` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-27, W-28.
