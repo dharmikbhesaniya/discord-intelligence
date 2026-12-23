@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 457 automated tests on a real database; contract cross-checked in two languages; 238-case manual plan |
+| **Well tested** | 470 automated tests on a real database; contract cross-checked in two languages; 238-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -130,3 +130,6 @@ Ready-made kinds match by their words (and by meaning when Jev is on), so wordin
 
 ## DEV-12 remaining limitations
 Hindi and Gujarati support is a short list of romanised phrases written by the developer, not a native speaker; native scripts (Devanagari, Gujarati script) aren't covered, and a native reviewer should check and extend the list (R-LANG-21). Typos are a fixed list, not fuzzy matching. A message that mixes a real report with a code block is judged on its own words only. The corpus push-precision figure depends on the time of day the test runs. P72 (a compile error hidden by IDE builds) showed that `./mvnw test` alone can pass on code that doesn't compile from scratch; use `./mvnw clean test` before committing.
+
+## DEV-13 notes
+Per-kind thresholds and recalibration were not done: DEV-13 allows them only with held-out evidence of better precision/recall, and none exists yet (it would need labelled real traffic). Pinned as current policy, worth an owner's look: a critical alert with low rule confidence goes to the digest, not a DM (critical exempts quiet hours and the hourly limit, not low confidence); an always-notify rule is still deferred by the hourly limit, cooldown and caught-up messages.

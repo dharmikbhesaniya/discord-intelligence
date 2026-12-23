@@ -67,7 +67,7 @@ Process figures include the JUnit/Spring test runtime and the Testcontainers cli
 
 | Measure | Result | Test |
 |---|---|---|
-| Decision contract | 39/39 golden cases in Java and in the Python reference | `GoldenDecisionTests`, `tools/check_contracts.py` |
+| Decision contract | 51/51 golden cases in Java and in the Python reference | `GoldenDecisionTests`, `tools/check_contracts.py` |
 | Understanding, held-out (40 cases) | type 38 · topics 38 · urgency 31 · actionability 33 | `GoldenUnderstandingTests` |
 | Understanding, development set (106 cases) | 100 % · 100 % · 80 % · 95 % | `DevSetTests` |
 | Need-to-know reached (corpus) | **94.5 %** | `CorpusPipelineTests` |

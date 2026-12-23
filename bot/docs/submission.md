@@ -38,7 +38,7 @@ docker compose --profile app --profile observability up -d   # bot + Prometheus 
 | Area | Result |
 |---|---|
 | Plan coverage | 16/16 flows, 73/76 validation checks (3 deferred by scope), 10/10 acceptance gates |
-| Decision contract | Java and Python both reproduce all 39 golden decision cases |
+| Decision contract | Java and Python both reproduce all 51 golden decision cases |
 | Understanding | held-out golden (40): type 38, topics 38, urgency 31, actionability 33; development set (106): 100 / 100 / 80 / 95 % |
 | End-to-end accuracy | 1,000-message corpus: 94.5 % need-to-know reached; push precision 0.902 vs 0.515 for a keyword bot; urgent recall 0.936 vs 0.795 |
 | Privacy & access | zero unauthorized candidates on the corpus; access rechecked at send and read; forget/removal leave zero rows |

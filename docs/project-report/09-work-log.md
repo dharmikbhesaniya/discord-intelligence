@@ -730,3 +730,18 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** understanding accuracy unchanged (golden 38/40 type; development 106/106; challenge 26/26, 20/20, 11/14); corpus equal to `main`. **Clean build** `./mvnw clean test` → **457 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. **Not verified:** live Discord (I-18, I-19); native review of Hindi/Gujarati.
 - **Pros / cons / limits:** small, data-driven additions; no native scripts, short phrase list, fixed typo list; a mixed message is judged on its own words. Lesson: P72 — use a clean build before committing.
 - **Status:** committed `4cf1e7b` on `feature/capability-improvements`, merged into `main` and pushed; `main` compiles from a clean checkout again. Open: live I-18, I-19 and R-LANG-19…28; native review.
+
+### W-44 · 2026-12-23 · DEV-13: the decision rules pinned at every edge
+- **Request:** "start working on DEV-13".
+- **Situation:** the decision contract had 39 cases, with the 0.850/0.849 edge but not 0.450/0.449 or 0.650/0.649, no half-up rounding case, and several exception combinations from chapter 11's R-RULE-01…08 untested (always-notify with Quiet mode, hourly limit, caught-up messages, cooldown; Important-only with critical; low-confidence critical). Mute and ignore each had a test, but not against an always-notify keyword.
+- **Use case:** the exact rules that decide DM, digest, inbox or nothing can't drift unnoticed, in Java or in the Python reference.
+- **Steps taken:**
+  - Wrote 12 cases (D040…D051) by hand from the policy, before running anything; ran both checkers: all pass — the implementation already matched the policy. Mutation check (inbox `>`, rounding `DOWN`): 14 cases fail, including the new D041 and D044, so the new cases guard edges the old ones didn't.
+  - Guard `CandidateEngineTests.muteAndIgnoreBeatAnAlwaysKeywordUntilBothAreRemoved_DEV13` (R-RULE-02, 03).
+  - Decision: no per-kind thresholds — DEV-13 requires held-out evidence and there is none.
+  - Docs: contract-case count 39 → 51 in chapters 02, 04, 05, 08, the implementation audit, benchmark report and submission; chapters 02 (DEV-13), 04, 05, 06 (notes on two current-policy choices), 08, 10; change log; test counts 457 → 470.
+- **Output:** 51 contract cases; e.g. D044: raw 0.8495 → 0.850 → DM; D045: 0.849498 → 0.849 → digest; D046: Quiet mode beats always-notify (inbox).
+- **Scenarios covered:** R-RULE-01 (harness-assisted), 02–08 (contract + existing live cases U-15, U-31, U-55, U-56, U-70, U-71, L-06, L-08).
+- **Verification:** clean build `./mvnw clean test` → **470 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+- **Pros / cons / limits:** stronger guard rails, no behaviour change. Two current-policy choices recorded for the owner: low-confidence critical → digest; always-notify still deferred by limit, cooldown and catch-up.
+- **Status:** committed `3b27553` on `feature/capability-improvements`, merged into `main` and pushed.

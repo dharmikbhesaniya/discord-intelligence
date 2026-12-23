@@ -102,6 +102,21 @@ class CandidateEngineTests {
 		assertThat(c.has(Reason.CHANNEL_HIGH)).isTrue();
 	}
 
+	/** DEV-13 (R-RULE-02, 03): a muted topic and an ignored channel each beat an always keyword; no bypass until both go. */
+	@Test
+	void muteAndIgnoreBeatAnAlwaysKeywordUntilBothAreRemoved_DEV13() {
+		CandidateInput in = msg("incidents", pm, "SEV1 redis outage");
+		Map<Long, Profile> p = team();
+		p.put(devops, profile(Set.of("kubernetes"), Set.of("redis"), List.of(), List.of("sev1"), Map.of(g.channel("incidents"), Profile.ChannelLevel.IGNORE)));
+		assertThat(engine(p).candidates(in).selected()).extracting(Candidate::userId).doesNotContain(devops);
+		p.put(devops, profile(Set.of("kubernetes"), Set.of(), List.of(), List.of("sev1"), Map.of(g.channel("incidents"), Profile.ChannelLevel.IGNORE)));
+		assertThat(engine(p).candidates(in).selected()).as("unmuted, still ignored").extracting(Candidate::userId).doesNotContain(devops);
+		p.put(devops, profile(Set.of("kubernetes"), Set.of("redis"), List.of(), List.of("sev1"), Map.of()));
+		assertThat(engine(p).candidates(in).selected()).as("not ignored, still muted").extracting(Candidate::userId).doesNotContain(devops);
+		p.put(devops, profile(Set.of("kubernetes"), Set.of(), List.of(), List.of("sev1"), Map.of()));
+		assertThat(engine(p).candidates(in).selected()).as("both removed").extracting(Candidate::userId).contains(devops);
+	}
+
 	@Test
 	void alwaysKeywordIsTheStrongestReason() {
 		Candidate c = engine(team()).candidates(msg("incidents", pm, "SEV1 redis outage")).selected().get(0);

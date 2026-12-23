@@ -8,7 +8,7 @@ Status legend: ✅ done and tested · ✅* done, verified manually or by a run (
 
 | Milestone | Status | Notes |
 |---|---|---|
-| M0 Contracts & data | ✅ | policy v2, schemas, lexicons, fixture guild, 39 golden decision cases, 40 golden + 106 development understanding cases, 1,000-row corpus, checker |
+| M0 Contracts & data | ✅ | policy v2, schemas, lexicons, fixture guild, 51 golden decision cases, 40 golden + 106 development understanding cases, 1,000-row corpus, checker |
 | M1 Skeleton | ✅ | Java 21, Spring Boot 4.2, JDA 6.7, fail-fast startup |
 | M2 Config & enrollment | ✅ | `/admin setup`, `/attention …`, audit |
 | M3 Ingestion | ✅ | encrypted journal, edits/deletes, purge, catch-up |

@@ -35,8 +35,8 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 
 | Level | How | What it proves |
 |---|---|---|
-| Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 457 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 51 decisions |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 470 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
@@ -96,3 +96,6 @@ Automated part done 2026-12-23 (439 passing). Live: U-48 and W-24 in `bot/docs/l
 
 ## DEV-12 test gate
 Automated part done 2026-12-23 (457 passing, clean build). Live: I-18 and I-19 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-LANG-19…28; Hindi/Gujarati results need a native speaker's review.
+
+## DEV-13 test gate
+Done 2026-12-23: 51 contract cases in Java and Python; clean build 470 passing. R-RULE-01 is harness-assisted; R-RULE-02…08 map to existing live cases (U-15, U-31, U-55, U-56, U-70, U-71, L-06, L-08).
