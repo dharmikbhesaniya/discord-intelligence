@@ -46,7 +46,7 @@ A checklist for testing the bot by hand on a real Discord server, one case at a 
 | Member overrides (channel and category level) | P-20…P-22, P-63, P-71 |
 | Live changes: role added or removed, access gained after posting, during sending | P-07, P-40, P-61, P-73; A-29 |
 | Threads: public, private, invited, removed, Manage Threads, archived, under a private parent | P-30…P-33, P-68…P-70; S-19 |
-| Channel types: forum, announcement, voice chat (Connect), stage, media, age-restricted | P-34…P-38, P-65…P-67 |
+| Channel types: forum, announcement, voice chat (Connect), stage, media, age-restricted (admin and member opt-in) | P-34…P-38, P-65…P-67; S-29 |
 | Mentions: a person, a role, @everyone, @here, with and without access | U-61…U-65, P-71, P-72; F-24, U-102 |
 | Membership: timeout, leave, kick/ban, rejoin, never opted in, paused, two members at once | P-41…P-43, P-74, P-77, P-78; U-95 |
 | The bot's own access, channel or category deleted | P-50, P-51, P-75, P-76; S-14, S-18 |
@@ -140,7 +140,7 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | P-64 | B can see #general, but on #general B's role has *Read Message History* ❌ (View Channel still ✅) | #general | **DM**: Discord still shows B new messages, and the bot checks *View Channel* | |
 | P-65 | a **stage** channel B can see and join (*Read all channels* mode) | the stage channel's text chat | **DM**, like a voice channel's chat (P-37) | |
 | P-66 | a voice channel where B has *View Channel* ✅ but *Connect* ❌ (*Read all channels* mode) | the voice channel's text chat | **no DM**: for voice and stage channels, Discord's access needs *Connect* as well | |
-| P-67 | an **age-restricted** (NSFW) channel B can view | that channel | **record what happens**. Today the bot treats it like any channel B can view, so B gets a DM showing a preview of the text. Owner decision: should age-restricted channels be excluded or need opt-in? | |
+| P-67 | an **age-restricted** (NSFW) channel B can view; first with everything at its default, then the admin turns **Age-restricted: on** (`/admin setup` or web), then B turns on **Include age-restricted channels** (`/attention notifications` or the web Delivery tab) | that channel, once at each step | default: **nothing** (the bot doesn't read it; nothing stored). Admin on, B off: **nothing** for B. Both on: **DM**. B turns it off again: a waiting DM is cancelled and the item leaves B's inbox | |
 | P-68 | B has no `team-a` | a **public thread** started from a message in #restricted-1 | **no DM**: a thread is as private as its parent channel | |
 | P-69 | a public thread in #general that has been **archived** (inactive) | A posts in it (Discord unarchives it) | **DM** | |
 | P-70 | B was added to a private thread (P-32); A **removes** B from it | that private thread | **no DM** from then on | |
@@ -194,6 +194,7 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | S-26 | **Read all channels**; then **Read selected channels only** with #general picked | A creates a new channel #fresh (public) and posts M-CRIT there, once in each mode | all-channels mode: **DM** (new channels are read at once); selected mode: **nothing** until an admin picks #fresh in `/admin setup` | |
 | S-27 | `/admin setup` → **Read selected channels only**, open the channel menu | — | only text, announcement, forum and media channels are offered: no categories, voice or stage channels. A category's channels are picked one by one | |
 | S-28 | a member whose role has **Administrator** but was never given Manage Server separately | `/admin setup` | allowed (Administrator includes Manage Server); a member with only *Manage Channels* or *Manage Roles* is refused like S-10 | |
+| S-29 | `/admin setup` shows *… age-restricted channels **off***; the admin clicks **Age-restricted: off** (it turns on) | M-CRIT in an age-restricted channel B can view, B hasn't opted in; then B opts in and A posts again | first: nothing for B (members must also turn it on); second: **DM**. `/admin status` and the web Server settings show the switch (see P-67) | |
 
 ---
 

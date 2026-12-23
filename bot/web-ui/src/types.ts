@@ -92,6 +92,8 @@ export interface Enrollment {
   dmAvailable: boolean;
   /** true (default): no bot DM when Discord already pinged you for a mention */
   skipNativePings: boolean;
+  /** this member hears about age-restricted (NSFW) channels (off by default; the server must allow them too) */
+  ageRestrictedOptIn: boolean;
 }
 
 export interface MemberProfile {
@@ -213,6 +215,8 @@ export interface MessageSources {
   attachmentNames: boolean;
   forumTags: boolean;
   scheduledEvents: boolean;
+  /** age-restricted (NSFW) channels; members must also turn them on for themselves */
+  ageRestricted: boolean;
 }
 
 export interface AdminWorkspace {

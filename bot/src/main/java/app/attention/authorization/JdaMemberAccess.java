@@ -58,6 +58,15 @@ class JdaMemberAccess implements MemberAccess {
 	}
 
 	@Override
+	public java.util.Optional<Boolean> ageRestricted(long guildId, long channelId) {
+		JDA api = jda.getIfAvailable();
+		Guild guild = api == null ? null : api.getGuildById(guildId);
+		GuildChannel c = guild == null ? null : guild.getGuildChannelById(channelId);
+		if (c == null) return java.util.Optional.empty();
+		return java.util.Optional.of(c instanceof net.dv8tion.jda.api.entities.channel.attribute.IAgeRestrictedChannel a && a.isNSFW());
+	}
+
+	@Override
 	public java.util.Optional<Boolean> sourcePrivate(long guildId, long channelId, Long threadId) {
 		JDA api = jda.getIfAvailable();
 		Guild guild = api == null ? null : api.getGuildById(guildId);

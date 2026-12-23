@@ -20,10 +20,15 @@ public record GuildPolicy(long guildId, boolean intelligenceEnabled, boolean all
 	 * @param attachmentNames file names of attachments, never their contents
 	 * @param forumTags       the tags applied to a forum post
 	 * @param scheduledEvents the server's scheduled events (created, changed, cancelled)
+	 * @param ageRestricted   age-restricted (NSFW) channels; even then, only members who turned them on themselves hear about them
 	 */
-	public record Sources(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents) {
+	public record Sources(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents, boolean ageRestricted) {
 
-		public static final Sources NONE = new Sources(false, false, false, false);
+		public static final Sources NONE = new Sources(false, false, false, false, false);
+
+		public Sources(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents) {
+			this(embeds, attachmentNames, forumTags, scheduledEvents, false);
+		}
 	}
 
 	public GuildPolicy(long guildId, boolean intelligenceEnabled, boolean allowDm, int contentTtlHours, int retentionDays, int version,

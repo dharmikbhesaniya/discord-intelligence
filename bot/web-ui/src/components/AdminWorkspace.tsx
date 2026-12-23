@@ -48,7 +48,7 @@ export function AdminWorkspace({
   const [contentTtlHours, setContentTtlHours] = useState(24);
   const [includedChannelIds, setIncludedChannelIds] = useState<string[]>([]);
   const [excludedChannelIds, setExcludedChannelIds] = useState<string[]>([]);
-  const [sources, setSources] = useState<MessageSources>({ embeds: false, attachmentNames: false, forumTags: false, scheduledEvents: false });
+  const [sources, setSources] = useState<MessageSources>({ embeds: false, attachmentNames: false, forumTags: false, scheduledEvents: false, ageRestricted: false });
   const [channelFilter, setChannelFilter] = useState('');
 
   // Server topics form
@@ -324,6 +324,12 @@ export function AdminWorkspace({
                 description="An event in a voice or stage channel being created, moved or cancelled becomes an item for members who follow meetings or events and can see that channel. External events (no channel) are skipped."
                 checked={sources.scheduledEvents}
                 onChange={(next) => setSources({ ...sources, scheduledEvents: next })}
+              />
+              <SwitchRow
+                label="Age-restricted (NSFW) channels"
+                description="Off: the bot doesn't read them at all. On: it reads them, but only members who also turned age-restricted channels on for themselves hear about them (Discord's age gate is per person)."
+                checked={sources.ageRestricted}
+                onChange={(next) => setSources({ ...sources, ageRestricted: next })}
               />
             </div>
 

@@ -325,3 +325,18 @@ Web: `GET /api/me/inbox?q=&topic=&saved=` and `PUT`/`DELETE /api/me/saved/{guild
 - **Discord:** `AttentionCommands.notificationRows` adds the `notify-pings` toggle button, and `notificationsText` states the current choice.
 - **Web:** `EnrollmentDto.skipNativePings` (a nullable `Boolean`, so an older page's `previous` without it isn't treated as stale), `NotificationsRequest.skipNativePings` (null = unchanged), and a switch on the Delivery tab. Bundle `index-BIyRBEMY.js`.
 - **Why?:** the `NATIVE_PING_DUPLICATE` wording names `/attention notifications` and the web.
+
+## Age-restricted opt-in implementation note
+Flyway **V19** adds `guild_policy.read_age_restricted` and `member_enrollment.age_restricted_opt_in`, both `false`. The pieces:
+- `GuildPolicy.Sources.ageRestricted` (the older 4-argument constructor defaults to `false`); `Enrollment.ageRestrictedOptIn`; `EnrollmentService.setAgeRestrictedOptIn` and `ageRestrictedOptIns(guild)`.
+- `MemberAccess.ageRestricted(guild, channel)`: JDA `IAgeRestrictedChannel.isNSFW()`; for a thread, its parent.
+
+Four checks:
+1. **Ingest:** `MessageMapper` sets `Extras.ageRestricted` (scheduled events from their channel). `IngestService` drops the message unless the server allows it, like an unread channel.
+2. **Candidates:** `CandidateEngine` excludes members who haven't opted in.
+3. **Send time:** `Dispatcher.sendable` cancels with `AGE_RESTRICTED` if the server or the member turned it off since.
+4. **Reading:** `InboxService.visibleItem` hides such items unless both are on, which also covers **Why?**, follow-ups, search and saved items.
+
+UI:
+- Discord: an admin button `src-age`, a member button `notify-age`, and the summaries.
+- Web: `SourcesDto.ageRestricted` and `EnrollmentDto` / `NotificationsRequest.ageRestrictedOptIn`. They're nullable, so older clients that leave them out keep the current value. Two switches; bundle `index-4dVuqvQ7.js`.

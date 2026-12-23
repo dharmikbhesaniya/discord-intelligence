@@ -199,7 +199,17 @@ public class InboxService {
 		return journal.find(d.eventId())
 				.filter(m -> !journal.isDeleted(m.messageId()))
 				.filter(m -> access.canView(d.guildId(), d.userId(), m.channelId(), m.threadId()).allowed())
+				.filter(m -> ageAllowed(d.guildId(), d.userId(), m.channelId()))
 				.map(m -> new Item(d, m));
+	}
+
+	/** Age-restricted (NSFW) channel items: shown only while the server allows them and the member turned them on. */
+	private boolean ageAllowed(long guildId, long userId, long channelId) {
+		if (!access.ageRestricted(guildId, channelId).orElse(false)) {
+			return true;
+		}
+		return guilds.activePolicy(guildId).map(p -> p.sources().ageRestricted()).orElse(false)
+				&& enrollments.find(guildId, userId).map(app.attention.enrollment.Enrollment::ageRestrictedOptIn).orElse(false);
 	}
 
 	/** Delivery-only visibility: old revisions remain available in the historical inbox. */

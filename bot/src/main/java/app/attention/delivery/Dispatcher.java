@@ -210,6 +210,10 @@ public class Dispatcher implements SmartLifecycle {
 			finish(c, "FAILED_DM_CLOSED", "DM_CLOSED_EARLIER");
 			return Optional.empty();
 		}
+		if (access.ageRestricted(c.guildId(), m.channelId()).orElse(false) && !(policy.get().sources().ageRestricted() && e.get().ageRestrictedOptIn())) {
+			finish(c, "CANCELLED", "AGE_RESTRICTED");                          // the member or the server turned it off since
+			return Optional.empty();
+		}
 		if ("SHARED".equals(c.kind())) {
 			// P64: no channel access by design; the admin's sharing rule and the member's role must still hold now.
 			java.util.Set<Long> shared = guilds.shareRoles(c.guildId(), m.channelId());

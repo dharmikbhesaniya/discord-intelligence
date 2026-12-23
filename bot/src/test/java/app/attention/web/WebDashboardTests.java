@@ -313,9 +313,11 @@ class WebDashboardTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.skipNativePings").value(true));
 		saveAs(session, "notifications", """
-				{"deliveryMode":"IMMEDIATE","digestTime":"17:00","quietHours":"","timezone":"UTC","hourlyCap":"6","skipNativePings":false}""")
+				{"deliveryMode":"IMMEDIATE","digestTime":"17:00","quietHours":"","timezone":"UTC","hourlyCap":"6","skipNativePings":false,
+				 "ageRestrictedOptIn":true}""")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.skipNativePings").value(false));
+				.andExpect(jsonPath("$.skipNativePings").value(false))
+				.andExpect(jsonPath("$.ageRestrictedOptIn").value(true));
 		org.assertj.core.api.Assertions.assertThat(enrollmentService.find(GUILD_ID, MEMBER_ID).orElseThrow().skipNativePings()).isFalse();
 	}
 
@@ -721,7 +723,8 @@ class WebDashboardTests {
 		// DEV-27: the extra sources start off and are saved with the policy
 		mvc.perform(get("/api/servers/{g}/admin", GUILD_ID).cookie(ownerCookie))
 				.andExpect(jsonPath("$.policy.sources.embeds").value(false))
-				.andExpect(jsonPath("$.policy.sources.scheduledEvents").value(false));
+				.andExpect(jsonPath("$.policy.sources.scheduledEvents").value(false))
+				.andExpect(jsonPath("$.policy.sources.ageRestricted").value(false));
 		mvc.perform(put("/api/servers/{g}/admin/policy", GUILD_ID)
 						.cookie(ownerCookie)
 						.header("X-Requested-With", "AttentionWeb")

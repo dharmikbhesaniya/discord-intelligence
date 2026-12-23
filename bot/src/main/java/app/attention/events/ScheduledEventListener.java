@@ -67,7 +67,8 @@ class ScheduledEventListener extends ListenerAdapter {
 			return java.util.Optional.empty();                                 // external: no channel to check access against
 		}
 		return java.util.Optional.of(new ScheduledEvents.Info(e.getGuild().getIdLong(), e.getIdLong(), e.getChannel().getIdLong(),
-				e.getCreatorIdLong(), e.getName(), e.getDescription(), e.getStartTime()));
+				e.getCreatorIdLong(), e.getName(), e.getDescription(), e.getStartTime(),
+				e.getChannel() instanceof net.dv8tion.jda.api.entities.channel.attribute.IAgeRestrictedChannel a && a.isNSFW()));
 	}
 
 	private static boolean canView(ScheduledEvent e) {

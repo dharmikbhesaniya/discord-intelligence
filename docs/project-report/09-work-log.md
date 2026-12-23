@@ -1102,3 +1102,21 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Found:** age-restricted channels have no special handling (chapter 06, P-67), a decision for the owner.
 - **Verification:** a script checked the columns, duplicates and total. No code changed (593 tests at the last run, 2026-12-23).
 - **Status:** committed `b68913b` on `feature/capability-improvements`, merged into `main` and pushed.
+
+### W-66 · 2026-12-23 · Age-restricted channels excluded by default, with an opt-in
+- **Request:** "exclude age-restricted channels by default with an opt-in". Asked who opts in; the owner chose **admin and each member**.
+- **Situation:** found in W-65 (P-67): age-restricted (NSFW) channels were treated like any channel a member could view, so DMs could show their text outside Discord's age gate.
+- **Use case:** servers with age-restricted channels don't push their content to anyone by default. A server that wants it, and the members who want it, can opt in.
+- **Steps taken:**
+  - Tests first: `AgeRestrictedTests` (3; three mutations caught); admin, member and web tests extended.
+  - V19. `Sources.ageRestricted`, `Enrollment.ageRestrictedOptIn`, `setAgeRestrictedOptIn` / `ageRestrictedOptIns`, `MemberAccess.ageRestricted` (JDA `isNSFW`).
+  - The four checks: ingest, candidates, send time, reading.
+  - Discord buttons and text; web DTOs (nullable for older clients; a 400 for an older admin save was found and fixed) and two switches; bundle rebuilt.
+  - Docs: chapters 02, 04, 05, 06 (resolved), 07 (incl. V19), 08, 10; live cases P-67 updated and S-29 added (checklist 309 → 310).
+- **Output:** by default, nothing from age-restricted channels; with the admin on, only members who opted in; turning either off cancels waiting DMs and hides the items.
+- **Verification:** clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on Discord.
+- **Pros / cons / limits:**
+  - Safe by default, and two explicit choices are needed.
+  - Items stored before an admin turns it off stay stored until their normal retention, though hidden.
+  - Discord's own age verification isn't checked; the member's opt-in stands in for it.
+- **Status:** not committed. Open: live P-67, S-29.

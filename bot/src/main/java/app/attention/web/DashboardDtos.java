@@ -69,7 +69,8 @@ final class DashboardDtos {
 			String quietEnd,
 			int hourlyCap,
 			boolean dmAvailable,
-			Boolean skipNativePings) {
+			Boolean skipNativePings,
+			Boolean ageRestrictedOptIn) {
 	}
 
 	record ProfileDto(
@@ -219,7 +220,8 @@ final class DashboardDtos {
 	}
 
 	/** DEV-27: optional message sources, each off until an admin turns it on. */
-	record SourcesDto(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents) {
+	/** @param ageRestricted null (older clients) = unchanged */
+	record SourcesDto(boolean embeds, boolean attachmentNames, boolean forumTags, boolean scheduledEvents, Boolean ageRestricted) {
 	}
 
 	record AdminWorkspaceResponse(
@@ -262,7 +264,7 @@ final class DashboardDtos {
 
 	/** @param skipNativePings null = unchanged */
 	record NotificationsRequest(String deliveryMode, String digestTime, String quietHours, String timezone, String hourlyCap,
-			EnrollmentDto previous, Boolean skipNativePings) {
+			EnrollmentDto previous, Boolean skipNativePings, Boolean ageRestrictedOptIn) {
 	}
 
 	record CustomRuleRequest(

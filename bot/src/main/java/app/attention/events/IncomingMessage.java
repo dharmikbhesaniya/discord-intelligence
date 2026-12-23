@@ -26,14 +26,18 @@ public record IncomingMessage(long guildId, long channelId, Long threadId, long 
 	 * @param attachmentNames file names, never contents
 	 * @param forumTags       names of the tags applied to the forum post this message is in
 	 */
-	public record Extras(List<String> embedTexts, List<String> attachmentNames, List<String> forumTags) {
+	public record Extras(List<String> embedTexts, List<String> attachmentNames, List<String> forumTags, boolean ageRestricted) {
 
-		public static final Extras NONE = new Extras(List.of(), List.of(), List.of());
+		public static final Extras NONE = new Extras(List.of(), List.of(), List.of(), false);
 
 		public Extras {
 			embedTexts = List.copyOf(embedTexts);
 			attachmentNames = List.copyOf(attachmentNames);
 			forumTags = List.copyOf(forumTags);
+		}
+
+		public Extras(List<String> embedTexts, List<String> attachmentNames, List<String> forumTags) {
+			this(embedTexts, attachmentNames, forumTags, false);
 		}
 	}
 

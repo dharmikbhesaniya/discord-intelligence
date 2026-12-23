@@ -125,7 +125,8 @@ class AdminDashboardService {
 				req.contentTtlHours(), included, excluded);
 		if (req.sources() != null) {                                                       // DEV-27: optional sources
 			GuildPolicy.Sources wanted = new GuildPolicy.Sources(req.sources().embeds(), req.sources().attachmentNames(),
-					req.sources().forumTags(), req.sources().scheduledEvents());
+					req.sources().forumTags(), req.sources().scheduledEvents(),
+					req.sources().ageRestricted() == null ? updated.sources().ageRestricted() : req.sources().ageRestricted());
 			if (!wanted.equals(updated.sources())) {
 				updated = guilds.setSources(guildId, session.userId(), updated.version(), wanted);
 			}
@@ -203,7 +204,7 @@ class AdminDashboardService {
 						policy.includedChannels().stream().map(String::valueOf).sorted().toList(),
 						policy.excludedChannels().stream().map(String::valueOf).sorted().toList(),
 						new SourcesDto(policy.sources().embeds(), policy.sources().attachmentNames(), policy.sources().forumTags(),
-								policy.sources().scheduledEvents())),
+								policy.sources().scheduledEvents(), policy.sources().ageRestricted())),
 				channels, roles, topics.defaultIds(), serverTopics(guildId), shares(guildId, snap), auditEntries,
 				aiStatus == null || !runtime.modelAvailable() ? null : aiStatus.summary());
 	}

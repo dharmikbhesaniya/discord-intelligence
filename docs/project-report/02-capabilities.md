@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 309 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 310 manual cases.
 
 ---
 
@@ -564,3 +564,10 @@ By default, when someone @mentions a member, Discord pings them and the bot does
 - on the web, a switch on the Delivery tab, saved with **Save Schedule**.
 
 When it's on, the bot DMs them too, under their usual settings (Quiet mode, quiet hours, limits). **Why?** for a skipped mention now says where to change it. The default is unchanged.
+
+## Age-restricted channels: excluded unless both the admin and the member opt in (2026-12-23)
+Age-restricted (NSFW) channels are now **excluded by default**. Discord's age gate is per person, so two separate opt-ins are needed:
+- **Server:** an admin turns on **Age-restricted** (the fifth button in `/admin setup`'s extra-sources row, or the web Server settings). Until then the bot doesn't read those channels at all; nothing is stored.
+- **Member:** even then, a member hears about them only after turning on **Include age-restricted channels** for themselves (`/attention notifications` or the web Delivery tab).
+
+Turning either off later cancels any DM still waiting and hides those items from the member's inbox, **Why?**, follow-ups and search. Owner's choice (2026-12-23): admin and each member.

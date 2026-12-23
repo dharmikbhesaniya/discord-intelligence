@@ -34,9 +34,20 @@ public class CandidateEngine {
 	private final RuleIndexCache indexes;
 	private final MemberAccess access;
 
+	/** Members of a server who turned age-restricted channels on (only asked when a message is from such a channel). */
+	private final java.util.function.LongFunction<Set<Long>> ageRestrictedOptIns;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	CandidateEngine(RuleIndexCache indexes, MemberAccess access, app.attention.enrollment.EnrollmentService enrollments) {
+		this.indexes = indexes;
+		this.access = access;
+		this.ageRestrictedOptIns = enrollments::ageRestrictedOptIns;
+	}
+
 	CandidateEngine(RuleIndexCache indexes, MemberAccess access) {
 		this.indexes = indexes;
 		this.access = access;
+		this.ageRestrictedOptIns = g -> Set.of();
 	}
 
 	public CandidateResult candidates(CandidateInput in) {
@@ -106,6 +117,8 @@ public class CandidateEngine {
 		}
 
 		Set<Long> ignored = index.ignoredChannels.getOrDefault(in.channelId(), Set.of());
+		// Age-restricted (NSFW) channel: only members who turned such channels on for themselves (the server allowed it at ingest).
+		Set<Long> ageOk = access.ageRestricted(in.guildId(), in.channelId()).orElse(false) ? ageRestrictedOptIns.apply(in.guildId()) : null;
 		int excluded = 0;
 		int denied = 0;
 		List<Candidate> eligible = new ArrayList<>();
@@ -115,7 +128,7 @@ public class CandidateEngine {
 			if (user == in.authorId()) {
 				continue;                                                    // V-AUTH-05
 			}
-			if (muted.contains(user) || ignored.contains(user)) {
+			if (muted.contains(user) || ignored.contains(user) || (ageOk != null && !ageOk.contains(user))) {
 				excluded++;                                                  // V-DEC-03: NEVER beats everything
 				continue;
 			}

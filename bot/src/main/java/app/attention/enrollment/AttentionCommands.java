@@ -297,6 +297,13 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 				Enrollment e = enrollments.requireEnrolled(g, u);
 				event.replyModal(scheduleModal(e)).queue();
 			}
+			case "notify-age" -> {
+				Enrollment e = enrollments.requireEnrolled(g, u);
+				enrollments.setAgeRestrictedOptIn(g, u, !e.ageRestrictedOptIn());
+				Enrollment now = enrollments.requireEnrolled(g, u);
+				event.editMessage(new net.dv8tion.jda.api.utils.messages.MessageEditBuilder().setContent(notificationsText(now))
+						.setComponents(notificationRows(now)).build()).queue();
+			}
 			case "notify-pings" -> {
 				Enrollment e = enrollments.requireEnrolled(g, u);
 				enrollments.setSkipNativePings(g, u, !e.skipNativePings());
@@ -536,15 +543,19 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 		return "**Notifications.** Currently: **%s**. Digest at %s (%s), quiet hours %s, at most %d per hour.\n%s"
 				.formatted(shortLabel(e.deliveryMode()), e.digestTime(), e.timezone(),
 						e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap(),
-						e.skipNativePings() ? "When you're @mentioned, Discord pings you and the bot doesn't DM you again."
-								: "When you're @mentioned, Discord pings you and the bot DMs you too.");
+						(e.skipNativePings() ? "When you're @mentioned, Discord pings you and the bot doesn't DM you again."
+								: "When you're @mentioned, Discord pings you and the bot DMs you too.")
+								+ (e.ageRestrictedOptIn() ? "\nAge-restricted channels: **on** (if this server's admins allow them)."
+										: "\nAge-restricted channels: **off** (you aren't alerted about them)."));
 	}
 
 	static List<ActionRow> notificationRows(Enrollment e) {
 		return List.of(ActionRow.of(modeMenu("notify-mode", e.deliveryMode())),
 				ActionRow.of(Button.secondary(CustomId.of(PREFIX, "notify-times"), "Digest time, quiet hours, limits…"),
 						Button.secondary(CustomId.of(PREFIX, "notify-pings"),
-								e.skipNativePings() ? "Also DM me when I'm @mentioned" : "Don't DM me when Discord pings me")));
+								e.skipNativePings() ? "Also DM me when I'm @mentioned" : "Don't DM me when Discord pings me"),
+						Button.secondary(CustomId.of(PREFIX, "notify-age"),
+								e.ageRestrictedOptIn() ? "Turn age-restricted channels off" : "Include age-restricted channels")));
 	}
 
 	// ------------------------------------------------------------------ helpers

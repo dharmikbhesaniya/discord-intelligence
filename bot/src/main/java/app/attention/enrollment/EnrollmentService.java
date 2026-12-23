@@ -188,6 +188,21 @@ public class EnrollmentService implements OptedInCounter {
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("skip_native_pings", skip));
 	}
 
+	/** Hear about age-restricted (NSFW) channels this member can view, where the server allows them. Off by default. */
+	@Transactional
+	public void setAgeRestrictedOptIn(long guildId, long userId, boolean optIn) {
+		requireEnrolled(guildId, userId);
+		jdbc.sql("update member_enrollment set age_restricted_opt_in = ?, updated_at = now() where guild_id = ? and user_id = ?")
+				.params(optIn, guildId, userId).update();
+		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("age_restricted_opt_in", optIn));
+	}
+
+	/** Members of this server who turned age-restricted channels on. */
+	public Set<Long> ageRestrictedOptIns(long guildId) {
+		return new java.util.HashSet<>(jdbc.sql("select user_id from member_enrollment where guild_id = ? and age_restricted_opt_in")
+				.param(guildId).query(Long.class).list());
+	}
+
 	@Transactional
 	public void setHourlyCap(long guildId, long userId, int cap) {
 		requireEnrolled(guildId, userId);
@@ -213,7 +228,8 @@ public class EnrollmentService implements OptedInCounter {
 		return new Enrollment(rs.getLong("guild_id"), rs.getLong("user_id"), Enrollment.Status.valueOf(rs.getString("status")),
 				rs.getInt("consent_version"), Enrollment.DeliveryMode.valueOf(rs.getString("delivery_mode")),
 				time(rs, "digest_time"), rs.getString("timezone"), time(rs, "quiet_start"), time(rs, "quiet_end"),
-				rs.getInt("max_immediate_per_hour"), rs.getBoolean("skip_native_pings"), rs.getBoolean("dm_available"));
+				rs.getInt("max_immediate_per_hour"), rs.getBoolean("skip_native_pings"), rs.getBoolean("dm_available"),
+				rs.getBoolean("age_restricted_opt_in"));
 	}
 
 	private static LocalTime time(ResultSet rs, String col) throws SQLException {

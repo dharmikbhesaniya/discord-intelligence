@@ -5,7 +5,13 @@ import java.time.LocalTime;
 /** A member's participation and delivery settings in one server (blueprint §7 member_enrollment). */
 public record Enrollment(long guildId, long userId, Status status, int consentVersion, DeliveryMode deliveryMode,
 		LocalTime digestTime, String timezone, LocalTime quietStart, LocalTime quietEnd, int hourlyCap,
-		boolean skipNativePings, boolean dmAvailable) {
+		boolean skipNativePings, boolean dmAvailable, boolean ageRestrictedOptIn) {
+
+	public Enrollment(long guildId, long userId, Status status, int consentVersion, DeliveryMode deliveryMode, LocalTime digestTime,
+			String timezone, LocalTime quietStart, LocalTime quietEnd, int hourlyCap, boolean skipNativePings, boolean dmAvailable) {
+		this(guildId, userId, status, consentVersion, deliveryMode, digestTime, timezone, quietStart, quietEnd, hourlyCap, skipNativePings,
+				dmAvailable, false);
+	}
 
 	public enum Status { OPTED_IN, PAUSED, LEFT }
 

@@ -72,6 +72,7 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V16 | optional message sources on `guild_policy` (embeds, attachment names, forum tags, scheduled events) and origin `SCHEDULED_EVENT` (DEV-27) |
 | V17 | snooze and temporary interests on `attention_rule` (`snoozed_until`, `expires_at`, kind `TEMPORARY`, action `DIGEST`) and `reminder` (DEV-28) |
 | V18 | a member's saved items: `saved_item` (references only, DEV-29) |
+| V19 | age-restricted channels opt-in: `guild_policy.read_age_restricted`, `member_enrollment.age_restricted_opt_in` |
 
 
 ## Capability development and manual QA planning (2026-12-22)
@@ -116,3 +117,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `8ddbd02` | Live test scenarios reviewed again: 16 cases added for features without one (forum tags, link previews and non-allowed bots, private scheduled events, stale admin edit, kind snooze, temporary topic, DEV-13 observations, Important only while queued, Discord digest-only rule, bulk delete, native-ping follow-up, dismiss and reminder after edit, combined digest with DMs off, DEV-01 AI timing, token reset); 5 rows' broken table columns fixed; account D added so cases needing a second opted-in member can be run (checklist 270 → 286) | 590 |
 | 2026-12-23 | `37278b1` | New member setting **Also DM me when I'm @mentioned** (`/attention notifications` button, web Delivery switch): turns off the default "skip the bot DM when Discord already pinged"; **Why?** says where to change it; live case U-102 | 593 |
 | 2026-12-23 | `b68913b` | Live test scenarios: permission and channel coverage review: 19 cases in a new §1.7 (role order, deleted role, a role deny beating @everyone, category-level member deny, Read Message History, stage, voice without Connect, age-restricted, public thread in a private channel, archived thread, removed from private thread, role and @here mentions without access, access gained after posting, kick/ban, channel and category deleted, two members with different access) plus S-26…S-28 (new channels per scope mode, no categories in the picker, Administrator); checklist 287 → 309 | 593 |
+| 2026-12-23 | not committed | Age-restricted (NSFW) channels **excluded by default**: read only if a server admin turns them on, and only members who turned them on too hear about them; turning either off cancels waiting DMs and hides the items (V19); live cases P-67 (updated), S-29 | 596 |
