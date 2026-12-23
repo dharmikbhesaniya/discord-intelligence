@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 264 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 266 manual cases.
 
 ---
 
@@ -504,3 +504,16 @@ Four new sources. Each has its own switch in `/admin setup` (a row of buttons), 
 - **Scheduled events:** an event in a voice or stage channel being **created**, **moved** (*moved from 2026-12-24 15:00 UTC to … 17:00 UTC*) or **cancelled** becomes an item for members who follow meetings or events and can see that channel. Each item links to the event, and a move or cancellation is shown in **Follow-ups**. Starting or ending isn't news. **External** events (a place, no channel) are skipped: there's no channel to check who may see them.
 
 Everything read this way is added to the message's text, so it is shown, redacted for AI, kept, purged and permission-checked exactly like message text. Reactions, pins and voice are still not read: reactions are noisy, pin notices are ignored on purpose, and voice would mean processing audio. Owner's choice (2026-12-23): all four sources.
+
+## DEV-28: your own timing controls (2026-12-23)
+All of these are the member's explicit choice, per server, and Quiet mode and quiet hours still win.
+- **Snooze a rule or kind:** on the web, snooze one of your own rules for 1 hour, 1 day or 1 week, or until you resume it. Own kinds have a **zZ** button that snoozes them for a week. It doesn't match meanwhile, other members are unaffected, and it's listed as *Snoozed until …* with **Resume**.
+- **Temporary interests:** **Follow something for a few days**: a topic or keyword for 1–30 days (e.g. `deploy` during a release week). It matches like a watched one, stops by itself, and doesn't change your saved topics and keywords. At most 10 at a time.
+- **Rule priority, "only in my digest":** a new rule option, on the web and in Discord's rule form. Its matches go to your digest and never cause a DM by themselves. A critical outage, an always-notify keyword, a notify-now rule or a mention still interrupts. **Why?** says *your rule **X** is set to only in your digest, so it waits for your digest*. So rule priorities are now notify now / treat as important / only in my digest / never.
+- **Remind me:** on **Follow-ups**, pick a date and time (in your time zone for that server) for one reminder DM: *⏰ Reminder you asked for · server*, with the message, its facts and a link.
+  - Within 30 days, and only for messages you can open.
+  - When it's due it's checked again. A deleted, no-longer-visible or now-"cancelled" message cancels it.
+  - Quiet hours move it to their end; Quiet mode keeps it in your inbox (no DM).
+  - Nothing is reminded unless you ask.
+- Per-server digests were already in place (DEV-25: each server's own digest time, optional combining).
+- Owner's choices (2026-12-23): all four.

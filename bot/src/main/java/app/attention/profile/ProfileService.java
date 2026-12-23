@@ -1,5 +1,6 @@
 package app.attention.profile;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -47,25 +48,54 @@ public class ProfileService {
 		this.events = events;
 	}
 
+	/** A member's settings as they set them (for showing and editing): snoozed rules listed, temporary interests apart. */
 	public Profile profile(long guildId, long userId) {
-		return profiles(guildId, List.of(userId)).getOrDefault(userId, Profile.empty());
+		return load(guildId, List.of(userId), false).getOrDefault(userId, Profile.empty());
 	}
 
 	/** Profiles of many members in one query (for compiling a server's rule index). Members without rules are absent. */
 	public Map<Long, Profile> profiles(long guildId, java.util.Collection<Long> userIds) {
+		return load(guildId, userIds, true);
+	}
+
+	/**
+	 * @param forMatching DEV-28: what matches messages now: without snoozed rules and kinds, with temporary interests
+	 *                    that haven't expired added to the watched topics and keywords
+	 */
+	private Map<Long, Profile> load(long guildId, java.util.Collection<Long> userIds, boolean forMatching) {
 		Map<Long, Map<String, JsonNode>> byUser = new HashMap<>();
+		Map<Long, Set<String>> tempTopics = new HashMap<>();
+		Map<Long, List<String>> tempKeywords = new HashMap<>();
 		Map<Long, List<CustomRule>> customByUser = new HashMap<>();
 		Map<Long, List<CustomKind>> kindsByUser = new HashMap<>();
 		if (userIds.isEmpty()) {
 			return Map.of();
 		}
 		jdbc.sql("""
-				select user_id, kind, action, condition::text, rule_id from attention_rule
+				select user_id, kind, action, condition::text, rule_id,
+				       coalesce(snoozed_until > now(), false), coalesce(expires_at <= now(), false) from attention_rule
 				where guild_id = :g and user_id in (:u) and enabled order by created_at, rule_id""")
 				.param("g", guildId).param("u", userIds)
 				.query(rs -> {
 					long user = rs.getLong(1);
 					JsonNode condition = json.readTree(rs.getString(4));
+					boolean snoozed = rs.getBoolean(6), expired = rs.getBoolean(7);
+					if ("TEMPORARY".equals(rs.getString(2))) {
+						if (forMatching && !expired) {
+							String value = condition.get("value").asString();
+							if ("TOPIC".equals(condition.get("type").asString())) {
+								tempTopics.computeIfAbsent(user, k -> new LinkedHashSet<>()).add(value);
+							}
+							else {
+								tempKeywords.computeIfAbsent(user, k -> new ArrayList<>()).add(value);
+							}
+							byUser.computeIfAbsent(user, k -> new HashMap<>());
+						}
+						return;
+					}
+					if (forMatching && snoozed) {
+						return;                                                    // DEV-28: snoozed: doesn't match until it ends
+					}
 					if ("CUSTOM_KIND".equals(rs.getString(2))) {
 						kindsByUser.computeIfAbsent(user, k -> new ArrayList<>()).add(new CustomKind(rs.getObject(5, java.util.UUID.class),
 								condition.get("name").asString(), strings(condition, "phrases"),
@@ -82,8 +112,21 @@ public class ProfileService {
 					}
 				});
 		Map<Long, Profile> out = new HashMap<>();
-		byUser.forEach((user, rules) -> out.put(user, toProfile(rules, customByUser.getOrDefault(user, List.of()),
-				kindsByUser.getOrDefault(user, List.of()))));
+		byUser.forEach((user, rules) -> {
+			Profile base = toProfile(rules, customByUser.getOrDefault(user, List.of()), kindsByUser.getOrDefault(user, List.of()));
+			Set<String> topicsNow = tempTopics.getOrDefault(user, Set.of());
+			List<String> keywordsNow = tempKeywords.getOrDefault(user, List.of());
+			if (topicsNow.isEmpty() && keywordsNow.isEmpty()) {
+				out.put(user, base);
+				return;
+			}
+			Set<String> t = new LinkedHashSet<>(base.topics());
+			topicsNow.stream().filter(x -> !base.mutedTopics().contains(x)).forEach(t::add);        // muted still wins
+			List<String> k = new ArrayList<>(base.keywords());
+			keywordsNow.stream().filter(x -> !k.contains(x) && !base.alwaysKeywords().contains(x)).forEach(k::add);
+			out.put(user, new Profile(t, base.mutedTopics(), k, base.alwaysKeywords(), base.channels(), base.eventTypes(), base.rules(),
+					base.customKinds()));
+		});
 		return out;
 	}
 
@@ -317,6 +360,127 @@ public class ProfileService {
 		Set<String> both = new LinkedHashSet<>(watch);
 		both.retainAll(mute);
 		return both.isEmpty() ? null : "Muted wins, so these won't notify you: " + String.join(", ", both);
+	}
+
+	// ------------------------------------------------------------------ DEV-28: snooze and temporary interests
+
+	/** Far enough ahead to mean "until I resume it". */
+	static final Instant UNTIL_RESUMED = Instant.parse("9999-12-31T00:00:00Z");
+	public static final int MAX_TEMPORARY = 10;
+	public static final int MAX_TEMPORARY_DAYS = 30;
+
+	/**
+	 * Pause one of the member's own rules or kinds: it doesn't match until the time is up (or they resume it). Listed in their
+	 * settings meanwhile. Matching picks the change up at once; the end takes effect within {@code RuleIndexCache.MAX_AGE}.
+	 *
+	 * @param duration null = until resumed
+	 */
+	@Transactional
+	public Instant snoozeRule(long guildId, long userId, java.util.UUID ruleId, java.time.Duration duration) {
+		Instant until = duration == null ? UNTIL_RESUMED : Instant.now().plus(duration);
+		int n = jdbc.sql("""
+				update attention_rule set snoozed_until = ?, updated_at = now()
+				where guild_id = ? and user_id = ? and rule_id = ? and kind in ('COMPOSITE', 'CUSTOM_KIND')""")
+				.params(java.sql.Timestamp.from(until), guildId, userId, ruleId).update();
+		if (n == 0) {
+			throw new UserError("That isn't one of your rules or kinds.");
+		}
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("snoozed", ruleId.toString()));
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		return until;
+	}
+
+	@Transactional
+	public void resumeRule(long guildId, long userId, java.util.UUID ruleId) {
+		int n = jdbc.sql("""
+				update attention_rule set snoozed_until = null, updated_at = now()
+				where guild_id = ? and user_id = ? and rule_id = ? and kind in ('COMPOSITE', 'CUSTOM_KIND')""")
+				.params(guildId, userId, ruleId).update();
+		if (n == 0) {
+			throw new UserError("That isn't one of your rules or kinds.");
+		}
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("resumed", ruleId.toString()));
+		events.publishEvent(new ProfileChanged(guildId, userId));
+	}
+
+	/** The member's rules and kinds that are snoozed now, with when they match again. */
+	public Map<java.util.UUID, Instant> snoozes(long guildId, long userId) {
+		Map<java.util.UUID, Instant> out = new java.util.LinkedHashMap<>();
+		jdbc.sql("""
+				select rule_id, snoozed_until from attention_rule
+				where guild_id = ? and user_id = ? and snoozed_until > now() order by snoozed_until""")
+				.params(guildId, userId)
+				.query((rs, i) -> out.put(rs.getObject(1, java.util.UUID.class), rs.getTimestamp(2).toInstant())).list();
+		return out;
+	}
+
+	/** A topic or keyword the member follows for a few days only. */
+	public record TemporaryInterest(java.util.UUID id, String type, String value, Instant until) {
+	}
+
+	/** Follow a topic or keyword for {@code days} (1–30); it stops by itself. */
+	@Transactional
+	public java.util.UUID addTemporary(long guildId, long userId, String type, String value, int days) {
+		if (!"TOPIC".equals(type) && !"KEYWORD".equals(type)) {
+			throw new UserError("Follow a topic or a keyword.");
+		}
+		if (days < 1 || days > MAX_TEMPORARY_DAYS) {
+			throw new UserError("Follow it for 1 to " + MAX_TEMPORARY_DAYS + " days.");
+		}
+		String v;
+		if ("TOPIC".equals(type)) {
+			v = value == null ? "" : value.strip();
+			checkTopics(guildId, Set.of(v));
+		}
+		else {
+			List<String> parsed = Keywords.parse(value);
+			if (parsed.size() != 1) {
+				throw new UserError("Give one keyword or phrase.");
+			}
+			v = parsed.getFirst();
+		}
+		long existing = jdbc.sql("select count(*) from attention_rule where guild_id = ? and user_id = ? and kind = 'TEMPORARY' and expires_at > now()")
+				.params(guildId, userId).query(Long.class).single();
+		if (existing >= MAX_TEMPORARY) {
+			throw new UserError("You can follow at most " + MAX_TEMPORARY + " things temporarily.");
+		}
+		java.util.UUID id = jdbc.sql("""
+				insert into attention_rule (guild_id, user_id, kind, condition, action, expires_at)
+				values (?, ?, 'TEMPORARY', ?::jsonb, 'BOOST', now() + make_interval(days => ?)) returning rule_id""")
+				.params(guildId, userId, json.writeValueAsString(Map.of("type", type, "value", v)), days)
+				.query(java.util.UUID.class).single();
+		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("temporary", type, "days", days));
+		events.publishEvent(new ProfileChanged(guildId, userId));
+		return id;
+	}
+
+	/** The member's temporary interests that haven't ended, soonest end first. */
+	public List<TemporaryInterest> temporary(long guildId, long userId) {
+		return jdbc.sql("""
+				select rule_id, condition::text, expires_at from attention_rule
+				where guild_id = ? and user_id = ? and kind = 'TEMPORARY' and expires_at > now() order by expires_at""")
+				.params(guildId, userId)
+				.query((rs, i) -> {
+					JsonNode c = json.readTree(rs.getString(2));
+					return new TemporaryInterest(rs.getObject(1, java.util.UUID.class), c.get("type").asString(), c.get("value").asString(),
+							rs.getTimestamp(3).toInstant());
+				}).list();
+	}
+
+	@Transactional
+	public boolean removeTemporary(long guildId, long userId, java.util.UUID id) {
+		int n = jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = 'TEMPORARY' and rule_id = ?")
+				.params(guildId, userId, id).update();
+		if (n > 0) {
+			events.publishEvent(new ProfileChanged(guildId, userId));
+		}
+		return n > 0;
+	}
+
+	/** Temporary interests that ended are deleted (they no longer match anyway). */
+	@org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT10M")
+	void purgeExpiredTemporary() {
+		jdbc.sql("delete from attention_rule where kind = 'TEMPORARY' and expires_at <= now()").update();
 	}
 
 	/** Watched keywords (BOOST) and always-notify keywords (ALWAYS). A keyword in both lists counts as always. */

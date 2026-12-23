@@ -189,7 +189,7 @@ public class AttentionEngine {
 		for (Candidate.Match match : c.matches()) {
 			relevance = Math.max(relevance, switch (match.reason()) {
 				case MENTIONED, CUSTOM_NOTIFY -> 1.0;
-				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH, CUSTOM_RULE, CUSTOM_KIND -> 0.8;
+				case TOPIC, KEYWORD, ROLE_MENTIONED, CHANNEL_HIGH, CUSTOM_RULE, CUSTOM_KIND, CUSTOM_DIGEST -> 0.8;
 				case MEANING -> 0.7;                                          // AI-judged, so a little below a word match (P68)
 				case EVERYONE_MENTIONED -> 0.3;
 				default -> 0;
@@ -197,7 +197,7 @@ public class AttentionEngine {
 			explicit = Math.max(explicit, switch (match.reason()) {
 				case ALWAYS_KEYWORD, CUSTOM_NOTIFY -> 1.0;
 				case KEYWORD, CUSTOM_RULE -> 0.8;
-				case EVENT_TYPE, CHANNEL_HIGH, CUSTOM_KIND -> 0.6;            // choices the member made explicitly (a followed kind)
+				case EVENT_TYPE, CHANNEL_HIGH, CUSTOM_KIND, CUSTOM_DIGEST -> 0.6;   // choices the member made explicitly (a followed kind)
 				default -> 0;
 			});
 		}
@@ -229,6 +229,13 @@ public class AttentionEngine {
 		boolean hold = pending != null && !alreadyNotified && table.closeCall(in, understanding.closeCallBand());
 		if (hold) {
 			outcome = Outcome.DIGEST;
+		}
+		// DEV-28: a rule the member set to "only in my digest" never causes a DM by itself; a critical alert, an always-notify
+		// setting or a mention still does.
+		if (outcome == Outcome.IMMEDIATE && c.has(Reason.CUSTOM_DIGEST) && !critical && !always(c) && !c.has(Reason.MENTIONED)) {
+			outcome = Outcome.DIGEST;
+			c.matches().stream().filter(x -> x.reason() == Reason.CUSTOM_DIGEST).findFirst()
+					.ifPresent(x -> reasons.add("RULE_DIGEST_ONLY:" + x.detail()));
 		}
 		if (overflow && (outcome == Outcome.IMMEDIATE || outcome == Outcome.DIGEST)) {
 			outcome = Outcome.INBOX;                                           // V-AUTH-06
@@ -404,7 +411,7 @@ public class AttentionEngine {
 		String d = top.detail() == null ? "" : top.detail();
 		return switch (top.reason()) {
 			case ALWAYS_KEYWORD, KEYWORD -> "the word “" + d + "”";
-			case CUSTOM_NOTIFY, CUSTOM_RULE -> "their alert “" + d + "”";
+			case CUSTOM_NOTIFY, CUSTOM_RULE, CUSTOM_DIGEST -> "their alert “" + d + "”";
 			case TOPIC -> "the topic “" + d + "”";
 			case CUSTOM_KIND, MEANING -> "“" + d + "”";
 			case EVENT_TYPE -> "“" + app.attention.profile.EventTypes.LABELS.getOrDefault(d, d) + "”";

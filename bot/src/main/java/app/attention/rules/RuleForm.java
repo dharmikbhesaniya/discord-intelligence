@@ -63,6 +63,7 @@ final class RuleForm {
 		StringSelectMenu action = StringSelectMenu.create("action")
 				.addOption("Notify me right away", CustomRule.Action.NOTIFY.name(), "A DM as soon as it's posted")
 				.addOption("Treat as important", CustomRule.Action.IMPORTANT.name(), "DM, digest or inbox depending on urgency")
+				.addOption("Only in my digest", CustomRule.Action.DIGEST.name(), "Never a DM by itself; critical alerts still interrupt")
 				.addOption("Never notify me", CustomRule.Action.NEVER.name(), "Like muting: beats every other setting")
 				.setDefaultValues(draft.action().name())
 				.setRequiredRange(1, 1).build();

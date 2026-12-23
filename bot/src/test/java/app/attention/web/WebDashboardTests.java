@@ -228,6 +228,53 @@ class WebDashboardTests {
 				.andExpect(jsonPath("$.error").value(Matchers.containsString("isn't one of your follow-ups")));
 	}
 
+	/** DEV-28: snooze and resume a rule, follow something temporarily, and reminders: the member's own, checked, CSRF-protected. */
+	@Test
+	void timingControlsOnTheWeb_DEV28() throws Exception {
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk());
+		String rule = profiles.addRule(GUILD_ID, MEMBER_ID, new app.attention.profile.CustomRule(null, "Kraken", List.of("kraken"), false,
+				Set.of(), Set.of(), Set.of(), app.attention.profile.CustomRule.Action.DIGEST), List.of()).id().toString();
+		String snooze = "/api/servers/" + GUILD_ID + "/member/rules/" + rule + "/snooze";
+		mvc.perform(put(snooze).cookie(session).contentType(MediaType.APPLICATION_JSON).content("""
+				{"duration":"1d"}""")).andExpect(status().isForbidden());
+		mvc.perform(put(snooze).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"duration":"2y"}""")).andExpect(status().isBadRequest());
+		mvc.perform(put(snooze).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"duration":"1d"}""")).andExpect(status().isOk());
+		mvc.perform(get("/api/servers/{g}/member", GUILD_ID).cookie(session))
+				.andExpect(jsonPath("$.snoozedUntil['" + rule + "']").exists())
+				.andExpect(jsonPath("$.profile.rules[0].action").value("DIGEST"));
+		mvc.perform(put(snooze).cookie(session).header("X-Requested-With", "AttentionWeb").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"duration":"resume"}""")).andExpect(status().isOk());
+		mvc.perform(get("/api/servers/{g}/member", GUILD_ID).cookie(session)).andExpect(jsonPath("$.snoozedUntil['" + rule + "']").doesNotExist());
+
+		mvc.perform(post("/api/servers/{g}/member/temporary", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON).content("""
+								{"type":"KEYWORD","value":"kraken","days":7}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].value").value("kraken"));
+		mvc.perform(post("/api/servers/{g}/member/temporary", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"type":"KEYWORD","value":"x","days":90}""")).andExpect(status().isBadRequest());
+		String temp = profiles.temporary(GUILD_ID, MEMBER_ID).getFirst().id().toString();
+		mvc.perform(delete("/api/servers/{g}/member/temporary/{id}", GUILD_ID, temp).cookie(session).header("X-Requested-With", "AttentionWeb"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+		mvc.perform(put("/api/me/reminders/{g}/{m}", GUILD_ID, 123456789L).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON).content("""
+								{"at":"2099-01-01T10:00"}"""))
+				.andExpect(status().isBadRequest());                                                         // not their message
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {

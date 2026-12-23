@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 572 automated tests on a real database; contract cross-checked in two languages; 264-case manual plan |
+| **Well tested** | 579 automated tests on a real database; contract cross-checked in two languages; 266-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [264 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [266 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 264 live scenarios (including the AI cases A-01…A-28 if AI will be used);
+- run the 266 live scenarios (including the AI cases A-01…A-28 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -207,3 +207,10 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 - Only **rich** embeds are read; an integration that posts other embed types isn't read. File names can be misleading; the files themselves are never opened.
 - The new `SCHEDULED_EVENTS` intent is requested always (it isn't privileged); events are dropped unless the switch is on.
 - Reactions, pins and voice are still not read.
+
+## DEV-28 remaining limitations
+- A snooze or temporary interest **ending** takes effect within 5 minutes (the rule index refresh); starting one is immediate.
+- Snooze covers your own rules and kinds, not single watched topics or keywords. Mute or remove those, or use a temporary interest the other way round.
+- Snooze, temporary interests and reminders are on the web only; in Discord only the "only in my digest" rule option is new.
+- A reminder is one DM at the time you chose; it isn't repeated, and it doesn't turn a stated deadline into a date by itself.
+- "Only in my digest" doesn't hold back a message that also matches an always-notify keyword, a notify-now rule or a mention, or that is critical.

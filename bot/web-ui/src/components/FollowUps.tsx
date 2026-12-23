@@ -26,6 +26,7 @@ export function FollowUps({
   const [data, setData] = useState<FollowUpsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [remindAt, setRemindAt] = useState<Record<string, string>>({});
 
   async function load(all: boolean) {
     setLoading(true);
@@ -47,6 +48,24 @@ export function FollowUps({
     try {
       await api.setFollowUpState(f.guildId, f.messageId, state);
       onNotify('success', state === 'DONE' ? 'Marked done.' : state === 'DISMISSED' ? 'Dismissed.' : 'Reopened.');
+      await load(showClosed);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Could not save.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remind(f: FollowUp, at: string | null) {
+    setBusy(true);
+    try {
+      if (at) {
+        await api.setReminder(f.guildId, f.messageId, at);
+        onNotify('success', 'I will remind you then (in your time zone for that server).');
+      } else {
+        await api.cancelReminder(f.guildId, f.messageId);
+        onNotify('info', 'Reminder cancelled.');
+      }
       await load(showClosed);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Could not save.');
@@ -122,6 +141,23 @@ export function FollowUps({
               <a href={f.jumpUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
                 Open in Discord <ExternalLink size={13} />
               </a>
+              {f.reminderAt ? (
+                <>
+                  <span className="subtle">Reminder: {new Date(f.reminderAt).toLocaleString()}</span>
+                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void remind(f, null)}>
+                    Cancel reminder
+                  </button>
+                </>
+              ) : (
+                <>
+                  <input type="datetime-local" className="input" aria-label="Remind me at (your time zone for this server)"
+                    value={remindAt[f.messageId] ?? ''} onChange={(e) => setRemindAt((p) => ({ ...p, [f.messageId]: e.target.value }))} />
+                  <button type="button" className="btn btn-sm" disabled={busy || !remindAt[f.messageId]}
+                    onClick={() => void remind(f, remindAt[f.messageId])}>
+                    Remind me
+                  </button>
+                </>
+              )}
               {f.state === 'OPEN' ? (
                 <>
                   <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void mark(f, 'DONE')}>

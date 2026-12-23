@@ -109,6 +109,8 @@ final class Explanations {
 				case "OWN_SETTINGS" -> matched.add("one of your own settings");
 				case "CUSTOM_NOTIFY" -> matched.add("your rule **" + detail + "** (notify right away)");
 				case "CUSTOM_RULE" -> matched.add("your rule **" + detail + "**");
+				case "CUSTOM_DIGEST" -> matched.add("your rule **" + detail + "** (only in your digest)");
+				case "RULE_DIGEST_ONLY" -> because.add("your rule **" + detail + "** is set to only in your digest, so it waits for your digest");
 				case "CUSTOM_KIND" -> matched.add("your own kind of message **" + detail + "**");
 				case "MEANING" -> matched.add("it's about **" + detail + "**, which you follow (matched by meaning by Jev, an AI)");
 				case "CORROBORATED" -> because.add(detail + " different people reported the same problem within 30 minutes, so it was treated as a confirmed incident");

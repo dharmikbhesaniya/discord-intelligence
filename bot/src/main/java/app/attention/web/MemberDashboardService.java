@@ -60,12 +60,14 @@ class MemberDashboardService {
 
 	private final app.attention.enrollment.MemberPreferences preferences;
 	private final app.attention.inbox.FollowUpService followUpService;
+	private final app.attention.inbox.ReminderService reminders;
 
 	MemberDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
 			EnrollmentService enrollments, ProfileService profiles, TopicCatalog topics, RuleDraftService ruleDrafts,
 			InboxService inbox, FeedbackService feedback, DecisionQueries decisions,
 			DiscordDirectory directory, DiscordOAuthService oauth, app.attention.enrollment.MemberPreferences preferences,
-			app.attention.inbox.FollowUpService followUpService) {
+			app.attention.inbox.FollowUpService followUpService, app.attention.inbox.ReminderService reminders) {
+		this.reminders = reminders;
 		this.preferences = preferences;
 		this.followUpService = followUpService;
 		this.guard = guard;
@@ -139,7 +141,73 @@ class MemberDashboardService {
 				directory.runtimeInfo().limitedMode(), member.canManageServer(), EnrollmentService.CONSENT_VERSION,
 				CONSENT_NOTICE, toEnrollmentDto(enrollment), toProfileDto(profile), visible, topics.defaultIds(),
 				serverTopics, eventTypeOptions(), deliveryModeOptions(), feedbackReasonOptions(),
-				app.attention.profile.KindPresets.ALL.stream().map(p -> new KindPresetDto(p.key(), p.name(), p.words())).toList());
+				app.attention.profile.KindPresets.ALL.stream().map(p -> new KindPresetDto(p.key(), p.name(), p.words())).toList(),
+				snoozed(guildId, session.userId()), temporaryDtos(guildId, session.userId()));
+	}
+
+	// ------------------------------------------------------------------ DEV-28: timing controls
+
+	private Map<String, String> snoozed(long guildId, long userId) {
+		Map<String, String> out = new java.util.LinkedHashMap<>();
+		profiles.snoozes(guildId, userId).forEach((id, until) -> out.put(id.toString(), until.toString()));
+		return out;
+	}
+
+	private List<TemporaryInterestDto> temporaryDtos(long guildId, long userId) {
+		return profiles.temporary(guildId, userId).stream()
+				.map(t -> new TemporaryInterestDto(t.id().toString(), t.type(), t.value(), t.until().toString())).toList();
+	}
+
+	/** @param req duration 1h, 1d, 1w, forever (until resumed) or resume */
+	Map<String, String> snoozeRule(WebSession session, long guildId, String rawRuleId, SnoozeRequest req) {
+		guard.requireMember(guildId, session.userId());
+		enrollments.requireEnrolled(guildId, session.userId());
+		java.util.UUID id = parseUuid(rawRuleId, "rule");
+		String d = req == null || req.duration() == null ? "" : req.duration().strip();
+		switch (d) {
+			case "resume" -> profiles.resumeRule(guildId, session.userId(), id);
+			case "1h" -> profiles.snoozeRule(guildId, session.userId(), id, java.time.Duration.ofHours(1));
+			case "1d" -> profiles.snoozeRule(guildId, session.userId(), id, java.time.Duration.ofDays(1));
+			case "1w" -> profiles.snoozeRule(guildId, session.userId(), id, java.time.Duration.ofDays(7));
+			case "forever" -> profiles.snoozeRule(guildId, session.userId(), id, null);
+			default -> throw new UserError("Snooze for 1h, 1d or 1w, forever (until you resume it), or resume.");
+		}
+		return snoozed(guildId, session.userId());
+	}
+
+	List<TemporaryInterestDto> addTemporary(WebSession session, long guildId, TemporaryRequest req) {
+		guard.requireMember(guildId, session.userId());
+		enrollments.requireEnrolled(guildId, session.userId());
+		if (req == null) {
+			throw new UserError("Say what to follow, and for how many days.");
+		}
+		profiles.addTemporary(guildId, session.userId(), req.type(), req.value(), req.days());
+		return temporaryDtos(guildId, session.userId());
+	}
+
+	List<TemporaryInterestDto> removeTemporary(WebSession session, long guildId, String rawId) {
+		guard.requireMember(guildId, session.userId());
+		if (!profiles.removeTemporary(guildId, session.userId(), parseUuid(rawId, "interest"))) {
+			throw new WebExceptions.NotFoundException("Not found.");
+		}
+		return temporaryDtos(guildId, session.userId());
+	}
+
+	/** @param req at: a local date and time ("2026-12-24T16:00") in the member's time zone for that server */
+	String setReminder(WebSession session, long guildId, long messageId, ReminderRequest req) {
+		guard.requireMember(guildId, session.userId());
+		java.time.LocalDateTime at;
+		try {
+			at = java.time.LocalDateTime.parse(req == null || req.at() == null ? "" : req.at().strip());
+		}
+		catch (java.time.format.DateTimeParseException e) {
+			throw new UserError("Pick a date and time.");
+		}
+		return reminders.set(session.userId(), guildId, messageId, at).toString();
+	}
+
+	void cancelReminder(WebSession session, long guildId, long messageId) {
+		reminders.cancel(session.userId(), guildId, messageId);
 	}
 
 	EnrollmentDto optIn(WebSession session, long guildId, OptInRequest req) {
@@ -401,6 +469,8 @@ class MemberDashboardService {
 		Map<Long, Boolean> member = new java.util.HashMap<>();
 		java.util.function.LongPredicate stillMember = g -> member.computeIfAbsent(g, x -> directory.member(x, user).isPresent());
 		var result = followUpService.followUps(user, stillMember, includeClosed);
+		Map<String, String> reminderAt = new java.util.HashMap<>();
+		reminders.pending(user).forEach(r -> reminderAt.put(r.guildId() + ":" + r.messageId(), r.at().toString()));
 		Map<Long, Map<Long, String>> channels = new java.util.HashMap<>();
 		java.util.function.Function<app.attention.events.JournaledMessage, String> channelName = m -> {
 			var names = channels.computeIfAbsent(m.guildId(), x -> WebAccessGuard.channelNames(directory.guild(x).orElse(null)));
@@ -409,7 +479,8 @@ class MemberDashboardService {
 		};
 		List<FollowUpDto> items = result.items().stream().map(f -> new FollowUpDto(String.valueOf(f.guildId()), serverName(f.guildId()),
 				String.valueOf(f.message().messageId()), f.decision().eventType(), f.kinds(), f.evidence(), f.state(), f.message().text(),
-				channelName.apply(f.message()), f.message().jumpUrl(), f.decision().createdAt().toString())).toList();
+				channelName.apply(f.message()), f.message().jumpUrl(), f.decision().createdAt().toString(),
+				reminderAt.get(f.guildId() + ":" + f.message().messageId()))).toList();
 		List<TimelineDto> incidents = result.incidents().stream().map(t -> new TimelineDto(String.valueOf(t.guildId()), serverName(t.guildId()),
 				t.eventType(), t.state(), t.confirmedBy(), t.entries().stream().map(e -> new TimelineEntryDto(e.label(), e.message().text(),
 						channelName.apply(e.message()), e.message().jumpUrl(), String.valueOf(e.message().createdAt()))).toList())).toList();

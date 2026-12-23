@@ -4,7 +4,7 @@ All numbers are from real runs. The date of each measurement is given.
 
 ## 5.1 Automated tests (2026-12-17)
 
-- **572 tests, 0 failures, 1 skipped** (2026-12-23, after DEV-27, clean build, 49 s; 560 after DEV-26; 552 after DEV-25; 546 after DEV-24; 545 after DEV-23; 518 after DEV-22; 514 after DEV-21; 509 after DEV-20; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
+- **579 tests, 0 failures, 1 skipped** (2026-12-23, after DEV-28, clean build; 572 after DEV-27; 560 after DEV-26; 552 after DEV-25; 546 after DEV-24; 545 after DEV-23; 518 after DEV-22; 514 after DEV-21; 509 after DEV-20; 500 after DEV-19; 493 after DEV-18; 489 after DEV-17; 482 after DEV-16; 477 after DEV-15; 474 after DEV-14; 470 after DEV-13; 457 after DEV-12; 439 after DEV-11, 433 after DEV-10, 414 after DEV-09, 407 after DEV-08, 379 after DEV-07, 376 after DEV-06, 370 after DEV-05, 363 after DEV-04, 356 after DEV-03, 354 after DEV-01 and DEV-02, 347 before). The skipped one compares against the real TypeSafe Jev model and needs an API key. The newest is `EnrollmentServiceTests.refusedDmsComeBackAfterResumeOrSetup_P70` (bug P70). (Earlier runs: 346 after the P69 review; 339 before the final review fixes on 2026-12-17; 307, 289, 283 and 276 on 2026-12-16, 273 on 2026-12-14, 269 on 2026-12-11.)
 - **AI roles (P69):** Jev decides, Claude or ChatGPT writes. New or reworked tests: `AiHelpTests` (19, pipeline with a scripted Jev and writer: consent, second opinion, meaning match and its limits, one Jev call per message, no call for short or caught-up messages, redacted labels, five close-call cases, drafts, summaries, ChatGPT as writer, an AI outage), `CloseCallTableTests` (5), `JevModelTests` (10, against a local fake Jev: only the needed questions, yes/no answers, partial answers, close calls, tokens), `OpenAiGatewayTests` (5, against a local fake OpenAI server: request shape, tokens, cut-off/refused/empty answers, HTTP errors, timeout), `ModelGateTests` (5, daily ceilings, token counts, a used-up ceiling never sticks the breaker, unexpected errors never escape), `ModelPropertiesTests` (5), `WriterAnswerTests` (4), `CloseCallExplanationTests` (2), `AiNoticeTests` (1). `AiHelpTests` has 20 and `OpenAiGatewayTests` 7 after the review (a stalled answer body times out; a bad base URL is "unavailable", not a crash; a meaning match is credited to Jev in **Why?**). No test calls a real service. **Accuracy, latency and cost with real Jev, Claude or ChatGPT are not measured yet** (no keys).
 - **AI help (P68, as first built; reworked in P69 above):** 18 new tests: 7 answer-checking tests and 11 pipeline tests with a scripted Claude: consent, second opinion, invalid answers, meaning match (and its confidence and access limits), AI rule drafts and their fallback, summaries (cleaned, written once, never for shared alerts), and an AI outage. No test calls the real service. **Accuracy with real Claude is not measured yet** (needs a key; see §5.3).
 - **Database:** the tests run on a real PostgreSQL database (Testcontainers). Only Discord is replaced, at the edges.
@@ -79,7 +79,7 @@ Details: [benchmark report](../../bot/docs/benchmark-report.md).
 | Errors / warnings in logs | none |
 | Prometheus | scraping; 8 rules loaded; none firing |
 
-Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 264 manual scenarios (including the AI cases A-01…A-28), own rules, server topics and sharing.
+Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 266 manual scenarios (including the AI cases A-01…A-28), own rules, server topics and sharing.
 
 ## 5.6 Security checks (2026-12-06)
 
@@ -224,3 +224,18 @@ New tests:
 - The web admin policy test now saves sources.
 
 Clean build: **572 tests, 0 failures, 1 skipped** (49 s); `check_contracts.py` → ALL CHECKS PASSED. One earlier full run stalled for 9 minutes after the tests had finished and was stopped; the repeat took 49 s (a Docker/Testcontainers hiccup, not a test). Not run on Discord: real embeds, forum tags and scheduled events (S-20, S-21).
+
+## DEV-28 verification — 2026-12-23
+`TimingControlsTests` (6, end to end):
+- a snoozed rule doesn't match, other members still do, it matches again after resume, and only your own rule can be snoozed;
+- a temporary keyword matches until it expires, then stops and isn't listed; the saved keywords are unchanged; 31 days is refused;
+- a digest-only rule sends to the digest with `RULE_DIGEST_ONLY`, but a critical outage still DMs;
+- a reminder arrives once at the chosen time;
+- deleted and cancelled messages cancel their reminders, quiet hours postpone, Quiet mode keeps it in the inbox;
+- reminders only for the future, within 30 days and for your own items; forget deletes them.
+
+These were new methods, so the first red was a compile failure. Three behaviour mutations were caught: matching ignoring snoozes, no digest-only cap, and no "cancelled" check on reminders.
+
+`WebDashboardTests.timingControlsOnTheWeb_DEV28` covers: CSRF required (403), invalid snooze and too-long temporary refused (400), snooze, resume and the temporary add/remove round trip, a reminder for someone else's message refused.
+
+Clean build: **579 tests, 0 failures, 1 skipped**; web build OK; `ModularityTests` pass; `check_contracts.py` → ALL CHECKS PASSED. Not run on Discord or in a real browser (F-22, F-23).

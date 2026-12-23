@@ -93,7 +93,11 @@ export function MemberWorkspace({
   const [ruleTopics, setRuleTopics] = useState<string[]>([]);
   const [ruleEvents, setRuleEvents] = useState<string[]>([]);
   const [ruleChannels, setRuleChannels] = useState<string[]>([]);
-  const [ruleAction, setRuleAction] = useState<'NOTIFY' | 'IMPORTANT' | 'NEVER'>('NOTIFY');
+  const [ruleAction, setRuleAction] = useState<'NOTIFY' | 'IMPORTANT' | 'DIGEST' | 'NEVER'>('NOTIFY');
+  // DEV-28: temporary interest form
+  const [tempType, setTempType] = useState<'TOPIC' | 'KEYWORD'>('KEYWORD');
+  const [tempValue, setTempValue] = useState('');
+  const [tempDays, setTempDays] = useState(7);
 
   // Notifications & schedule state
   const [deliveryMode, setDeliveryMode] = useState('IMMEDIATE');
@@ -635,6 +639,59 @@ export function MemberWorkspace({
                   </button>
                 </div>
 
+                <div className="card-subtle stack-sm" aria-label="Temporary interests">
+                  <strong>Follow something for a few days</strong>
+                  <span className="subtle">It stops by itself, e.g. a keyword during an incident week. Your saved topics and keywords don't change.</span>
+                  <div className="row">
+                    <select className="select" aria-label="Topic or keyword" value={tempType}
+                      onChange={(e) => setTempType(e.target.value as 'TOPIC' | 'KEYWORD')}>
+                      <option value="KEYWORD">Keyword</option>
+                      <option value="TOPIC">Topic</option>
+                    </select>
+                    {tempType === 'TOPIC' ? (
+                      <select className="select" aria-label="Topic" value={tempValue} onChange={(e) => setTempValue(e.target.value)}>
+                        <option value="">Choose a topic…</option>
+                        {allTopics.map((t) => (
+                          <option key={t.id} value={t.id}>{t.id}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input className="input" aria-label="Keyword" placeholder="e.g. kraken" value={tempValue}
+                        onChange={(e) => setTempValue(e.target.value)} />
+                    )}
+                    <select className="select" aria-label="For how long" value={tempDays} onChange={(e) => setTempDays(Number(e.target.value))}>
+                      <option value={1}>for 1 day</option>
+                      <option value={3}>for 3 days</option>
+                      <option value={7}>for 7 days</option>
+                      <option value={14}>for 14 days</option>
+                      <option value={30}>for 30 days</option>
+                    </select>
+                    <button type="button" className="btn btn-sm" disabled={busy || !tempValue.trim()}
+                      onClick={() => handleAction(async () => {
+                        await api.addTemporary(guildId, tempType, tempValue.trim(), tempDays);
+                        setTempValue('');
+                        onNotify('success', 'Following it for now.');
+                        await loadWorkspace();
+                      })}>
+                      Follow
+                    </button>
+                  </div>
+                  {ws.temporary.map((t) => (
+                    <div key={t.id} className="row">
+                      <span className="badge">{t.type === 'TOPIC' ? 'topic' : 'keyword'}</span>
+                      <strong>{t.value}</strong>
+                      <span className="subtle">until {new Date(t.until).toLocaleString()}</span>
+                      <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Stop following ${t.value}`}
+                        onClick={() => handleAction(async () => {
+                          await api.removeTemporary(guildId, t.id);
+                          await loadWorkspace();
+                        })}>
+                        Stop
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="stack-sm">
                   {allTopics.map((t) => {
                     const isWatch = watchTopics.includes(t.id);
@@ -909,6 +966,22 @@ export function MemberWorkspace({
                         >
                           <Trash2 size={12} />
                         </button>
+                        <button
+                          type="button"
+                          className="chip-remove"
+                          aria-label={ws.snoozedUntil[kind.id] ? `Resume ${kind.name}` : `Snooze ${kind.name} for a week`}
+                          title={ws.snoozedUntil[kind.id] ? 'Snoozed — click to resume' : 'Snooze for a week'}
+                          disabled={busy}
+                          onClick={() =>
+                            handleAction(async () => {
+                              await api.snoozeRule(guildId, kind.id, ws.snoozedUntil[kind.id] ? 'resume' : '1w');
+                              onNotify('success', ws.snoozedUntil[kind.id] ? `“${kind.name}” matches again.` : `“${kind.name}” snoozed for a week.`);
+                              await loadWorkspace();
+                            })
+                          }
+                        >
+                          {ws.snoozedUntil[kind.id] ? '▶' : 'zZ'}
+                        </button>
                       </span>
                     );
                   })}
@@ -1065,10 +1138,11 @@ export function MemberWorkspace({
                       id="rule-action"
                       className="select"
                       value={ruleAction}
-                      onChange={(e) => setRuleAction(e.target.value as 'NOTIFY' | 'IMPORTANT' | 'NEVER')}
+                      onChange={(e) => setRuleAction(e.target.value as 'NOTIFY' | 'IMPORTANT' | 'DIGEST' | 'NEVER')}
                     >
                       <option value="NOTIFY">Notify me right away</option>
                       <option value="IMPORTANT">Treat as important (score normally)</option>
+                      <option value="DIGEST">Only in my digest (never a DM by itself; critical alerts still interrupt)</option>
                       <option value="NEVER">Never notify me</option>
                     </select>
                   </div>
@@ -1230,14 +1304,48 @@ export function MemberWorkspace({
                                   : 'badge-accent'
                               }`}
                             >
-                              {rule.action}
+                              {rule.action === 'DIGEST' ? 'DIGEST ONLY' : rule.action}
                             </span>
+                            {rule.id && ws.snoozedUntil[rule.id] && (
+                              <span className="badge">
+                                Snoozed {ws.snoozedUntil[rule.id].startsWith('9999') ? 'until you resume it'
+                                  : `until ${new Date(ws.snoozedUntil[rule.id]).toLocaleString()}`}
+                              </span>
+                            )}
                           </div>
                           <span className="muted" style={{ fontSize: 13.5 }}>
                             {formatRuleDescription(rule)}
                           </span>
                         </div>
                         {rule.id && (
+                          <div className="row">
+                          {ws.snoozedUntil[rule.id] ? (
+                            <button type="button" className="btn btn-sm" disabled={busy}
+                              onClick={() => handleAction(async () => {
+                                await api.snoozeRule(guildId, rule.id!, 'resume');
+                                onNotify('success', `“${rule.name}” matches again.`);
+                                await loadWorkspace();
+                              })}>
+                              Resume
+                            </button>
+                          ) : (
+                            <select className="select" aria-label={`Snooze ${rule.name}`} disabled={busy} value=""
+                              onChange={(e) => {
+                                const d = e.target.value as '1h' | '1d' | '1w' | 'forever';
+                                if (!d) return;
+                                void handleAction(async () => {
+                                  await api.snoozeRule(guildId, rule.id!, d);
+                                  onNotify('success', `“${rule.name}” is snoozed.`);
+                                  await loadWorkspace();
+                                });
+                              }}>
+                              <option value="">Snooze…</option>
+                              <option value="1h">for 1 hour</option>
+                              <option value="1d">for 1 day</option>
+                              <option value="1w">for 1 week</option>
+                              <option value="forever">until I resume it</option>
+                            </select>
+                          )}
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
@@ -1252,6 +1360,7 @@ export function MemberWorkspace({
                           >
                             <Trash2 size={14} /> Delete
                           </button>
+                          </div>
                         )}
                       </div>
                     ))}

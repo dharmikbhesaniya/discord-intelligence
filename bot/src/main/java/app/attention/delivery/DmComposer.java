@@ -137,7 +137,7 @@ final class DmComposer {
 				case "EVENT_TYPE" -> "you follow " + EventTypes.LABELS.getOrDefault(detail, detail).toLowerCase();
 				case "EVERYONE_MENTIONED" -> "@everyone was mentioned";
 				case "OWN_SETTINGS" -> "one of your own settings";
-				case "CUSTOM_NOTIFY", "CUSTOM_RULE" -> "your rule “" + detail + "”";
+				case "CUSTOM_NOTIFY", "CUSTOM_RULE", "CUSTOM_DIGEST" -> "your rule “" + detail + "”";
 				case "CORROBORATED" -> detail + " people reported this in the last 30 minutes";
 				case "CUSTOM_KIND" -> "you follow “" + detail + "”";
 				case "MEANING" -> "it's about “" + detail + "” (matched by Jev)";

@@ -14,6 +14,7 @@ import type {
   ServerListResponse,
   ServerTopic,
   ShareRule,
+  TemporaryInterest,
   TopicSaveResponse,
 } from './types';
 
@@ -112,6 +113,34 @@ export const api = {
       body: JSON.stringify({ state }),
     }),
 
+  // DEV-28
+  snoozeRule: (guildId: string, ruleId: string, duration: '1h' | '1d' | '1w' | 'forever' | 'resume') =>
+    request<Record<string, string>>(
+      `/api/servers/${encodeURIComponent(guildId)}/member/rules/${encodeURIComponent(ruleId)}/snooze`,
+      { method: 'PUT', body: JSON.stringify({ duration }) }
+    ),
+
+  addTemporary: (guildId: string, type: 'TOPIC' | 'KEYWORD', value: string, days: number) =>
+    request<TemporaryInterest[]>(`/api/servers/${encodeURIComponent(guildId)}/member/temporary`, {
+      method: 'POST',
+      body: JSON.stringify({ type, value, days }),
+    }),
+
+  removeTemporary: (guildId: string, id: string) =>
+    request<TemporaryInterest[]>(
+      `/api/servers/${encodeURIComponent(guildId)}/member/temporary/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+
+  setReminder: (guildId: string, messageId: string, at: string) =>
+    request<{ at: string }>(`/api/me/reminders/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ at }),
+    }),
+
+  cancelReminder: (guildId: string, messageId: string) =>
+    request<void>(`/api/me/reminders/${encodeURIComponent(guildId)}/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
+
   // Member endpoints
   memberWorkspace: (guildId: string) =>
     request<MemberWorkspace>(`/api/servers/${encodeURIComponent(guildId)}/member`),
@@ -207,7 +236,7 @@ export const api = {
       topics: string[];
       eventTypes: string[];
       channelIds: string[];
-      action: 'NOTIFY' | 'IMPORTANT' | 'NEVER';
+      action: 'NOTIFY' | 'IMPORTANT' | 'DIGEST' | 'NEVER';
     }
   ) =>
     request<CustomRule>(`/api/servers/${encodeURIComponent(guildId)}/member/rules`, {
