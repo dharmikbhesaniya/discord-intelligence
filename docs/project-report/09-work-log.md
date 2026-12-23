@@ -1101,4 +1101,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Output:** 309 cases.
 - **Found:** age-restricted channels have no special handling (chapter 06, P-67), a decision for the owner.
 - **Verification:** a script checked the columns, duplicates and total. No code changed (593 tests at the last run, 2026-12-23).
-- **Status:** not committed.
+- **Status:** committed `b68913b` on `feature/capability-improvements`, merged into `main` and pushed.
