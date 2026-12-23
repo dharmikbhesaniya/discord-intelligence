@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 258 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 260 manual cases.
 
 ---
 
@@ -481,3 +481,9 @@ Before, when more than 200 members matched one message, only the strongest 200 c
 ## DEV-24: the web never silently undoes a change made elsewhere (2026-12-23)
 - **No stale overwrites.** A web page opened before you changed something in Discord, or in another tab, can no longer undo that change by saving (P77). The save is refused with *Your topics were changed by someone else since this page loaded (in Discord or another tab). Nothing was saved; the page now shows the current settings.*, and the page reloads. Save again to apply your edit on top. This covers topics, keywords, channels, kinds followed and notification settings.
 - Already the same in Discord and on the web, and tested (unchanged): one stored set of settings per member per server; admin changes carry a version (a stale admin edit is refused); losing Manage Server is checked on every admin action; members can't open admin routes (403); hidden channels can't be chosen; each server's settings are separate.
+
+## DEV-25: one inbox across your servers, and an optional combined digest (2026-12-23)
+- **All servers inbox (web).** **Servers → All servers inbox** (`/inbox`) lists your items from every server you opted in to (or paused), newest first, with the server's name on each. Filters: server, kind of message, what happened (sent as a DM / in a digest / inbox only) and since (1, 3 or 7 days). Each item is checked exactly as in that server's own inbox (the message still exists, you can still open it) and has its own **Why?** and a link to that server's settings. Nothing from one server is used in another.
+- **Unavailable servers are said plainly.** If you left a server, the bot was removed, or you're no longer a member, it's listed (*You left this server, so its items aren't shown.*) and its items are hidden.
+- **Combine my digests (off by default).** One daily DM for all your servers, at the earliest digest time you set, with a heading per server; each server's own policy, consent and access checks apply to its part. It fits Discord's 2,000 characters, and the rest is counted (*…and N more in the web inbox (All servers)*). Turn it off and each server sends its own digest again.
+- Owner's choices (2026-12-23): web only (Discord stays per server); combined digest optional.

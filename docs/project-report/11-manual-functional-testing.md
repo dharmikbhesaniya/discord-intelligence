@@ -793,8 +793,8 @@ Setup and failure cases. Each needs a change in `bot/.env` and a restart; put th
 
 | ID | Planned functionality | Manual steps and expected output | Result |
 |---|---|---|---|
-| FUT-01 | DEV-25 unified personal feed | B opts in S1 and S2, both receive different eligible messages; unified filter shows only B's allowed items from those servers; exclude S3; leave S2 and verify disappearance | NOT IMPLEMENTED / NOT RUN |
-| FUT-02 | DEV-25 cross-server digest | Two guilds have relevant items; per-server preference and timestamps preserved, no secret channel context or duplicate sources across guilds; turn one guild off | NOT IMPLEMENTED / NOT RUN |
+| FUT-01 | DEV-25 unified personal feed | B opts in S1 and S2, both receive different eligible messages; unified filter shows only B's allowed items from those servers; exclude S3; leave S2 and verify disappearance | IMPLEMENTED (DEV-25, web) / NOT RUN — live W-29 |
+| FUT-02 | DEV-25 cross-server digest | Two guilds have relevant items; per-server preference and timestamps preserved, no secret channel context or duplicate sources across guilds; turn one guild off | IMPLEMENTED (DEV-25, optional combined digest) / NOT RUN — live W-30 |
 | FUT-03 | DEV-26 action timeline | Reply with owner, due date, resolution/cancellation; timeline/links point to permitted evidence; unassigned task stays unassigned; revoked source hidden | NOT IMPLEMENTED / NOT RUN |
 | FUT-04 | DEV-27 rich sources | Create/update/cancel scheduled event, embed, forum tag, safe test attachment, reaction and pin independently with explicit controls; only enabled permitted source creates derived facts; unsupported formats never hallucinated | NOT IMPLEMENTED / NOT RUN |
 | FUT-05 | DEV-28 snooze/reminders | B snoozes one rule, C unchanged; explicit future deadline reminder honors timezone, quiet mode and canceled/edited source; no unsolicited ping | NOT IMPLEMENTED / NOT RUN |

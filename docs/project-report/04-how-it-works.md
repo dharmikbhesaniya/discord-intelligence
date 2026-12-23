@@ -217,3 +217,12 @@ Flyway **V13**: `model_daily_usage(day, quota, guild_id, used)`, primary key (da
 
 ## DEV-24 implementation note
 The web's section saves (`PUT …/member/topics|keywords|channels|events|notifications`) take an optional `previous`: the `ProfileDto` (or `EnrollmentDto`) the page loaded. `MemberDashboardService` compares only that section with the stored one, order-insensitively: topics and muted topics; keywords and always-keywords; important and ignored channels; kinds and followed own-kind ids; or mode, digest time, time zone, quiet start/end and hourly limit. A difference throws `UserError("…changed by someone else…")`, which the existing handler maps to **409 CONFLICT**. With no `previous` nothing is compared (backward compatible). The web keeps a `seen` copy (set on load, after every save, and after kind changes), sends it, and reloads on 409. Built bundle: `index-DCOhMjIA.js`. No schema change.
+
+## DEV-25 implementation note
+Flyway **V14**: `member_preference(user_id pk, combine_digests, updated_at)` (`enrollment.MemberPreferences`). Its row is deleted on `EnrollmentChanged(status = null)` (forget) when the member has no enrollment left. `EnrollmentService.allFor(userId)` lists a member's servers.
+
+`InboxService.everywhere(userId, stillMember, Filter, page)` skips a server and lists it as `Unavailable` when the member is `LEFT`, the server has no active policy (`BOT_REMOVED`), or the web's `stillMember` check (Discord membership, `DiscordDirectory.member`) fails (`NOT_A_MEMBER`). For every other server it reads up to 500 recent decisions (`DecisionQueries.recent`, ≤ 7 days, not `SUPPRESS`), applies the kind and outcome filters and the per-item `visibleItem` check, then merges, sorts newest first and pages by 20.
+
+Web: `GET /api/me/inbox?server=&kind=&outcome=&days=&page=` returns `EverywhereResponse`; unknown kinds or outcomes get 400. `PUT /api/me/preferences {combineDigests}` needs the CSRF header. The SPA route is `/inbox` (forwarded by `SpaForwardController`), component `AllServersInbox`, bundle `index-KEXzALe_.js`.
+
+Digest: `DigestService.runDue` groups candidates by member. A member who combines and has 2+ servers gets `sendCombined` when any server is due: each server is `prepare`d (same checks as its own digest), the result is composed by `composeCombined` (heading per server, ≤ 15 lines, ≤ 2,000 characters) and sent once, and every included server is marked digested for its own local date.

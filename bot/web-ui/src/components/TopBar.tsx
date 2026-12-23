@@ -12,7 +12,7 @@ export function TopBar({
   auth: AuthState;
   servers: ActiveServerSummary[];
   currentGuildId: string | null;
-  currentMode: 'hub' | 'member' | 'admin';
+  currentMode: 'hub' | 'member' | 'admin' | 'inbox';
   onNavigate: (path: string) => void;
   onLogout: () => void;
 }) {

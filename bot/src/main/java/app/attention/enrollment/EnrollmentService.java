@@ -151,6 +151,12 @@ public class EnrollmentService implements OptedInCounter {
 				.params(guildId, userId).update();
 	}
 
+	/** DEV-25: every server this member has settings in (any status), oldest first. */
+	public java.util.List<Enrollment> allFor(long userId) {
+		return jdbc.sql("select * from member_enrollment where user_id = ? order by guild_id").param(userId)
+				.query(EnrollmentService::map).list();
+	}
+
 	/** Opted-in members in active servers who get digests (not QUIET). The caller checks each member's local date. */
 	public java.util.List<Enrollment> digestCandidates() {
 		return jdbc.sql("""

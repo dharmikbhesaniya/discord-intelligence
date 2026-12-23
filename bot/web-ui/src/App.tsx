@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { AdminWorkspace } from './components/AdminWorkspace';
+import { AllServersInbox } from './components/AllServersInbox';
 import { LandingPage } from './components/LandingPage';
 import { MemberWorkspace } from './components/MemberWorkspace';
 import { ServerHub } from './components/ServerHub';
@@ -9,7 +10,7 @@ import { ToastRegion, type ToastMessage } from './components/Ui';
 import type { AuthState, ServerListResponse } from './types';
 
 interface Route {
-  mode: 'hub' | 'member' | 'admin';
+  mode: 'hub' | 'member' | 'admin' | 'inbox';
   guildId: string | null;
 }
 
@@ -17,6 +18,9 @@ function parsePath(pathname: string): Route {
   const m = /^\/servers\/(\d+)\/(member|admin)\/?$/.exec(pathname);
   if (m) {
     return { mode: m[2] as 'member' | 'admin', guildId: m[1] };
+  }
+  if (/^\/inbox\/?$/.test(pathname)) {
+    return { mode: 'inbox', guildId: null };                  // DEV-25: all servers
   }
   return { mode: 'hub', guildId: null };
 }
@@ -146,6 +150,8 @@ export function App() {
       <main className="container">
         {!auth.authenticated ? (
           <LandingPage auth={auth} authError={authError} onDevLogin={handleDevLogin} />
+        ) : route.mode === 'inbox' ? (
+          <AllServersInbox onNavigate={navigate} onNotify={notify} />
         ) : route.mode === 'member' && route.guildId ? (
           <MemberWorkspace
             guildId={route.guildId}

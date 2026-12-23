@@ -134,6 +134,28 @@ final class DashboardDtos {
 	record InboxPageResponse(int page, boolean hasMore, List<InboxItemDto> items) {
 	}
 
+	/** DEV-25: one item of the cross-server inbox, with the server it came from. */
+	record EverywhereItemDto(String guildId, String guildName, InboxItemDto item) {
+	}
+
+	/** DEV-25: a server the member has settings in but can't use now; its items aren't shown. */
+	record UnavailableServerDto(String guildId, String guildName, String reason, String message) {
+	}
+
+	record ServerOptionDto(String guildId, String name) {
+	}
+
+	/** DEV-25: the "All servers" inbox page; {@code servers} lists those it can include (for the server filter). */
+	record EverywhereResponse(int page, boolean hasMore, List<EverywhereItemDto> items, List<UnavailableServerDto> unavailable,
+			List<ServerOptionDto> servers, List<OptionDto> kinds, boolean combineDigests) {
+	}
+
+	record PreferencesRequest(Boolean combineDigests) {
+	}
+
+	record PreferencesDto(boolean combineDigests) {
+	}
+
 	record FeedbackResultDto(String suggestionDescription, String reason) {
 	}
 

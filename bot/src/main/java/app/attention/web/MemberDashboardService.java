@@ -58,10 +58,13 @@ class MemberDashboardService {
 	private final DiscordDirectory directory;
 	private final DiscordOAuthService oauth;
 
+	private final app.attention.enrollment.MemberPreferences preferences;
+
 	MemberDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
 			EnrollmentService enrollments, ProfileService profiles, TopicCatalog topics, RuleDraftService ruleDrafts,
 			InboxService inbox, FeedbackService feedback, DecisionQueries decisions,
-			DiscordDirectory directory, DiscordOAuthService oauth) {
+			DiscordDirectory directory, DiscordOAuthService oauth, app.attention.enrollment.MemberPreferences preferences) {
+		this.preferences = preferences;
 		this.guard = guard;
 		this.guilds = guilds;
 		this.optedInCounter = optedInCounter;
@@ -331,23 +334,79 @@ class MemberDashboardService {
 		List<InboxService.Item> items = inbox.page(guildId, session.userId(), safePage);
 		boolean hasMore = !inbox.page(guildId, session.userId(), safePage + 1).isEmpty();
 		Map<Long, String> names = WebAccessGuard.channelNames(directory.guild(guildId).orElse(null));
-		List<InboxItemDto> dtos = items.stream().map(item -> {
-			long cid = item.message().threadId() != null ? item.message().threadId() : item.message().channelId();
-			String chName = names.getOrDefault(item.message().channelId(), String.valueOf(cid));
-			return new InboxItemDto(
-					item.decision().decisionId().toString(),
-					item.decision().eventType(),
-					item.decision().outcome(),
-					item.decision().score().toPlainString(),
-					item.message().text(),
-					String.valueOf(cid),
-					chName,
-					item.message().jumpUrl(),
-					item.decision().createdAt().toString(),
-					inbox.explain(item.decision()),
-					item.decision().reasons());
-		}).toList();
+		List<InboxItemDto> dtos = items.stream().map(item -> toInboxItemDto(item, names)).toList();
 		return new InboxPageResponse(safePage, hasMore, dtos);
+	}
+
+	private InboxItemDto toInboxItemDto(InboxService.Item item, Map<Long, String> names) {
+		long cid = item.message().threadId() != null ? item.message().threadId() : item.message().channelId();
+		String chName = names.getOrDefault(item.message().channelId(), String.valueOf(cid));
+		return new InboxItemDto(
+				item.decision().decisionId().toString(),
+				item.decision().eventType(),
+				item.decision().outcome(),
+				item.decision().score().toPlainString(),
+				item.message().text(),
+				String.valueOf(cid),
+				chName,
+				item.message().jumpUrl(),
+				item.decision().createdAt().toString(),
+				inbox.explain(item.decision()),
+				item.decision().reasons());
+	}
+
+	static final java.util.Set<String> OUTCOMES = java.util.Set.of("IMMEDIATE", "DIGEST", "INBOX");
+
+	/**
+	 * DEV-25: the member's inbox across every server they opted in to, newest first. A server is included only while the
+	 * bot is installed there and the member is still in it (checked with Discord, as for the per-server pages).
+	 */
+	EverywhereResponse everywhere(WebSession session, String server, String kind, String outcome, int days, int page) {
+		long user = session.userId();
+		Long guildFilter = server == null || server.isBlank() ? null : WebAccessGuard.parseSnowflake(server, "Server");
+		String kindFilter = kind == null || kind.isBlank() ? null : kind.strip();
+		if (kindFilter != null && !app.attention.profile.EventTypes.LABELS.containsKey(kindFilter)) {
+			throw new UserError("Unknown kind of message: " + kindFilter);
+		}
+		String outcomeFilter = outcome == null || outcome.isBlank() ? null : outcome.strip();
+		if (outcomeFilter != null && !OUTCOMES.contains(outcomeFilter)) {
+			throw new UserError("Outcome must be IMMEDIATE, DIGEST or INBOX.");
+		}
+		Map<Long, Boolean> member = new java.util.HashMap<>();
+		java.util.function.LongPredicate stillMember = g -> member.computeIfAbsent(g, x -> directory.member(x, user).isPresent());
+		var result = inbox.everywhere(user, stillMember, new InboxService.Filter(guildFilter, kindFilter, outcomeFilter, days), page);
+		Map<Long, Map<Long, String>> channels = new java.util.HashMap<>();
+		List<EverywhereItemDto> items = result.items().stream().map(i -> {
+			long g = i.decision().guildId();
+			var names = channels.computeIfAbsent(g, x -> WebAccessGuard.channelNames(directory.guild(x).orElse(null)));
+			return new EverywhereItemDto(String.valueOf(g), serverName(g), toInboxItemDto(i, names));
+		}).toList();
+		List<UnavailableServerDto> unavailable = result.unavailable().stream().map(u -> new UnavailableServerDto(String.valueOf(u.guildId()),
+				serverName(u.guildId()), u.reason(), switch (u.reason()) {
+					case "LEFT" -> "You left this server, so its items aren't shown.";
+					case "BOT_REMOVED" -> "The bot was removed from this server, so its items aren't available.";
+					default -> "You're no longer a member of this server, so its items aren't shown.";
+				})).toList();
+		java.util.Set<Long> gone = new java.util.HashSet<>();
+		result.unavailable().forEach(u -> gone.add(u.guildId()));
+		List<ServerOptionDto> servers = enrollments.allFor(user).stream()
+				.filter(e -> e.status() != Enrollment.Status.LEFT && !gone.contains(e.guildId()) && guilds.activePolicy(e.guildId()).isPresent()
+						&& stillMember.test(e.guildId()))
+				.map(e -> new ServerOptionDto(String.valueOf(e.guildId()), serverName(e.guildId()))).toList();
+		return new EverywhereResponse(Math.max(0, page), result.hasMore(), items, unavailable, servers, eventTypeOptions(),
+				preferences.combineDigests(user));
+	}
+
+	PreferencesDto savePreferences(WebSession session, PreferencesRequest req) {
+		if (req == null || req.combineDigests() == null) {
+			throw new UserError("Say whether to combine your digests.");
+		}
+		preferences.setCombineDigests(session.userId(), req.combineDigests());
+		return new PreferencesDto(preferences.combineDigests(session.userId()));
+	}
+
+	private String serverName(long guildId) {
+		return directory.guild(guildId).map(GuildSnapshot::name).or(() -> guilds.name(guildId)).orElse("Server " + guildId);
 	}
 
 	FeedbackResultDto submitFeedback(WebSession session, long guildId, String rawDecisionId, FeedbackRequest req) {

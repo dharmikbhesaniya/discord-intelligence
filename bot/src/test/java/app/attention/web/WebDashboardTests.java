@@ -176,6 +176,35 @@ class WebDashboardTests {
 				.isEqualTo(app.attention.enrollment.Enrollment.DeliveryMode.DIGEST_ONLY);
 	}
 
+	/** DEV-25: the cross-server inbox and the combined-digest choice: signed-in only, the member's own data, filters checked. */
+	@Test
+	void theAllServersInboxAndDigestChoiceAreTheMembersOwn_DEV25() throws Exception {
+		mvc.perform(get("/inbox")).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
+		mvc.perform(get("/api/me/inbox")).andExpect(status().isUnauthorized());
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk());
+		mvc.perform(get("/api/me/inbox").cookie(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(0))
+				.andExpect(jsonPath("$.unavailable.length()").value(0))
+				.andExpect(jsonPath("$.servers[0].guildId").value(String.valueOf(GUILD_ID)))
+				.andExpect(jsonPath("$.combineDigests").value(false));
+		mvc.perform(get("/api/me/inbox").param("outcome", "EVERYTHING").cookie(session)).andExpect(status().isBadRequest());
+		mvc.perform(put("/api/me/preferences").cookie(session).contentType(MediaType.APPLICATION_JSON).content("""
+				{"combineDigests":true}""")).andExpect(status().isForbidden());                     // not from the dashboard page
+		mvc.perform(put("/api/me/preferences").cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON).content("""
+								{"combineDigests":true}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.combineDigests").value(true));
+		mvc.perform(get("/api/me/inbox").cookie(session)).andExpect(jsonPath("$.combineDigests").value(true));
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {
