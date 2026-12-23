@@ -1193,5 +1193,5 @@ One entry per work session that changed something, oldest first. New entries go 
   - Pros: clear layers, and SQL injection is closed structurally and checked by a test.
   - Cons: native SQL stays PostgreSQL-specific; a few more round-trips; JPA-session rules for future code.
 - **Status:**
-  - Committed on `feature/capability-improvements`: `61c095f`, `1365cd5`, `28a6ff7`, `6d4b8da`, `81aee3a`, `4d63e9d`, plus this commit (guard test and docs).
-  - Not merged into `main` or pushed yet.
+  - Committed on `feature/capability-improvements`: `61c095f`, `1365cd5`, `28a6ff7`, `6d4b8da`, `81aee3a`, `4d63e9d`, and `0a9e02a` (guard test and docs).
+  - Merged into `main` and pushed.

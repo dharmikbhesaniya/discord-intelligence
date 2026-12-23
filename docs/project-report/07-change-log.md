@@ -126,4 +126,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `1365cd5` | JPA part 2: inbox (saved items, reminders, follow-ups, feedback), web sessions, AI daily usage; web DTOs split into `CommonDtos`, `MemberDtos`, `InboxDtos`, `AdminDtos` (same JSON). |
 | 2026-12-23 | `6d4b8da` | JPA part 3: enrollment, member preferences, profile rules, server topics. |
 | 2026-12-23 | `4d63e9d` | JPA part 4: message journal, decisions, incident clusters, delivery outbox, dead letters; the dispatcher's atomic claim stays one `for update skip locked` statement; cluster scope is fixed query variants instead of built SQL. |
-| 2026-12-23 | this commit | **SQL-injection guard** `SqlSafetyTests` (no raw JDBC, no built queries, no SpEL in main code). 599 tests, 0 failures, 1 skipped. |
+| 2026-12-23 | `0a9e02a` | **SQL-injection guard** `SqlSafetyTests` (no raw JDBC, no built queries, no SpEL in main code). 599 tests, 0 failures, 1 skipped. |
