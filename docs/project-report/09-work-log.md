@@ -1088,4 +1088,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** default unchanged; the switch on → bot DM too, under the usual settings; switched back → skipped again; web and Discord show the same choice; an older web page's save isn't refused because of the new field.
 - **Verification:** clean build `./mvnw clean test` → **593 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on Discord.
 - **Pros / cons / limits:** a choice members lacked, with no schema change. The setting is per server (like the other notification settings).
-- **Status:** not committed. Open: live U-102.
+- **Status:** committed `37278b1` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-102.
