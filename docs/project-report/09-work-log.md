@@ -992,4 +992,4 @@ One entry per work session that changed something, oldest first. New entries go 
   - a digest-only rule never DMs by itself, while critical still does.
 - **Verification:** clean build `./mvnw clean test` → **579 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run live.
 - **Pros / cons / limits:** precise control without new noise. Ends take up to 5 minutes; snooze is for own rules and kinds only; mostly web only.
-- **Status:** not committed. Open: live F-22, F-23.
+- **Status:** committed `5cf7a43` on `feature/capability-improvements`, merged into `main` and pushed. Open: live F-22, F-23.
