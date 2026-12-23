@@ -15,7 +15,8 @@ export function AllServersInbox({
   onNavigate: (path: string) => void;
   onNotify: (kind: 'success' | 'error' | 'info' | 'warning', text: string) => void;
 }) {
-  const [filter, setFilter] = useState<EverywhereFilter>({ server: '', kind: '', outcome: '', days: 7 });
+  const [filter, setFilter] = useState<EverywhereFilter>({ server: '', kind: '', outcome: '', days: 7, q: '', topic: '', saved: false });
+  const [words, setWords] = useState('');
   const [page, setPage] = useState(0);
   const [data, setData] = useState<EverywhereResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,6 +73,25 @@ export function AllServersInbox({
       </div>
 
       <section className="card stack-md" aria-label="Filters">
+        <form className="row" role="search" onSubmit={(e) => {
+          e.preventDefault();
+          setFilter({ ...filter, q: words });
+        }}>
+          <input className="input" type="search" aria-label="Search your items" placeholder="Search the text of your items (at least 2 characters)"
+            value={words} onChange={(e) => setWords(e.target.value)} maxLength={100} />
+          <button type="submit" className="btn">Search</button>
+          {filter.q && (
+            <button type="button" className="btn" onClick={() => { setWords(''); setFilter({ ...filter, q: '' }); }}>Clear</button>
+          )}
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={filter.saved} onChange={(e) => setFilter({ ...filter, saved: e.target.checked })} />
+            Saved only
+          </label>
+        </form>
+        <span className="subtle">
+          Searches only items you can still open, and only text the bot still keeps (each server sets how long). Saved items are kept
+          past the 7 days for as long as their message is.
+        </span>
         <div className="grid-2">
           <div className="field">
             <label htmlFor="all-server">Server</label>
@@ -102,6 +122,11 @@ export function AllServersInbox({
               <option value="DIGEST">In a digest</option>
               <option value="INBOX">Inbox only</option>
             </select>
+          </div>
+          <div className="field">
+            <label htmlFor="all-topic">Topic</label>
+            <input id="all-topic" className="input" placeholder="e.g. redis" value={filter.topic}
+              onChange={(e) => setFilter({ ...filter, topic: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="all-days">Since</label>
@@ -141,7 +166,7 @@ export function AllServersInbox({
       <section className="stack-md" aria-live="polite" aria-busy={loading}>
         {loading && !data && <div className="card">Loading your inbox…</div>}
         {data && data.items.length === 0 && <div className="card">Nothing here for these filters.</div>}
-        {data?.items.map(({ guildId, guildName, item }) => {
+        {data?.items.map(({ guildId, guildName, messageId, item, saved }) => {
           const why = Boolean(openWhy[item.decisionId]);
           return (
             <article key={item.decisionId} className="card-subtle stack-sm">
@@ -164,6 +189,20 @@ export function AllServersInbox({
                 <button type="button" className="btn btn-sm" aria-expanded={why}
                   onClick={() => setOpenWhy((p) => ({ ...p, [item.decisionId]: !why }))}>
                   {why ? 'Hide Why' : 'Why am I seeing this?'}
+                </button>
+                <button type="button" className="btn btn-sm" aria-pressed={saved} disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api.setSaved(guildId, messageId, !saved);
+                      await load(filter, page);
+                    } catch (err) {
+                      onNotify('error', err instanceof Error ? err.message : 'Could not save.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}>
+                  {saved ? '★ Saved' : '☆ Save'}
                 </button>
                 <button type="button" className="btn btn-sm" onClick={() => onNavigate(`/servers/${guildId}/member`)}>
                   This server's settings

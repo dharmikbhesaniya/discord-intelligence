@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 266 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 268 manual cases.
 
 ---
 
@@ -517,3 +517,15 @@ All of these are the member's explicit choice, per server, and Quiet mode and qu
   - Nothing is reminded unless you ask.
 - Per-server digests were already in place (DEV-25: each server's own digest time, optional combining).
 - Owner's choices (2026-12-23): all four.
+
+## DEV-29: search and saved items (2026-12-23)
+- **Search:** the web's **All servers inbox** has a search box. It searches the text of your own items, case-insensitively, at least 2 characters. It combines with a **Topic** filter (items that matched that topic for you) and the existing server, kind, outcome and time filters.
+  - It searches only items you can open now, and only text the bot still keeps (each server sets how long).
+  - A deleted message, one you lost access to, or a server you left is never found.
+  - Other members' items and channels you can't open are never searched.
+- **Saved items:** **â˜† Save** on an item, and **Saved only** to list them.
+  - Only a reference is stored (server, message, when), never a copy of the text.
+  - A saved item stays past the 7-day inbox for as long as its message is kept, and is checked again every time it's shown.
+  - It disappears when the message is deleted or you can't open it any more, and is deleted with `/attention forget` and by an hourly clean-up once the message is gone.
+  - At most 500 per server.
+- Web only, the same page as DEV-25.

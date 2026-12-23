@@ -61,12 +61,15 @@ class MemberDashboardService {
 	private final app.attention.enrollment.MemberPreferences preferences;
 	private final app.attention.inbox.FollowUpService followUpService;
 	private final app.attention.inbox.ReminderService reminders;
+	private final app.attention.inbox.SavedItems savedItems;
 
 	MemberDashboardService(WebAccessGuard guard, GuildService guilds, OptedInCounter optedInCounter,
 			EnrollmentService enrollments, ProfileService profiles, TopicCatalog topics, RuleDraftService ruleDrafts,
 			InboxService inbox, FeedbackService feedback, DecisionQueries decisions,
 			DiscordDirectory directory, DiscordOAuthService oauth, app.attention.enrollment.MemberPreferences preferences,
-			app.attention.inbox.FollowUpService followUpService, app.attention.inbox.ReminderService reminders) {
+			app.attention.inbox.FollowUpService followUpService, app.attention.inbox.ReminderService reminders,
+			app.attention.inbox.SavedItems savedItems) {
+		this.savedItems = savedItems;
 		this.reminders = reminders;
 		this.preferences = preferences;
 		this.followUpService = followUpService;
@@ -432,7 +435,8 @@ class MemberDashboardService {
 	 * DEV-25: the member's inbox across every server they opted in to, newest first. A server is included only while the
 	 * bot is installed there and the member is still in it (checked with Discord, as for the per-server pages).
 	 */
-	EverywhereResponse everywhere(WebSession session, String server, String kind, String outcome, int days, int page) {
+	EverywhereResponse everywhere(WebSession session, String server, String kind, String outcome, int days, int page, String q,
+			String topic, boolean savedOnly) {
 		long user = session.userId();
 		Long guildFilter = server == null || server.isBlank() ? null : WebAccessGuard.parseSnowflake(server, "Server");
 		String kindFilter = kind == null || kind.isBlank() ? null : kind.strip();
@@ -445,12 +449,15 @@ class MemberDashboardService {
 		}
 		Map<Long, Boolean> member = new java.util.HashMap<>();
 		java.util.function.LongPredicate stillMember = g -> member.computeIfAbsent(g, x -> directory.member(x, user).isPresent());
-		var result = inbox.everywhere(user, stillMember, new InboxService.Filter(guildFilter, kindFilter, outcomeFilter, days), page);
+		var result = inbox.everywhere(user, stillMember,
+				new InboxService.Filter(guildFilter, kindFilter, outcomeFilter, days).withSearch(q, topic, savedOnly), page);
+		java.util.Set<String> savedKeys = savedItems.keys(user);
 		Map<Long, Map<Long, String>> channels = new java.util.HashMap<>();
 		List<EverywhereItemDto> items = result.items().stream().map(i -> {
 			long g = i.decision().guildId();
 			var names = channels.computeIfAbsent(g, x -> WebAccessGuard.channelNames(directory.guild(x).orElse(null)));
-			return new EverywhereItemDto(String.valueOf(g), serverName(g), toInboxItemDto(i, names));
+			return new EverywhereItemDto(String.valueOf(g), serverName(g), String.valueOf(i.message().messageId()), toInboxItemDto(i, names),
+					savedKeys.contains(g + ":" + i.message().messageId()));
 		}).toList();
 		List<UnavailableServerDto> unavailable = unavailableDtos(result.unavailable());
 		java.util.Set<Long> gone = new java.util.HashSet<>();
@@ -498,6 +505,16 @@ class MemberDashboardService {
 					case "BOT_REMOVED" -> "The bot was removed from this server, so its items aren't available.";
 					default -> "You're no longer a member of this server, so its items aren't shown.";
 				})).toList();
+	}
+
+	/** DEV-29: save or unsave one of the member's inbox items (a reference only). */
+	void saveItem(WebSession session, long guildId, long messageId, boolean save) {
+		if (save) {
+			savedItems.save(session.userId(), guildId, messageId);
+		}
+		else {
+			savedItems.unsave(session.userId(), guildId, messageId);
+		}
 	}
 
 	PreferencesDto savePreferences(WebSession session, PreferencesRequest req) {

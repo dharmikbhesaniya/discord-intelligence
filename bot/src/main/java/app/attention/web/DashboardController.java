@@ -49,9 +49,24 @@ class DashboardController {
 	@GetMapping("/me/inbox")
 	EverywhereResponse everywhere(@RequestParam(required = false) String server, @RequestParam(required = false) String kind,
 			@RequestParam(required = false) String outcome, @RequestParam(defaultValue = "7") int days,
-			@RequestParam(defaultValue = "0") int page, HttpServletRequest request) {
+			@RequestParam(defaultValue = "0") int page, @RequestParam(required = false) String q,
+			@RequestParam(required = false) String topic, @RequestParam(defaultValue = "false") boolean saved, HttpServletRequest request) {
 		WebSession session = sessions.requireSession(request);
-		return members.everywhere(session, server, kind, outcome, days, page);
+		return members.everywhere(session, server, kind, outcome, days, page, q, topic, saved);
+	}
+
+	@PutMapping("/me/saved/{guildId}/{messageId}")
+	ResponseEntity<Void> saveItem(@PathVariable String guildId, @PathVariable String messageId, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		members.saveItem(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), true);
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/me/saved/{guildId}/{messageId}")
+	ResponseEntity<Void> unsaveItem(@PathVariable String guildId, @PathVariable String messageId, HttpServletRequest request) {
+		WebSession session = requireMutation(request);
+		members.saveItem(session, guild(guildId), WebAccessGuard.parseSnowflake(messageId, "Message"), false);
+		return ResponseEntity.noContent().build();
 	}
 
 	@PutMapping("/me/preferences")

@@ -1,6 +1,6 @@
 # 3. Use cases and scenarios
 
-Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 266 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
+Each scenario gives the **situation**, the **steps**, the **output** and the **evidence**: the automated test or live check that shows it works. The 268 individual manual test cases are in [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md).
 
 **Personas** used throughout (the same as the automated test server):
 
@@ -316,3 +316,8 @@ A private thread inside a public team channel should not be collected when the a
   - digest-only matches wait for the digest, with a **Why?** that says so, while an outage still DMs;
   - one reminder DM on Friday at 10:00 in their time zone. It isn't sent if the message was deleted or cancelled, it waits out quiet hours, and it isn't sent in Quiet mode.
 - **Evidence:** `TimingControlsTests` (6, three of them proven by mutation), `WebDashboardTests.timingControlsOnTheWeb_DEV28`; live F-22, F-23.
+
+## UC-51 — "Where was that Redis thing?" (DEV-29)
+- **Situation:** a member on two servers remembers "something about Redis", and wants to keep one item for next week's retro.
+- **Output:** searching `redis` lists the Redis items from both servers they can open; a payments alert doesn't match. They save one; **Saved only** shows it even after it falls out of the 7-day inbox, until its message is deleted or they lose access.
+- **Evidence:** `SearchAndSavedTests` (4, the visibility re-check proven by mutation), `WebDashboardTests.searchAndSavedItemsOnTheWeb_DEV29`; live W-33, W-34.

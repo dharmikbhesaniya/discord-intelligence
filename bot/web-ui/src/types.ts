@@ -236,7 +236,10 @@ export interface AdminWorkspace {
 export interface EverywhereItem {
   guildId: string;
   guildName: string;
+  messageId: string;
   item: InboxItem;
+  /** DEV-29 */
+  saved: boolean;
 }
 
 export interface UnavailableServer {
@@ -261,6 +264,10 @@ export interface EverywhereFilter {
   kind: string;
   outcome: string;
   days: number;
+  /** DEV-29: search words, a topic, and saved items only */
+  q: string;
+  topic: string;
+  saved: boolean;
 }
 
 // DEV-26: follow-ups and incident timelines.
