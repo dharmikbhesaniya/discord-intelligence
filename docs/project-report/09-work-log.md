@@ -801,4 +801,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered:** R-AI-14 (Jev rejected, writer working), 15 (Jev only: no writer features — unchanged), 16 (writer only never decides — unchanged), 17 (Claude check by shared code, no key to test), 18 BLOCKED (no working Jev key).
 - **Verification:** clean build `./mvnw clean test` → **489 tests, 0 failures, 1 skipped**; `ModularityTests` pass; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED; real keys: Jev 401, ChatGPT working.
 - **Pros / cons / limits:** a new key needs a restart or the next check; one tiny Jev call per check; accuracy with Jev still unmeasured.
-- **Status:** not committed.
+- **Status:** committed `f9a7d6e` on `feature/capability-improvements`, merged into `main` and pushed. Open: a working Jev key (R-AI-18), live A-26, O-08.
