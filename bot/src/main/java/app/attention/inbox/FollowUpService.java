@@ -22,7 +22,6 @@ import app.attention.profile.EventTypes;
 import app.attention.text.FactExtractor;
 import app.attention.text.MessageFacts;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,14 +65,14 @@ public class FollowUpService {
 	private final DecisionQueries decisions;
 	private final JournalReader journal;
 	private final MemberAccess access;
-	private final JdbcClient jdbc;
+	private final FollowUpStateRepository stateRepo;
 
-	FollowUpService(InboxService inbox, DecisionQueries decisions, JournalReader journal, MemberAccess access, JdbcClient jdbc) {
+	FollowUpService(InboxService inbox, DecisionQueries decisions, JournalReader journal, MemberAccess access, FollowUpStateRepository stateRepo) {
 		this.inbox = inbox;
 		this.decisions = decisions;
 		this.journal = journal;
 		this.access = access;
-		this.jdbc = jdbc;
+		this.stateRepo = stateRepo;
 	}
 
 	/** @param includeClosed also items the member marked done or dismissed */
@@ -175,20 +174,16 @@ public class FollowUpService {
 			throw new UserError("That message isn't one of your follow-ups.");
 		}
 		if ("OPEN".equals(state)) {
-			jdbc.sql("delete from follow_up_state where guild_id = ? and user_id = ? and message_id = ?").params(guildId, userId, messageId).update();
+			stateRepo.deleteMark(guildId, userId, messageId);
 		}
 		else {
-			jdbc.sql("""
-					insert into follow_up_state (guild_id, user_id, message_id, state) values (?, ?, ?, ?)
-					on conflict (guild_id, user_id, message_id) do update set state = excluded.state, updated_at = now()""")
-					.params(guildId, userId, messageId, state).update();
+			stateRepo.upsert(guildId, userId, messageId, state);
 		}
 	}
 
 	private Map<Long, String> states(long guildId, long userId) {
 		Map<Long, String> out = new HashMap<>();
-		jdbc.sql("select message_id, state from follow_up_state where guild_id = ? and user_id = ?").params(guildId, userId)
-				.query((rs, n) -> out.put(rs.getLong(1), rs.getString(2))).list();
+		stateRepo.findByGuildIdAndUserId(guildId, userId).forEach(f -> out.put(f.getMessageId(), f.getState()));
 		return out;
 	}
 
@@ -196,7 +191,7 @@ public class FollowUpService {
 	@EventListener
 	void on(EnrollmentChanged e) {
 		if (e.status() == null) {
-			jdbc.sql("delete from follow_up_state where guild_id = ? and user_id = ?").params(e.guildId(), e.userId()).update();
+			stateRepo.deleteMember(e.guildId(), e.userId());
 		}
 	}
 }

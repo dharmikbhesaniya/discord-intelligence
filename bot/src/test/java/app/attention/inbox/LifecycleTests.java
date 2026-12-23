@@ -44,6 +44,7 @@ class LifecycleTests {
 	static final String RELEASE = "v2.3 is live! Release notes in the changelog";
 
 	@Autowired IngestService ingest;
+	@Autowired org.springframework.context.ApplicationContext context;
 	@Autowired Dispatcher dispatcher;
 	@Autowired DigestService digests;
 	@Autowired InboxService inbox;
@@ -439,7 +440,7 @@ class LifecycleTests {
 		long fresh = post("announcements", "p-backend", RELEASE);
 		jdbc.sql("update source_event set received_at = now() - interval '31 days' where message_id = ?").param(old).update();
 		assertThat(guilds.activePolicies()).hasSize(1);
-		int deleted = new app.attention.events.RetentionProbe(jdbc).deleteOlderThan(g.guildId, 30);
+		int deleted = new app.attention.events.RetentionProbe(context).deleteOlderThan(g.guildId, 30);
 		assertThat(deleted).isEqualTo(1);
 		assertThat(count(jdbc, "select count(*) from decision d join source_event s using (event_id) where s.message_id = ?", old)).isZero();
 		assertThat(count(jdbc, "select count(*) from source_event where message_id = ?", fresh)).isEqualTo(1);

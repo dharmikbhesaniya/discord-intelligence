@@ -21,7 +21,6 @@ import app.attention.profile.EventTypes;
 import app.attention.profile.Profile;
 import app.attention.profile.ProfileService;
 import app.attention.profile.ProfileService.ChannelChoice;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,8 +53,10 @@ public class FeedbackService {
 	}
 
 	static final int MAX_PER_MINUTE = 30;
+	/** The window {@link #MAX_PER_MINUTE} counts over. */
+	static final int RATE_WINDOW_SECONDS = 60;
 
-	private final JdbcClient jdbc;
+	private final FeedbackRepository repo;
 	private final ProfileService profiles;
 	private final EnrollmentService enrollments;
 	private final JournalReader journal;
@@ -63,8 +64,8 @@ public class FeedbackService {
 	private final Map<Long, Deque<Instant>> recent = new ConcurrentHashMap<>();
 	private final tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
 
-	FeedbackService(JdbcClient jdbc, ProfileService profiles, EnrollmentService enrollments, JournalReader journal, AuditLog audit) {
-		this.jdbc = jdbc;
+	FeedbackService(FeedbackRepository repo, ProfileService profiles, EnrollmentService enrollments, JournalReader journal, AuditLog audit) {
+		this.repo = repo;
 		this.profiles = profiles;
 		this.enrollments = enrollments;
 		this.journal = journal;
@@ -74,11 +75,7 @@ public class FeedbackService {
 	@Transactional
 	public void record(DecisionView d, boolean useful, Reason reason) {
 		rateLimit(d.userId());
-		jdbc.sql("""
-				insert into feedback (decision_id, guild_id, user_id, verdict, reason) values (?, ?, ?, ?, ?)
-				on conflict (decision_id) do update set verdict = excluded.verdict, reason = excluded.reason, updated_at = now()""")
-				.params(d.decisionId(), d.guildId(), d.userId(), useful ? "USEFUL" : "NOT_USEFUL", reason == null ? null : reason.name())
-				.update();
+		repo.upsert(d.decisionId(), d.guildId(), d.userId(), useful ? "USEFUL" : "NOT_USEFUL", reason == null ? null : reason.name());
 	}
 
 	/** What to offer after a "Not useful" reason. */
@@ -115,8 +112,7 @@ public class FeedbackService {
 		Optional<Suggestion> s = suggest(d, reason);
 		s.ifPresent(x -> {
 			x.change().run();
-			jdbc.sql("update feedback set suggestion_applied = true, undo = ?::jsonb, updated_at = now() where decision_id = ?")
-					.params(json.writeValueAsString(x.undo()), d.decisionId()).update();
+			repo.markApplied(d.decisionId(), json.writeValueAsString(x.undo()));
 			audit.record(d.guildId(), d.userId(), "FEEDBACK_SUGGESTION_APPLIED", Map.of("reason", reason.name()));
 		});
 		return s.map(Suggestion::description);
@@ -168,8 +164,7 @@ public class FeedbackService {
 	 */
 	@Transactional
 	public Optional<String> undo(DecisionView d) {
-		Optional<String> stored = jdbc.sql("select undo::text from feedback where decision_id = ? and user_id = ? and suggestion_applied and undo is not null")
-				.params(d.decisionId(), d.userId()).query(String.class).optional();
+		Optional<String> stored = repo.appliedUndo(d.decisionId(), d.userId());
 		if (stored.isEmpty()) {
 			return Optional.empty();
 		}
@@ -220,7 +215,7 @@ public class FeedbackService {
 			}
 			default -> throw new IllegalStateException("unknown undo " + u.get("kind"));
 		};
-		jdbc.sql("update feedback set suggestion_applied = false, undo = null, updated_at = now() where decision_id = ?").param(d.decisionId()).update();
+		repo.clearApplied(d.decisionId());
 		audit.record(d.guildId(), d.userId(), "FEEDBACK_SUGGESTION_UNDONE", Map.of("kind", u.get("kind").asString()));
 		return Optional.of(done);
 	}
@@ -233,7 +228,7 @@ public class FeedbackService {
 	private void rateLimit(long userId) {
 		Instant now = Instant.now();
 		Deque<Instant> q = recent.computeIfAbsent(userId, k -> new ConcurrentLinkedDeque<>());
-		while (!q.isEmpty() && q.peekFirst().isBefore(now.minusSeconds(60))) {
+		while (!q.isEmpty() && q.peekFirst().isBefore(now.minusSeconds(RATE_WINDOW_SECONDS))) {
 			q.pollFirst();
 		}
 		if (q.size() >= MAX_PER_MINUTE) {
@@ -245,10 +240,7 @@ public class FeedbackService {
 	/** Aggregate counts for threshold tuning (no member ids, no content). */
 	public Map<String, Long> counts(long guildId) {
 		Map<String, Long> out = new java.util.TreeMap<>();
-		jdbc.sql("select verdict || coalesce(':' || reason, ''), count(*) from feedback where guild_id = ? group by 1").param(guildId)
-				.query(rs -> {
-					out.put(rs.getString(1), rs.getLong(2));
-				});
+		repo.countsByVerdictAndReason(guildId).forEach(c -> out.put(c.getVerdict() + (c.getReason() == null ? "" : ":" + c.getReason()), c.getTotal()));
 		return out;
 	}
 

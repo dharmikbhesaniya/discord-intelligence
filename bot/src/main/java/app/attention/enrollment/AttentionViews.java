@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import app.attention.discordadapter.CustomId;
 import app.attention.discordadapter.UserError;
 import app.attention.profile.EventTypes;
-import app.attention.profile.Keywords;
 import app.attention.profile.Profile;
 import app.attention.profile.ProfileService;
 import app.attention.profile.ProfileService.ChannelChoice;

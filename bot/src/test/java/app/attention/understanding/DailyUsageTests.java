@@ -16,13 +16,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class DailyUsageTests {
 
 	@Autowired JdbcClient jdbc;
+	@Autowired ModelDailyUsageRepository usageRepo;
 
 	ModelGate freshGate(int writerLimit) {
 		var props = new ModelProperties("auto", "auto", Duration.ofSeconds(3), 0.7, 1000, 0.05,
 				new ModelProperties.DailyLimits(100, 100, writerLimit), new ModelProperties.Jev("u", "jev-1.16.0", ""),
 				new ModelProperties.Claude("claude-haiku-5-5", "", "u", Duration.ofSeconds(10)), new ModelProperties.OpenAi("gpt-6-luna", "", "u", "none"),
 				new ModelProperties.Features(true, true, true, true), new ModelProperties.Governance(Duration.ofSeconds(6), 1.0, 4));
-		return new ModelGate(props, new SimpleMeterRegistry(), new DailyUsage(jdbc));
+		return new ModelGate(props, new SimpleMeterRegistry(), new DailyUsage(usageRepo));
 	}
 
 	@Test

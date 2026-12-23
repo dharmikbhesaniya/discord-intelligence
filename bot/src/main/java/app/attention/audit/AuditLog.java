@@ -4,7 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,26 +19,25 @@ public class AuditLog {
 	public record Entry(long id, long guildId, long actorId, String action, String details, OffsetDateTime at) {
 	}
 
-	private final JdbcClient jdbc;
+	private final AuditLogRepository repo;
 	private final JsonMapper json = JsonMapper.builder().build();
 
-	AuditLog(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	AuditLog(AuditLogRepository repo) {
+		this.repo = repo;
 	}
 
 	public void record(long guildId, long actorId, String action, Map<String, ?> details) {
-		jdbc.sql("insert into audit_log (guild_id, actor_id, action, details) values (?, ?, ?, ?::jsonb)")
-				.params(guildId, actorId, action, json.writeValueAsString(details))
-				.update();
+		repo.saveAndFlush(new AuditLogEntity(guildId, actorId, action, json.writeValueAsString(details)));
 	}
 
 	/** Recent configuration audit entries for one server (ids and counts only, never message text). */
 	public List<Entry> recent(long guildId, int limit) {
 		int bounded = Math.max(1, Math.min(100, limit));
-		return jdbc.sql("select id, guild_id, actor_id, action, details::text, at from audit_log where guild_id = ? order by at desc, id desc limit ?")
-				.params(guildId, bounded)
-				.query((rs, i) -> new Entry(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
-						rs.getObject(6, OffsetDateTime.class)))
-				.list();
+		return repo.recent(guildId, PageRequest.of(0, bounded)).stream().map(AuditLogEntity::toEntry).toList();
+	}
+
+	/** A purged server's audit entries go with it (F13). */
+	public void deleteForGuild(long guildId) {
+		repo.deleteForGuild(guildId);
 	}
 }

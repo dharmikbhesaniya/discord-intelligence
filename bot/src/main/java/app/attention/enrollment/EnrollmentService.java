@@ -1,9 +1,8 @@
 package app.attention.enrollment;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Time;
-import java.time.LocalTime;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -14,25 +13,31 @@ import app.attention.guild.GuildService;
 import app.attention.guild.OptedInCounter;
 import app.attention.profile.ProfileService;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Opt-in, pause, resume, forget and delivery settings (F3, F11, F12; V-ENR-01..03, V-PRIV-03). */
+/**
+ * Opt-in, pause, resume, forget and delivery settings (F3, F11, F12; V-ENR-01..03, V-PRIV-03). Business rules here; data
+ * access in {@link MemberEnrollmentRepository}.
+ */
 @Service
 public class EnrollmentService implements OptedInCounter {
 
 	/** Bump when the consent text changes; members are asked again (V-ENR-03). */
 	public static final int CONSENT_VERSION = 1;
+	/** Range of the hourly cap on immediate alerts (also a database constraint). */
+	static final int MIN_HOURLY_CAP = 1;
+	static final int MAX_HOURLY_CAP = 30;
 
-	private final JdbcClient jdbc;
+	private final MemberEnrollmentRepository repo;
 	private final GuildService guilds;
 	private final ProfileService profiles;
 	private final AuditLog audit;
 	private final ApplicationEventPublisher events;
 
-	EnrollmentService(JdbcClient jdbc, GuildService guilds, ProfileService profiles, AuditLog audit, ApplicationEventPublisher events) {
-		this.jdbc = jdbc;
+	EnrollmentService(MemberEnrollmentRepository repo, GuildService guilds, ProfileService profiles, AuditLog audit,
+			ApplicationEventPublisher events) {
+		this.repo = repo;
 		this.guilds = guilds;
 		this.profiles = profiles;
 		this.audit = audit;
@@ -40,8 +45,7 @@ public class EnrollmentService implements OptedInCounter {
 	}
 
 	public Optional<Enrollment> find(long guildId, long userId) {
-		return jdbc.sql("select * from member_enrollment where guild_id = ? and user_id = ?")
-				.params(guildId, userId).query(EnrollmentService::map).optional();
+		return repo.findById(new MemberEnrollmentEntity.Key(guildId, userId)).map(MemberEnrollmentEntity::toEnrollment);
 	}
 
 	/** The member must be opted in (or paused) with the current consent to change their profile. */
@@ -70,12 +74,7 @@ public class EnrollmentService implements OptedInCounter {
 		if (topics.isEmpty()) {
 			throw new UserError("Pick at least one topic so I know what matters to you.");
 		}
-		jdbc.sql("""
-				insert into member_enrollment (guild_id, user_id, status, consent_version, delivery_mode)
-				values (?, ?, 'OPTED_IN', ?, ?)
-				on conflict (guild_id, user_id) do update set status = 'OPTED_IN', consent_version = excluded.consent_version,
-				    delivery_mode = excluded.delivery_mode, dm_available = true, updated_at = now()""")
-				.params(guildId, userId, CONSENT_VERSION, mode.name()).update();
+		repo.upsertOptedIn(guildId, userId, CONSENT_VERSION, mode.name());
 		profiles.setTopics(guildId, userId, topics, profiles.profile(guildId, userId).mutedTopics());
 		profiles.setEventTypes(guildId, userId, eventTypes);
 		audit.record(guildId, userId, "MEMBER_OPTED_IN", Map.of("consent_version", CONSENT_VERSION));
@@ -86,22 +85,21 @@ public class EnrollmentService implements OptedInCounter {
 	@Transactional
 	public void pause(long guildId, long userId) {
 		requireEnrolled(guildId, userId);
-		setStatus(guildId, userId, "PAUSED", "MEMBER_PAUSED");
+		setStatus(guildId, userId, Enrollment.Status.PAUSED, "MEMBER_PAUSED");
 	}
 
 	@Transactional
 	public void resume(long guildId, long userId) {
 		requireEnrolled(guildId, userId);
-		setStatus(guildId, userId, "OPTED_IN", "MEMBER_RESUMED");
+		setStatus(guildId, userId, Enrollment.Status.OPTED_IN, "MEMBER_RESUMED");
 		// P70: resuming is how a member says "try DMs again" after turning them back on in Discord.
-		jdbc.sql("update member_enrollment set dm_available = true where guild_id = ? and user_id = ?").params(guildId, userId).update();
+		repo.markDmAvailable(guildId, userId);
 	}
 
 	/** Member left the server: stop processing for them; data kept until retention or /attention forget. */
 	@Transactional
 	public void memberLeft(long guildId, long userId) {
-		int n = jdbc.sql("update member_enrollment set status = 'LEFT', updated_at = now() where guild_id = ? and user_id = ? and status <> 'LEFT'")
-				.params(guildId, userId).update();
+		int n = repo.markLeft(guildId, userId);
 		if (n > 0) {
 			audit.record(guildId, userId, "MEMBER_LEFT", Map.of());
 			events.publishEvent(new EnrollmentChanged(guildId, userId, Enrollment.Status.LEFT));
@@ -112,7 +110,7 @@ public class EnrollmentService implements OptedInCounter {
 	@Transactional
 	public int forget(long guildId, long userId) {
 		int rules = profiles.deleteAll(guildId, userId);
-		int enrollment = jdbc.sql("delete from member_enrollment where guild_id = ? and user_id = ?").params(guildId, userId).update();
+		int enrollment = repo.deleteMember(guildId, userId);
 		audit.record(guildId, userId, "MEMBER_FORGOTTEN", Map.of("rules_deleted", rules, "enrollment_deleted", enrollment));
 		events.publishEvent(new EnrollmentChanged(guildId, userId, null));
 		return rules + enrollment;
@@ -121,8 +119,7 @@ public class EnrollmentService implements OptedInCounter {
 	@Transactional
 	public void setDeliveryMode(long guildId, long userId, Enrollment.DeliveryMode mode) {
 		requireEnrolled(guildId, userId);
-		jdbc.sql("update member_enrollment set delivery_mode = ?, updated_at = now() where guild_id = ? and user_id = ?")
-				.params(mode.name(), guildId, userId).update();
+		repo.setDeliveryMode(guildId, userId, mode.name());
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("delivery_mode", mode.name()));
 	}
 
@@ -135,44 +132,32 @@ public class EnrollmentService implements OptedInCounter {
 	@Transactional
 	void setSchedule(long guildId, long userId, Schedule s) {
 		requireEnrolled(guildId, userId);
-		jdbc.sql("""
-				update member_enrollment set digest_time = ?, quiet_start = ?, quiet_end = ?, timezone = ?,
-				    max_immediate_per_hour = ?, updated_at = now() where guild_id = ? and user_id = ?""")
-				.params(Time.valueOf(s.digestTime()), s.quietStart() == null ? null : Time.valueOf(s.quietStart()),
-						s.quietEnd() == null ? null : Time.valueOf(s.quietEnd()), s.timezone(), s.hourlyCap(), guildId, userId)
-				.update();
+		repo.setSchedule(guildId, userId, s.digestTime(), s.quietStart(), s.quietEnd(), s.timezone(), s.hourlyCap());
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("schedule", true));
 	}
 
 	/** V-DLV-04: Discord refused a DM (privacy settings); stop trying until the member resumes or opts in again (P70). */
 	@Transactional
 	public void markDmUnavailable(long guildId, long userId) {
-		jdbc.sql("update member_enrollment set dm_available = false, updated_at = now() where guild_id = ? and user_id = ?")
-				.params(guildId, userId).update();
+		repo.markDmUnavailable(guildId, userId);
 	}
 
 	/** DEV-25: every server this member has settings in (any status), oldest first. */
-	public java.util.List<Enrollment> allFor(long userId) {
-		return jdbc.sql("select * from member_enrollment where user_id = ? order by guild_id").param(userId)
-				.query(EnrollmentService::map).list();
+	public List<Enrollment> allFor(long userId) {
+		return repo.findByUserIdOrderByGuildId(userId).stream().map(MemberEnrollmentEntity::toEnrollment).toList();
 	}
 
 	/** Opted-in members in active servers who get digests (not QUIET). The caller checks each member's local date. */
-	public java.util.List<Enrollment> digestCandidates() {
-		return jdbc.sql("""
-				select e.* from member_enrollment e join guild g using (guild_id)
-				where e.status = 'OPTED_IN' and e.delivery_mode <> 'QUIET' and g.status = 'ACTIVE'""")
-				.query(EnrollmentService::map).list();
+	public List<Enrollment> digestCandidates() {
+		return repo.digestCandidates().stream().map(MemberEnrollmentEntity::toEnrollment).toList();
 	}
 
-	public java.util.Optional<java.time.LocalDate> lastDigestOn(long guildId, long userId) {
-		return jdbc.sql("select last_digest_on from member_enrollment where guild_id = ? and user_id = ?").params(guildId, userId)
-				.query((rs, i) -> rs.getDate(1) == null ? null : rs.getDate(1).toLocalDate()).optional();
+	public Optional<LocalDate> lastDigestOn(long guildId, long userId) {
+		return repo.findById(new MemberEnrollmentEntity.Key(guildId, userId)).map(MemberEnrollmentEntity::getLastDigestOn);
 	}
 
-	public void markDigestSent(long guildId, long userId, java.time.LocalDate localDate) {
-		jdbc.sql("update member_enrollment set last_digest_on = ? where guild_id = ? and user_id = ?")
-				.params(java.sql.Date.valueOf(localDate), guildId, userId).update();
+	public void markDigestSent(long guildId, long userId, LocalDate localDate) {
+		repo.setLastDigestOn(guildId, userId, localDate);
 	}
 
 	/** Feedback suggestion: lower the hourly limit (V-FB-03, applied only on [Apply]). */
@@ -183,8 +168,7 @@ public class EnrollmentService implements OptedInCounter {
 	@Transactional
 	public void setSkipNativePings(long guildId, long userId, boolean skip) {
 		requireEnrolled(guildId, userId);
-		jdbc.sql("update member_enrollment set skip_native_pings = ?, updated_at = now() where guild_id = ? and user_id = ?")
-				.params(skip, guildId, userId).update();
+		repo.setSkipNativePings(guildId, userId, skip);
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("skip_native_pings", skip));
 	}
 
@@ -192,48 +176,30 @@ public class EnrollmentService implements OptedInCounter {
 	@Transactional
 	public void setAgeRestrictedOptIn(long guildId, long userId, boolean optIn) {
 		requireEnrolled(guildId, userId);
-		jdbc.sql("update member_enrollment set age_restricted_opt_in = ?, updated_at = now() where guild_id = ? and user_id = ?")
-				.params(optIn, guildId, userId).update();
+		repo.setAgeRestrictedOptIn(guildId, userId, optIn);
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("age_restricted_opt_in", optIn));
 	}
 
 	/** Members of this server who turned age-restricted channels on. */
 	public Set<Long> ageRestrictedOptIns(long guildId) {
-		return new java.util.HashSet<>(jdbc.sql("select user_id from member_enrollment where guild_id = ? and age_restricted_opt_in")
-				.param(guildId).query(Long.class).list());
+		return new HashSet<>(repo.ageRestrictedOptInUserIds(guildId));
 	}
 
 	@Transactional
 	public void setHourlyCap(long guildId, long userId, int cap) {
 		requireEnrolled(guildId, userId);
-		jdbc.sql("update member_enrollment set max_immediate_per_hour = ?, updated_at = now() where guild_id = ? and user_id = ?")
-				.params(Math.max(1, Math.min(30, cap)), guildId, userId).update();
+		repo.setHourlyCap(guildId, userId, Math.max(MIN_HOURLY_CAP, Math.min(MAX_HOURLY_CAP, cap)));
 		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("hourly_cap", cap, "source", "feedback"));
 	}
 
 	@Override
 	public long countOptedIn(long guildId) {
-		return jdbc.sql("select count(*) from member_enrollment where guild_id = ? and status = 'OPTED_IN'")
-				.param(guildId).query(Long.class).single();
+		return repo.countByGuildIdAndStatus(guildId, Enrollment.Status.OPTED_IN.name());
 	}
 
-	private void setStatus(long guildId, long userId, String status, String action) {
-		jdbc.sql("update member_enrollment set status = ?, updated_at = now() where guild_id = ? and user_id = ?")
-				.params(status, guildId, userId).update();
+	private void setStatus(long guildId, long userId, Enrollment.Status status, String action) {
+		repo.setStatus(guildId, userId, status.name());
 		audit.record(guildId, userId, action, Map.of());
-		events.publishEvent(new EnrollmentChanged(guildId, userId, Enrollment.Status.valueOf(status)));
-	}
-
-	private static Enrollment map(ResultSet rs, int row) throws SQLException {
-		return new Enrollment(rs.getLong("guild_id"), rs.getLong("user_id"), Enrollment.Status.valueOf(rs.getString("status")),
-				rs.getInt("consent_version"), Enrollment.DeliveryMode.valueOf(rs.getString("delivery_mode")),
-				time(rs, "digest_time"), rs.getString("timezone"), time(rs, "quiet_start"), time(rs, "quiet_end"),
-				rs.getInt("max_immediate_per_hour"), rs.getBoolean("skip_native_pings"), rs.getBoolean("dm_available"),
-				rs.getBoolean("age_restricted_opt_in"));
-	}
-
-	private static LocalTime time(ResultSet rs, String col) throws SQLException {
-		Time t = rs.getTime(col);
-		return t == null ? null : t.toLocalTime();
+		events.publishEvent(new EnrollmentChanged(guildId, userId, status));
 	}
 }

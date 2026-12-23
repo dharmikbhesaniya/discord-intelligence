@@ -9,6 +9,7 @@ import app.attention.attention.DecisionView;
 import app.attention.authorization.MemberAccess;
 import app.attention.events.JournalReader;
 import app.attention.events.JournaledMessage;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 /**
@@ -30,12 +31,12 @@ public class InboxService {
 	private final app.attention.guild.GuildService guilds;
 	private final app.attention.delivery.DeliveryService deliveries;
 	private final app.attention.enrollment.EnrollmentService enrollments;
-	private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
+	private final SavedItemRepository savedItems;
 
 	InboxService(DecisionQueries decisions, JournalReader journal, MemberAccess access, app.attention.guild.GuildService guilds,
 			app.attention.delivery.DeliveryService deliveries, app.attention.enrollment.EnrollmentService enrollments,
-			org.springframework.jdbc.core.simple.JdbcClient jdbc) {
-		this.jdbc = jdbc;
+			SavedItemRepository savedItems) {
+		this.savedItems = savedItems;
 		this.deliveries = deliveries;
 		this.enrollments = enrollments;
 		this.decisions = decisions;
@@ -152,8 +153,7 @@ public class InboxService {
 
 	/** DEV-29: the member's saved messages in this server, newest saved first. */
 	private List<Long> savedMessages(long userId, long guildId) {
-		return jdbc.sql("select message_id from saved_item where guild_id = ? and user_id = ? order by saved_at desc limit 500")
-				.params(guildId, userId).query(Long.class).list();
+		return savedItems.messageIdsNewestFirst(guildId, userId, PageRequest.of(0, SavedItems.MAX_PER_SERVER));
 	}
 
 	/** The member's servers that can be shown now, and those that can't (with why). */

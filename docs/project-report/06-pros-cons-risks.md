@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 596 automated tests on a real database; contract cross-checked in two languages; 310-case manual plan |
+| **Well tested** | 599 automated tests on a real database; contract cross-checked in two languages; 310-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -240,3 +240,11 @@ A replaced key takes effect after a restart (or the next 6-hourly check). The Je
 
 ## Code organisation refactor (2026-12-23) remaining limitations
 No behaviour change was intended, and the 596 tests confirm it for the backend and the Discord text. The reorganised web UI passed the type check and build, and a script found every visible text and label of the old components still there. It was **not clicked through in a browser**, so check the member and admin pages once (switch tabs with unsaved edits, the all-servers inbox, follow-ups) before relying on it. `Dispatcher` (473 lines) keeps its send checks inline.
+
+## Spring Data JPA move (2026-12-23) remaining limitations
+- **Native SQL tied to PostgreSQL:** 69 of 135 queries are native. They're still constants with bound parameters, so they're safe, but the app can't switch database without rewriting them.
+- **A few more round-trips:** repository writes outside a transaction each get a short JPA transaction, and a web sign-in does one extra lookup before its insert.
+- **Persistence-context care:**
+  - bulk updates clear the JPA session, so new code must not rely on an entity loaded earlier in the same transaction after a bulk update;
+  - nullable native parameters depend on Hibernate 7.4 binding typed nulls.
+- **Same user behaviour, not yet run on Discord:** the 596 behaviour tests pass unchanged, but this hasn't been run live on Discord.

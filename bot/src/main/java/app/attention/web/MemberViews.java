@@ -13,7 +13,8 @@ import app.attention.profile.CustomRule;
 import app.attention.profile.EventTypes;
 import app.attention.profile.Profile;
 import app.attention.profile.ProfileService.ChannelChoice;
-import app.attention.web.DashboardDtos.*;
+import app.attention.web.CommonDtos.*;
+import app.attention.web.MemberDtos.*;
 import app.attention.web.DiscordDirectory.GuildSnapshot;
 import app.attention.web.DiscordDirectory.MemberSnapshot;
 

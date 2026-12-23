@@ -10,7 +10,6 @@ import java.util.Set;
 import app.attention.audit.AuditLog;
 import app.attention.discordadapter.UserError;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -19,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Stores the Attention Profile as explicit rules (blueprint §7 attention_rule). One rule row per
  * (kind, action) holding a list, so a member's whole profile is a handful of rows. Callers check
- * enrollment first; this service validates content (V-RULE-01, 04, 05).
+ * enrollment first; this service validates content (V-RULE-01, 04, 05). Data access in {@link AttentionRuleRepository}.
  */
 @Service
 public class ProfileService {
@@ -34,14 +33,14 @@ public class ProfileService {
 	public record ChannelChoice(long id, String mention, boolean visibleToMember) {
 	}
 
-	private final JdbcClient jdbc;
+	private final AttentionRuleRepository rules;
 	private final AuditLog audit;
 	private final TopicCatalog topics;
 	private final ApplicationEventPublisher events;
 	private final JsonMapper json = JsonMapper.builder().build();
 
-	ProfileService(JdbcClient jdbc, AuditLog audit, TopicCatalog topics, ApplicationEventPublisher events) {
-		this.jdbc = jdbc;
+	ProfileService(AttentionRuleRepository rules, AuditLog audit, TopicCatalog topics, ApplicationEventPublisher events) {
+		this.rules = rules;
 		this.audit = audit;
 		this.topics = topics;
 		this.events = events;
@@ -70,46 +69,40 @@ public class ProfileService {
 		if (userIds.isEmpty()) {
 			return Map.of();
 		}
-		jdbc.sql("""
-				select user_id, kind, action, condition::text, rule_id,
-				       coalesce(snoozed_until > now(), false), coalesce(expires_at <= now(), false) from attention_rule
-				where guild_id = :g and user_id in (:u) and enabled order by created_at, rule_id""")
-				.param("g", guildId).param("u", userIds)
-				.query(rs -> {
-					long user = rs.getLong(1);
-					JsonNode condition = json.readTree(rs.getString(4));
-					boolean snoozed = rs.getBoolean(6), expired = rs.getBoolean(7);
-					if ("TEMPORARY".equals(rs.getString(2))) {
-						if (forMatching && !expired) {
-							String value = condition.get("value").asString();
-							if ("TOPIC".equals(condition.get("type").asString())) {
-								tempTopics.computeIfAbsent(user, k -> new LinkedHashSet<>()).add(value);
-							}
-							else {
-								tempKeywords.computeIfAbsent(user, k -> new ArrayList<>()).add(value);
-							}
-							byUser.computeIfAbsent(user, k -> new HashMap<>());
-						}
-						return;
-					}
-					if (forMatching && snoozed) {
-						return;                                                    // DEV-28: snoozed: doesn't match until it ends
-					}
-					if ("CUSTOM_KIND".equals(rs.getString(2))) {
-						kindsByUser.computeIfAbsent(user, k -> new ArrayList<>()).add(new CustomKind(rs.getObject(5, java.util.UUID.class),
-								condition.get("name").asString(), strings(condition, "phrases"),
-								!condition.has("following") || condition.get("following").asBoolean()));
-						byUser.computeIfAbsent(user, k -> new HashMap<>());
-					}
-					else if ("COMPOSITE".equals(rs.getString(2))) {
-						customByUser.computeIfAbsent(user, k -> new ArrayList<>())
-								.add(toRule(rs.getObject(5, java.util.UUID.class), rs.getString(3), condition));
-						byUser.computeIfAbsent(user, k -> new HashMap<>());
+		for (AttentionRuleRepository.RuleRow row : rules.enabledRules(guildId, userIds)) {
+			long user = row.getUserId();
+			JsonNode condition = json.readTree(row.getCondition());
+			boolean snoozed = row.isSnoozed(), expired = row.isExpired();
+			if (AttentionRuleEntity.TEMPORARY.equals(row.getKind())) {
+				if (forMatching && !expired) {
+					String value = condition.get("value").asString();
+					if ("TOPIC".equals(condition.get("type").asString())) {
+						tempTopics.computeIfAbsent(user, k -> new LinkedHashSet<>()).add(value);
 					}
 					else {
-						byUser.computeIfAbsent(user, k -> new HashMap<>()).put(rs.getString(2) + "/" + rs.getString(3), condition);
+						tempKeywords.computeIfAbsent(user, k -> new ArrayList<>()).add(value);
 					}
-				});
+					byUser.computeIfAbsent(user, k -> new HashMap<>());
+				}
+				continue;
+			}
+			if (forMatching && snoozed) {
+				continue;                                                      // DEV-28: snoozed: doesn't match until it ends
+			}
+			if (AttentionRuleEntity.CUSTOM_KIND.equals(row.getKind())) {
+				kindsByUser.computeIfAbsent(user, k -> new ArrayList<>()).add(new CustomKind(row.getRuleId(),
+						condition.get("name").asString(), strings(condition, "phrases"),
+						!condition.has("following") || condition.get("following").asBoolean()));
+				byUser.computeIfAbsent(user, k -> new HashMap<>());
+			}
+			else if (AttentionRuleEntity.COMPOSITE.equals(row.getKind())) {
+				customByUser.computeIfAbsent(user, k -> new ArrayList<>()).add(toRule(row.getRuleId(), row.getAction(), condition));
+				byUser.computeIfAbsent(user, k -> new HashMap<>());
+			}
+			else {
+				byUser.computeIfAbsent(user, k -> new HashMap<>()).put(row.getKind() + "/" + row.getAction(), condition);
+			}
+		}
 		Map<Long, Profile> out = new HashMap<>();
 		byUser.forEach((user, rules) -> {
 			Profile base = toProfile(rules, customByUser.getOrDefault(user, List.of()), kindsByUser.getOrDefault(user, List.of()));
@@ -155,8 +148,7 @@ public class ProfileService {
 			throw new UserError("You can only use channels you can see. Not saved: " + String.join(", ", hidden));
 		}
 		List<String> phrases = Keywords.parse(String.join(",", rule.phrases()));
-		long existing = jdbc.sql("select count(*) from attention_rule where guild_id = ? and user_id = ? and kind = 'COMPOSITE'")
-				.params(guildId, userId).query(Long.class).single();
+		long existing = rules.countByGuildIdAndUserIdAndKind(guildId, userId, AttentionRuleEntity.COMPOSITE);
 		if (existing >= CustomRule.MAX_PER_MEMBER) {
 			throw new UserError("You can have at most " + CustomRule.MAX_PER_MEMBER + " rules. Delete one first.");
 		}
@@ -177,12 +169,9 @@ public class ProfileService {
 		condition.put("event_types", rule.eventTypes());
 		condition.put("channel_ids", channels.stream().map(c -> String.valueOf(c.id())).toList());
 		events.publishEvent(new ProfileChanged(guildId, userId));
-		java.util.UUID id = jdbc.sql("""
-				insert into attention_rule (guild_id, user_id, kind, condition, action, weight)
-				values (?, ?, 'COMPOSITE', ?::jsonb, ?, ?) returning rule_id""")
-				.params(guildId, userId, json.writeValueAsString(condition), rule.action().storedAs,
-						rule.action() == CustomRule.Action.NEVER ? null : KEYWORD_WEIGHT)
-				.query(java.util.UUID.class).single();
+		java.util.UUID id = rules.saveAndFlush(new AttentionRuleEntity(guildId, userId, AttentionRuleEntity.COMPOSITE,
+				json.writeValueAsString(condition), rule.action().storedAs, rule.action() == CustomRule.Action.NEVER ? null : KEYWORD_WEIGHT))
+				.getRuleId();
 		audit.record(guildId, userId, "RULE_ADDED", Map.of("action", rule.action().name(), "phrases", phrases.size(),
 				"topics", rule.topics().size(), "event_types", rule.eventTypes().size(), "channels", channels.size()));
 		return new CustomRule(id, rule.name().strip(), phrases, rule.allPhrases(), rule.topics(), rule.eventTypes(),
@@ -251,8 +240,7 @@ public class ProfileService {
 	@Transactional
 	public boolean removeRule(long guildId, long userId, java.util.UUID ruleId) {
 		events.publishEvent(new ProfileChanged(guildId, userId));
-		int n = jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = 'COMPOSITE' and rule_id = ?")
-				.params(guildId, userId, ruleId).update();
+		int n = rules.deleteOwn(guildId, userId, AttentionRuleEntity.COMPOSITE, ruleId);
 		if (n > 0) {
 			audit.record(guildId, userId, "RULE_REMOVED", Map.of());
 		}
@@ -294,10 +282,8 @@ public class ProfileService {
 		condition.put("phrases", phrases);
 		condition.put("following", true);
 		events.publishEvent(new ProfileChanged(guildId, userId));
-		java.util.UUID id = jdbc.sql("""
-				insert into attention_rule (guild_id, user_id, kind, condition, action, weight)
-				values (?, ?, 'CUSTOM_KIND', ?::jsonb, 'BOOST', ?) returning rule_id""")
-				.params(guildId, userId, json.writeValueAsString(condition), EVENT_TYPE_WEIGHT).query(java.util.UUID.class).single();
+		java.util.UUID id = rules.saveAndFlush(new AttentionRuleEntity(guildId, userId, AttentionRuleEntity.CUSTOM_KIND,
+				json.writeValueAsString(condition), AttentionRuleEntity.BOOST, EVENT_TYPE_WEIGHT)).getRuleId();
 		audit.record(guildId, userId, "CUSTOM_KIND_ADDED", Map.of("phrases", phrases.size()));
 		return new CustomKind(id, name, phrases, true);
 	}
@@ -312,8 +298,7 @@ public class ProfileService {
 	@Transactional
 	public boolean removeCustomKind(long guildId, long userId, java.util.UUID kindId) {
 		events.publishEvent(new ProfileChanged(guildId, userId));
-		int n = jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = 'CUSTOM_KIND' and rule_id = ?")
-				.params(guildId, userId, kindId).update();
+		int n = rules.deleteOwn(guildId, userId, AttentionRuleEntity.CUSTOM_KIND, kindId);
 		if (n > 0) {
 			audit.record(guildId, userId, "CUSTOM_KIND_REMOVED", Map.of());
 		}
@@ -325,10 +310,7 @@ public class ProfileService {
 	public void setFollowedCustomKinds(long guildId, long userId, Set<java.util.UUID> following) {
 		events.publishEvent(new ProfileChanged(guildId, userId));
 		for (CustomKind k : profile(guildId, userId).customKinds()) {
-			jdbc.sql("""
-					update attention_rule set condition = jsonb_set(condition, '{following}', to_jsonb(?::boolean)), updated_at = now()
-					where guild_id = ? and user_id = ? and kind = 'CUSTOM_KIND' and rule_id = ?""")
-					.params(following.contains(k.id()), guildId, userId, k.id()).update();
+			rules.setFollowing(guildId, userId, k.id(), following.contains(k.id()));
 		}
 		audit.record(guildId, userId, "PROFILE_UPDATED", Map.of("custom_kinds_followed", following.size()));
 	}
@@ -409,7 +391,7 @@ public class ProfileService {
 	@Transactional
 	public int deleteAll(long guildId, long userId) {
 		events.publishEvent(new ProfileChanged(guildId, userId));
-		return jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ?").params(guildId, userId).update();
+		return rules.deleteMember(guildId, userId);
 	}
 
 	void checkTopics(long guildId, Set<String> chosen) {
@@ -426,17 +408,12 @@ public class ProfileService {
 	/** Replace one (kind, action) rule; an empty list removes it. */
 	private void replace(long guildId, long userId, String kind, String action, Map<String, ?> condition, Double weight) {
 		events.publishEvent(new ProfileChanged(guildId, userId));
-		jdbc.sql("delete from attention_rule where guild_id = ? and user_id = ? and kind = ? and action = ?")
-				.params(guildId, userId, kind, action).update();
+		rules.deleteList(guildId, userId, kind, action);
 		boolean empty = condition.values().stream().anyMatch(v -> v instanceof java.util.Collection<?> c && c.isEmpty());
 		if (empty) {
 			return;
 		}
-		jdbc.sql("""
-				insert into attention_rule (guild_id, user_id, kind, condition, action, weight)
-				values (?, ?, ?, ?::jsonb, ?, ?)""")
-				.params(guildId, userId, kind, json.writeValueAsString(condition), action, weight)
-				.update();
+		rules.saveAndFlush(new AttentionRuleEntity(guildId, userId, kind, json.writeValueAsString(condition), action, weight));
 	}
 
 	private static List<String> strings(JsonNode node, String field) {
