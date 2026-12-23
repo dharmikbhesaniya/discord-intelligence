@@ -221,6 +221,7 @@ export const api = {
       quietHours: string;
       timezone: string;
       hourlyCap: string;
+      skipNativePings?: boolean;
     },
     previous?: Enrollment | null
   ) =>

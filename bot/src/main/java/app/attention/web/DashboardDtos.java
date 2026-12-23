@@ -68,7 +68,8 @@ final class DashboardDtos {
 			String quietStart,
 			String quietEnd,
 			int hourlyCap,
-			boolean dmAvailable) {
+			boolean dmAvailable,
+			Boolean skipNativePings) {
 	}
 
 	record ProfileDto(
@@ -259,8 +260,9 @@ final class DashboardDtos {
 	record EventsRequest(List<String> eventTypes, List<String> customKindIds, ProfileDto previous) {
 	}
 
+	/** @param skipNativePings null = unchanged */
 	record NotificationsRequest(String deliveryMode, String digestTime, String quietHours, String timezone, String hourlyCap,
-			EnrollmentDto previous) {
+			EnrollmentDto previous, Boolean skipNativePings) {
 	}
 
 	record CustomRuleRequest(

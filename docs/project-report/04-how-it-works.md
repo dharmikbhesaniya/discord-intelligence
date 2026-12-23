@@ -319,3 +319,9 @@ Web: `GET /api/me/inbox?q=&topic=&saved=` and `PUT`/`DELETE /api/me/saved/{guild
 - **Discord:** `AttentionCommands.setupRows(topicOptions, draft)` adds a first row, the `attn:setup-template` select menu, and shows the draft's choices as the menus' defaults. The `setup-template` handler only calls `SetupDrafts.update` and re-renders the message (*Template: … Nothing is saved yet*); `setup-save` is unchanged.
 - **Web:** `MemberWorkspaceResponse.setupTemplates` (`SetupTemplateDto`); onboarding buttons set the form's topics (known ones only), kinds and mode; `api.optIn` still needs the explicit button.
 - **Accessibility:** `aria-pressed` on 7 chip toggles and the segmented topic buttons (`role=group` with a label), an always-present `aria-live` toast region, and a `.sr-only` class. Bundle `index-gOlSodZC.js` / `index-D8BjqC00.css`.
+
+## Mention-DM setting implementation note
+`EnrollmentService.setSkipNativePings(guild, user, skip)` (audited) updates `member_enrollment.skip_native_pings`, a column that already existed (default `true`) and is already used by the decision table's `NATIVE_PING_DUPLICATE` rule. No migration was needed.
+- **Discord:** `AttentionCommands.notificationRows` adds the `notify-pings` toggle button, and `notificationsText` states the current choice.
+- **Web:** `EnrollmentDto.skipNativePings` (a nullable `Boolean`, so an older page's `previous` without it isn't treated as stale), `NotificationsRequest.skipNativePings` (null = unchanged), and a switch on the Delivery tab. Bundle `index-BIyRBEMY.js`.
+- **Why?:** the `NATIVE_PING_DUPLICATE` wording names `/attention notifications` and the web.

@@ -176,6 +176,18 @@ public class EnrollmentService implements OptedInCounter {
 	}
 
 	/** Feedback suggestion: lower the hourly limit (V-FB-03, applied only on [Apply]). */
+	/**
+	 * When the member is @mentioned, Discord already pings them. True (the default): the bot doesn't send a second DM about
+	 * it. False: the bot DMs them too (its usual rules still decide).
+	 */
+	@Transactional
+	public void setSkipNativePings(long guildId, long userId, boolean skip) {
+		requireEnrolled(guildId, userId);
+		jdbc.sql("update member_enrollment set skip_native_pings = ?, updated_at = now() where guild_id = ? and user_id = ?")
+				.params(skip, guildId, userId).update();
+		audit.record(guildId, userId, "NOTIFICATIONS_UPDATED", Map.of("skip_native_pings", skip));
+	}
+
 	@Transactional
 	public void setHourlyCap(long guildId, long userId, int cap) {
 		requireEnrolled(guildId, userId);

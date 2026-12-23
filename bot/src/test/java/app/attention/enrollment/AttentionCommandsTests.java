@@ -72,4 +72,14 @@ class AttentionCommandsTests {
 		assertThat(preset.getOptions()).extracting(o -> o.getLabel()).contains("Internships").doesNotContain("Job postings");
 		assertThat(AttentionCommands.eventsRows(Profile.empty())).hasSizeLessThanOrEqualTo(5);
 	}
+
+	@Test
+	void notificationsSayWhatHappensWhenYouAreMentioned() {
+		Enrollment skip = new Enrollment(1, 2, Enrollment.Status.OPTED_IN, 1, Enrollment.DeliveryMode.IMMEDIATE, LocalTime.of(17, 0),
+				"UTC", null, null, 6, true, true);
+		Enrollment both = new Enrollment(1, 2, Enrollment.Status.OPTED_IN, 1, Enrollment.DeliveryMode.IMMEDIATE, LocalTime.of(17, 0),
+				"UTC", null, null, 6, false, true);
+		assertThat(AttentionCommands.notificationsText(skip)).contains("When you're @mentioned, Discord pings you and the bot doesn't DM you again");
+		assertThat(AttentionCommands.notificationsText(both)).contains("When you're @mentioned, Discord pings you and the bot DMs you too");
+	}
 }

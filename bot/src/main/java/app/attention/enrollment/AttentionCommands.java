@@ -159,9 +159,7 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 			}
 			case "notifications" -> {
 				Enrollment e = enrollments.requireEnrolled(g, u);
-				event.reply(new MessageCreateBuilder().setContent(notificationsText(e))
-						.setComponents(ActionRow.of(modeMenu("notify-mode", e.deliveryMode())),
-								ActionRow.of(Button.secondary(CustomId.of(PREFIX, "notify-times"), "Digest time, quiet hours, limits…")))
+				event.reply(new MessageCreateBuilder().setContent(notificationsText(e)).setComponents(notificationRows(e))
 						.build()).setEphemeral(true).queue();
 			}
 			case "pause" -> {
@@ -298,6 +296,13 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 			case "notify-times" -> {
 				Enrollment e = enrollments.requireEnrolled(g, u);
 				event.replyModal(scheduleModal(e)).queue();
+			}
+			case "notify-pings" -> {
+				Enrollment e = enrollments.requireEnrolled(g, u);
+				enrollments.setSkipNativePings(g, u, !e.skipNativePings());
+				Enrollment now = enrollments.requireEnrolled(g, u);
+				event.editMessage(new net.dv8tion.jda.api.utils.messages.MessageEditBuilder().setContent(notificationsText(now))
+						.setComponents(notificationRows(now)).build()).queue();
 			}
 			case "forget-confirm" -> {
 				int n = enrollments.forget(g, u);
@@ -528,9 +533,18 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 	}
 
 	static String notificationsText(Enrollment e) {
-		return "**Notifications.** Currently: **%s**. Digest at %s (%s), quiet hours %s, at most %d per hour."
+		return "**Notifications.** Currently: **%s**. Digest at %s (%s), quiet hours %s, at most %d per hour.\n%s"
 				.formatted(shortLabel(e.deliveryMode()), e.digestTime(), e.timezone(),
-						e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap());
+						e.quietStart() == null ? "off" : e.quietStart() + "–" + e.quietEnd(), e.hourlyCap(),
+						e.skipNativePings() ? "When you're @mentioned, Discord pings you and the bot doesn't DM you again."
+								: "When you're @mentioned, Discord pings you and the bot DMs you too.");
+	}
+
+	static List<ActionRow> notificationRows(Enrollment e) {
+		return List.of(ActionRow.of(modeMenu("notify-mode", e.deliveryMode())),
+				ActionRow.of(Button.secondary(CustomId.of(PREFIX, "notify-times"), "Digest time, quiet hours, limits…"),
+						Button.secondary(CustomId.of(PREFIX, "notify-pings"),
+								e.skipNativePings() ? "Also DM me when I'm @mentioned" : "Don't DM me when Discord pings me")));
 	}
 
 	// ------------------------------------------------------------------ helpers
