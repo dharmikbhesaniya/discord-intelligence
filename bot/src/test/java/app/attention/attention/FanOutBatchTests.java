@@ -1,9 +1,8 @@
 package app.attention.attention;
 
+import app.attention.TestMessages;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 
@@ -18,7 +17,6 @@ import app.attention.delivery.Dispatcher;
 import app.attention.enrollment.Enrollment;
 import app.attention.enrollment.EnrollmentService;
 import app.attention.enrollment.OptedInMembers;
-import app.attention.events.IncomingMessage;
 import app.attention.events.IngestService;
 import app.attention.guild.GuildService;
 import app.attention.profile.ProfileService;
@@ -52,11 +50,7 @@ class FanOutBatchTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		g.members.values().forEach(access::revoke);                         // only the synthetic members below can see it
 		access.allowUnknownMembers = true;
@@ -74,8 +68,7 @@ class FanOutBatchTests {
 		optedInCache.clear();
 
 		long id = 9_900_000;
-		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("incidents"), null, id, g.member("m-engineer-paused"), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, OUTAGE, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(g.guildId, g.channel("incidents"), null, id, g.member("m-engineer-paused"), OUTAGE), true);
 
 		String decisions = "from decision d join source_event s using (event_id) where s.message_id = " + id;
 		assertThat(jdbc.sql("select count(*) " + decisions + " and d.outcome = 'IMMEDIATE'").query(Long.class).single())

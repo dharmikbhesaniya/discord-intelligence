@@ -1,8 +1,7 @@
 package app.attention.events;
 
+import app.attention.TestMessages;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
 
 /** Builders for test messages. Ids follow the M0 fixture guild. */
 final class Messages {
@@ -16,9 +15,7 @@ final class Messages {
 	}
 
 	static IncomingMessage message(long messageId, long channelId, String text) {
-		return new IncomingMessage(GUILD, channelId, null, messageId, AUTHOR, false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0,
-				IncomingMessage.Origin.LIVE);
+		return TestMessages.live(GUILD, channelId, null, messageId, AUTHOR, text);
 	}
 
 	static IncomingMessage edited(IncomingMessage m, String text, OffsetDateTime editedAt) {

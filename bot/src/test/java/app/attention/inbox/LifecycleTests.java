@@ -65,11 +65,7 @@ class LifecycleTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		feedback.clearRateLimits();
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		backend = g.member("p-backend");

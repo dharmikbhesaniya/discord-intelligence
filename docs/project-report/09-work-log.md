@@ -1137,6 +1137,12 @@ One entry per work session that changed something, oldest first. New entries go 
     - `profile/ProfileService` (584 → 462) plus a new public `ProfileTimingService` (155: DEV-28 snoozes and temporary interests);
     - `delivery/Dispatcher` (501 → 473): its nested `TokenBucket` moved to its own file. (Extracting the send checks was planned, but they share five dependencies and the delivery state with the loop, so the split would only add wiring; the file is under 500 without it.)
     - tests updated only for the moved names (`AttentionViews.*`, `ProfileTimingService`, `TokenBucket`).
-- **Verification:** step 2 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; every main Java file is now under 500 lines (largest `AttentionEngine` 476). Step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+  - **Step 3 (tests):**
+    - `TestMessages.live(...)` builds a plain live message (19 hand-written 19-argument constructions in 17 files replaced; the 28 that differ on purpose (edits, replies, backfill, extras) stay explicit so the test shows what's special);
+    - `TestData.reset(...)` replaces the same five reset lines in 25 test classes;
+    - `WebDashboardTests` (801) split into `WebTestSupport` (shared setup) plus `WebMemberSettingsTests` (8), `WebMemberInboxTests` (3), `WebSessionTests` (10) and `WebAdminTests` (1): 22 tests, as before;
+    - `AiHelpTests` (594) split into `AiTestSupport` plus `AiMatchingTests` (11), `AiCloseCallTests` (8) and `AiSummaryTests` (13): 32 tests, as before;
+    - `bot/docs/security-review.md` points to the new class names. Older report entries keep the names they had then.
+- **Verification:** step 3 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; the split classes hold the same 22 web and 32 AI tests. Step 2 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; every main Java file is now under 500 lines (largest `AttentionEngine` 476). Step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
 - **Pros / cons / limits:** same behaviour, less duplication; output text is byte-for-byte the same (the existing text tests pass unchanged).
-- **Status:** in progress on `feature/capability-improvements` (steps 1–2 committed; steps 3–5 follow). Not merged into `main` yet.
+- **Status:** in progress on `feature/capability-improvements` (steps 1–3 committed; steps 4–5 follow). Not merged into `main` yet.

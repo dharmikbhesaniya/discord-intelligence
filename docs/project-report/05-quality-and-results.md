@@ -1,5 +1,7 @@
 # 5. Quality and results
 
+> **Test class names (2026-12-23 refactor):** `WebDashboardTests` is now `WebMemberSettingsTests`, `WebMemberInboxTests`, `WebSessionTests` and `WebAdminTests`; `AiHelpTests` is now `AiMatchingTests`, `AiCloseCallTests` and `AiSummaryTests`. Test method names are unchanged, so older entries below can be found by method name.
+
 All numbers are from real runs. The date of each measurement is given.
 
 ## 5.1 Automated tests (2026-12-17)

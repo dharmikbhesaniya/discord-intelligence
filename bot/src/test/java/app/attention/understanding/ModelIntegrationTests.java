@@ -1,12 +1,10 @@
 package app.attention.understanding;
 
+import app.attention.TestMessages;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
 
 import app.attention.FakeDmSender;
 import app.attention.FixtureGuild;
@@ -18,7 +16,6 @@ import app.attention.TestData;
 import app.attention.delivery.Dispatcher;
 import app.attention.enrollment.EnrollmentService;
 import app.attention.enrollment.OptedInMembers;
-import app.attention.events.IncomingMessage;
 import app.attention.events.IngestService;
 import app.attention.guild.GuildService;
 import app.attention.profile.ProfileService;
@@ -68,11 +65,7 @@ class ModelIntegrationTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		model.reset();
 		understanding.reset();
 		FixtureSetup.install(g, guilds, enrollments, profiles);
@@ -125,9 +118,7 @@ class ModelIntegrationTests {
 		model.mode = ScriptedModel.Mode.SLOW_FAIL;
 		long start = System.nanoTime();
 		for (int i = 0; i < 30; i++) {
-			ingest.onCreate(new IncomingMessage(g.guildId, g.channel("incidents"), null, nextId++, g.member("m-engineer-paused"), false, null,
-					false, OffsetDateTime.now(ZoneOffset.UTC), null, "redis " + UNCLEAR + " #" + i, List.of(), List.of(), false, null, 0, 0, 0,
-					IncomingMessage.Origin.LIVE), true);
+			ingest.onCreate(TestMessages.live(g.guildId, g.channel("incidents"), null, nextId++, g.member("m-engineer-paused"), "redis " + UNCLEAR + " #" + i), true);
 		}
 		Duration took = Duration.ofNanos(System.nanoTime() - start);
 		assertThat(count(jdbc, "select count(*) from source_event where processed_at is null")).as("nothing left unprocessed").isZero();
@@ -141,9 +132,7 @@ class ModelIntegrationTests {
 	@Test
 	void decisionsRecordWhichModelWasUsed() {
 		allowModel();
-		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("incidents"), null, nextId++, g.member("m-engineer-paused"), false, null,
-				false, OffsetDateTime.now(ZoneOffset.UTC), null, "redis " + UNCLEAR, List.of(), List.of(), false, null, 0, 0, 0,
-				IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(g.guildId, g.channel("incidents"), null, nextId++, g.member("m-engineer-paused"), "redis " + UNCLEAR), true);
 		assertThat(jdbc.sql("select distinct model_version from decision").query(String.class).list()).containsExactly("model:jev-1.14.0");
 	}
 

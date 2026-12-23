@@ -1,5 +1,6 @@
 package app.attention.attention;
 
+import app.attention.TestMessages;
 import static app.attention.TestData.count;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -65,11 +66,7 @@ class TimingControlsTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null, timezone = 'UTC'").update();
 		optedInCache.clear();
@@ -79,8 +76,7 @@ class TimingControlsTests {
 
 	long post(String channel, String text) {
 		long id = nextId++;
-		ingest.onCreate(new IncomingMessage(g.guildId, g.channel(channel), null, id, g.member("m-engineer-paused"), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(g.guildId, g.channel(channel), null, id, g.member("m-engineer-paused"), text), true);
 		return id;
 	}
 

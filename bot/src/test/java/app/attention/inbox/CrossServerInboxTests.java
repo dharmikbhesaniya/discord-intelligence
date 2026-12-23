@@ -1,12 +1,11 @@
 package app.attention.inbox;
 
+import app.attention.TestMessages;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Set;
 
 import app.attention.FakeDmSender;
@@ -22,7 +21,6 @@ import app.attention.enrollment.Enrollment;
 import app.attention.enrollment.EnrollmentService;
 import app.attention.enrollment.MemberPreferences;
 import app.attention.enrollment.OptedInMembers;
-import app.attention.events.IncomingMessage;
 import app.attention.events.IngestService;
 import app.attention.guild.GuildService;
 import app.attention.profile.ProfileService;
@@ -60,11 +58,7 @@ class CrossServerInboxTests {
 
 	@BeforeEach
 	void setUp() {
-		TestData.clean(jdbc);
-		optedInCache.clear();
-		access.reset();
-		dms.reset();
-		dispatcher.clearRateLimits();
+		TestData.reset(jdbc, optedInCache, access, dms, dispatcher);
 		FixtureSetup.install(g, guilds, enrollments, profiles);
 		jdbc.sql("update member_enrollment set quiet_start = null, quiet_end = null").update();
 		s1 = g.guildId;
@@ -86,8 +80,7 @@ class CrossServerInboxTests {
 
 	long post(long guildId, String channel, String author, String text) {
 		long id = nextId++;
-		ingest.onCreate(new IncomingMessage(guildId, g.channel(channel), null, id, g.member(author), false, null, false,
-				OffsetDateTime.now(ZoneOffset.UTC), null, text, List.of(), List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		ingest.onCreate(TestMessages.live(guildId, g.channel(channel), null, id, g.member(author), text), true);
 		return id;
 	}
 
