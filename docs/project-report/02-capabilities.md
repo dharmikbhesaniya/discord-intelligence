@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 286 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 287 manual cases.
 
 ---
 
@@ -557,3 +557,10 @@ A comparison, not a new feature; the bot is unchanged. A frozen synthetic held-o
   - templates have a screen-reader description.
   - Existing labels, focusable native controls and plain error messages are unchanged.
 - **Language:** English only (owner's choice, 2026-12-23); localization isn't done.
+
+## Also DM me when I'm @mentioned (2026-12-23)
+By default, when someone @mentions a member, Discord pings them and the bot doesn't DM them a second time. Members can now change that per server:
+- in `/attention notifications`, the button **Also DM me when I'm @mentioned** / **Don't DM me when Discord pings me**, with a line saying which is on;
+- on the web, a switch on the Delivery tab, saved with **Save Schedule**.
+
+When it's on, the bot DMs them too, under their usual settings (Quiet mode, quiet hours, limits). **Why?** for a skipped mention now says where to change it. The default is unchanged.

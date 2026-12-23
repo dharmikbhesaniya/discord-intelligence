@@ -16,7 +16,7 @@ final class Explanations {
 			Map.entry("SCORE_INBOX", "the score put it in your inbox"),
 			Map.entry("SCORE_SUPPRESS", "the score was too low to show"),
 			Map.entry("RULE_ALWAYS", "one of your always-notify keywords matched"),
-			Map.entry("NATIVE_PING_DUPLICATE", "Discord itself already notified you about the mention, and you chose not to get a second notification from the bot"),
+			Map.entry("NATIVE_PING_DUPLICATE", "Discord itself already notified you about the mention, so the bot didn't DM you again (change this in `/attention notifications` or on the web)"),
 			Map.entry("RULE_NEVER", "one of your own “never” settings matched (a muted topic or a never-rule)"),
 			Map.entry("LOW_SIGNIFICANCE_CAP", "casual chat is never pushed"),
 			Map.entry("LOW_CONFIDENCE_DEFERRED", "I wasn't confident enough to interrupt you"),

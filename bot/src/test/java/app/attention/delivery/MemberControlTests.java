@@ -155,4 +155,27 @@ class MemberControlTests {
 		dispatcher.dispatchOnce();
 		assertThat(dmsTo(backend)).as("after opting in again").hasSize(1);
 	}
+
+	/** A member can choose to get the bot's DM even when Discord already pinged them for the mention (default: skipped). */
+	@Test
+	void aMemberCanAskForTheBotsDmOnTopOfDiscordsPing() {
+		long first = nextId++;
+		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("backend"), null, first, g.member("m-engineer-paused"), false, null, false,
+				OffsetDateTime.now(ZoneOffset.UTC), null, "<@" + backend + "> can you check the payments API errors right now?", List.of(backend),
+				List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		assertThat(decisions.latestFor(backend, first).orElseThrow().reasons()).as("default: Discord's ping is enough")
+				.contains("NATIVE_PING_DUPLICATE");
+
+		enrollments.setSkipNativePings(g.guildId, backend, false);
+		assertThat(enrollments.find(g.guildId, backend).orElseThrow().skipNativePings()).isFalse();
+		long second = nextId++;
+		ingest.onCreate(new IncomingMessage(g.guildId, g.channel("backend"), null, second, g.member("m-engineer-paused"), false, null, false,
+				OffsetDateTime.now(ZoneOffset.UTC), null, "<@" + backend + "> can you check the orders API errors right now?", List.of(backend),
+				List.of(), false, null, 0, 0, 0, IncomingMessage.Origin.LIVE), true);
+		var d = decisions.latestFor(backend, second).orElseThrow();
+		assertThat(d.reasons()).doesNotContain("NATIVE_PING_DUPLICATE");
+		assertThat(d.outcome()).as("the bot's own DM too").isEqualTo("IMMEDIATE");
+		dispatcher.dispatchOnce();
+		assertThat(dmsTo(backend)).isNotEmpty();
+	}
 }

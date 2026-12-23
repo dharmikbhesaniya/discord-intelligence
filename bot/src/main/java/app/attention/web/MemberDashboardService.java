@@ -342,10 +342,14 @@ class MemberDashboardService {
 			requireUnchanged(now != null && java.util.Objects.equals(was.deliveryMode(), now.deliveryMode())
 					&& java.util.Objects.equals(was.digestTime(), now.digestTime()) && java.util.Objects.equals(was.timezone(), now.timezone())
 					&& java.util.Objects.equals(blank(was.quietStart()), now.quietStart()) && java.util.Objects.equals(blank(was.quietEnd()), now.quietEnd())
-					&& was.hourlyCap() == now.hourlyCap(), "notification settings");
+					&& was.hourlyCap() == now.hourlyCap()
+					&& (was.skipNativePings() == null || was.skipNativePings().equals(now.skipNativePings())), "notification settings");
 		}
 		enrollments.setDeliveryMode(guildId, session.userId(), parseDeliveryMode(req.deliveryMode()));
 		enrollments.setSchedule(guildId, session.userId(), req.digestTime(), req.quietHours(), req.timezone(), req.hourlyCap());
+		if (req.skipNativePings() != null) {
+			enrollments.setSkipNativePings(guildId, session.userId(), req.skipNativePings());
+		}
 		return toEnrollmentDto(enrollments.find(guildId, session.userId()).orElse(null));
 	}
 
@@ -618,7 +622,7 @@ class MemberDashboardService {
 				e.digestTime().toString(), e.timezone(),
 				e.quietStart() == null ? "" : e.quietStart().toString(),
 				e.quietEnd() == null ? "" : e.quietEnd().toString(),
-				e.hourlyCap(), e.dmAvailable());
+				e.hourlyCap(), e.dmAvailable(), e.skipNativePings());
 	}
 
 	private static ProfileDto toProfileDto(Profile p) {

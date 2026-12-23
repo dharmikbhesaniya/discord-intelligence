@@ -1075,3 +1075,17 @@ One entry per work session that changed something, oldest first. New entries go 
   - L-15 needs a bot that bulk-deletes.
   - The cases are still not run.
 - **Status:** committed `8ddbd02` on `feature/capability-improvements`, merged into `main` and pushed.
+
+### W-64 · 2026-12-23 · Setting: also DM me when I'm @mentioned
+- **Request:** "add a setting to turn off skip native pings".
+- **Situation:** found in the checklist review (W-63): when a member is @mentioned, the bot never DMs them on top of Discord's ping, and there was no way to change it (database default, no control).
+- **Use case:** members who want every mention in their bot DMs (and inbox flow) can have it; everyone else keeps one notification per mention.
+- **Steps taken:**
+  - Tests first: one end to end (skipped by default, then DMed after the switch), one for the Discord text, one for the web.
+  - `EnrollmentService.setSkipNativePings`; Discord `notify-pings` button and text; web DTO and request fields plus a Delivery-tab switch; **Why?** wording; bundle rebuilt.
+  - Docs: chapters 02, 04, 05, 06 (gap resolved), 07, 08, 10; live cases F-24 updated and U-102 added (checklist 286 → 287).
+- **Output:** `/attention notifications` → *When you're @mentioned, Discord pings you and the bot doesn't DM you again.* plus the button **Also DM me when I'm @mentioned**; after clicking, *…and the bot DMs you too.*
+- **Scenarios covered:** default unchanged; the switch on → bot DM too, under the usual settings; switched back → skipped again; web and Discord show the same choice; an older web page's save isn't refused because of the new field.
+- **Verification:** clean build `./mvnw clean test` → **593 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on Discord.
+- **Pros / cons / limits:** a choice members lacked, with no schema change. The setting is per server (like the other notification settings).
+- **Status:** committed `37278b1` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-102.

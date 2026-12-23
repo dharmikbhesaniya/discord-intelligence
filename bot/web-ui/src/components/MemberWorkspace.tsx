@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { CustomKind, CustomRule, FeedbackResult, InboxPageResponse, MemberProfile, MemberWorkspace as MemberWs } from '../types';
-import { ConfirmModal, formatRelativeTime, ServerAvatar } from './Ui';
+import { ConfirmModal, formatRelativeTime, ServerAvatar, SwitchRow } from './Ui';
 
 type MemberTab = 'overview' | 'topics' | 'channels' | 'rules' | 'delivery' | 'inbox';
 
@@ -107,6 +107,7 @@ export function MemberWorkspace({
   const [quietEnd, setQuietEnd] = useState('08:00');
   const [timezone, setTimezone] = useState('UTC');
   const [hourlyCap, setHourlyCap] = useState('6');
+  const [alsoDmOnMention, setAlsoDmOnMention] = useState(false);
 
   // Inbox state
   const [inboxPage, setInboxPage] = useState(0);
@@ -151,6 +152,7 @@ export function MemberWorkspace({
       setQuietEnd(hasQuiet ? data.enrollment.quietEnd.slice(0, 5) : '08:00');
       setTimezone(data.enrollment.timezone || 'UTC');
       setHourlyCap(String(data.enrollment.hourlyCap || 6));
+      setAlsoDmOnMention(!data.enrollment.skipNativePings);
       setObTopics(data.profile.topics.length > 0 ? data.profile.topics : data.builtInTopics.slice(0, 2));
       setObEvents(
         data.profile.eventTypes.length > 0
@@ -1428,6 +1430,7 @@ export function MemberWorkspace({
                         quietHours,
                         timezone,
                         hourlyCap,
+                        skipNativePings: !alsoDmOnMention,
                       }, seen.current.enrollment);
                       onNotify('success', 'Notification schedule saved.');
                       await loadWorkspace();
@@ -1437,6 +1440,13 @@ export function MemberWorkspace({
                   Save Schedule
                 </button>
               </div>
+
+              <SwitchRow
+                label="Also DM me when I'm @mentioned"
+                description="Off (default): Discord's own mention ping is enough, so the bot doesn't DM you again. On: the bot DMs you too, under your usual settings. Saved with Save Schedule."
+                checked={alsoDmOnMention}
+                onChange={setAlsoDmOnMention}
+              />
 
               <div className="grid-2">
                 {ws.deliveryModeOptions.map((opt) => (

@@ -90,6 +90,8 @@ export interface Enrollment {
   quietEnd: string;
   hourlyCap: number;
   dmAvailable: boolean;
+  /** true (default): no bot DM when Discord already pinged you for a mention */
+  skipNativePings: boolean;
 }
 
 export interface MemberProfile {

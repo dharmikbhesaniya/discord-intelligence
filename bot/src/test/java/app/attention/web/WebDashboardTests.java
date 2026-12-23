@@ -301,6 +301,24 @@ class WebDashboardTests {
 				.andExpect(jsonPath("$.enrollment").doesNotExist());
 	}
 
+	/** The web shows and saves whether the bot also DMs a member when Discord already pinged them. */
+	@Test
+	void theNativePingChoiceIsShownAndSaved() throws Exception {
+		Cookie session = devSignIn(MEMBER_ID, "Regular Member");
+		guilds.setIntelligenceEnabled(GUILD_ID, OWNER_ID, 1, true);
+		mvc.perform(post("/api/servers/{g}/member/opt-in", GUILD_ID).cookie(session).header("X-Requested-With", "AttentionWeb")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"topics":["security"],"eventTypes":["INCIDENT"],"deliveryMode":"IMMEDIATE"}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.skipNativePings").value(true));
+		saveAs(session, "notifications", """
+				{"deliveryMode":"IMMEDIATE","digestTime":"17:00","quietHours":"","timezone":"UTC","hourlyCap":"6","skipNativePings":false}""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.skipNativePings").value(false));
+		org.assertj.core.api.Assertions.assertThat(enrollmentService.find(GUILD_ID, MEMBER_ID).orElseThrow().skipNativePings()).isFalse();
+	}
+
 	/** DEV-14: the web says when a rule conflicts with another, and refuses the same rule twice. */
 	@Test
 	void ruleConflictsAreShownAndDuplicatesRefused_DEV14() throws Exception {
