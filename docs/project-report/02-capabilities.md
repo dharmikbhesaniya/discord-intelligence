@@ -139,6 +139,7 @@ For every message the bot works out:
 How:
 - **Rule-based classifier** with word lists (lexicons), including:
   - Plural folding ("deploys" = "deploy").
+  - **Before the rules run (DEV-12):** Unicode is normalised (full-width letters); links are ignored (words in a URL aren't a statement); code blocks and quoted lines are ignored when the message has words of its own (a sample or an old message being discussed); a short list of romanised Hindi/Gujarati phrases and common typos is read as English ("down chhe", "band hai" = is down; "down nathi" = not down; "hua tha" = past; "dwn" = down); "still down", "down again" and "<service> down" count as incident wording.
   - Negative cues ("incident review", "drill" don't mean an incident; training such as "security workshop on phishing education" isn't a security alert, DEV-11).
   - Emoji and symbol cues.
   - Time proximity ("in 20 minutes", "in a few minutes", "in half an hour", "starts now" raise urgency).
@@ -329,7 +330,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 236 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 238 manual cases.
 
 ---
 
@@ -413,3 +414,6 @@ DMs and **Why?** now show a short 📌 line with the facts a message states — 
 
 ## DEV-11: ready-made kinds of message (2026-12-23)
 Members can now follow kinds the bot didn't have — job postings, internships, scholarships, calls and opportunities, hackathons, offers, maintenance notices, status updates, meeting changes, resolved incidents, moderation and PR review requests — by adding a ready-made kind in one click in `/attention events` or on the web. Each becomes one of their own kinds, so it reaches only members who chose it and they can untick or remove it; the 14 built-in kinds are unchanged. Also fixed: a security training event ("Security team workshop on phishing education") was classified as an active security alert.
+
+## DEV-12: language coverage (2026-12-23)
+The rule classifier now understands a first set of romanised Hindi and Gujarati incident, negation and past-tense phrases, common typos and full-width text, and ignores links, code samples and quoted old messages when deciding whether something is happening now. Examples: "Production API down chhe" is an outage; "kal outage hua tha" (happened yesterday) is not urgent; a code block with `'production is down'` in a unit-test message is not an outage; a bare status-page link is not one either; "redis still down" (P71) is. Unknown languages still stay low-confidence. The Hindi/Gujarati list was written by the developer and needs a native speaker's review.

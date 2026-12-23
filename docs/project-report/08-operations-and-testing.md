@@ -36,11 +36,11 @@ curl localhost:8081/actuator/health/readiness                        # {"status"
 | Level | How | What it proves |
 |---|---|---|
 | Contracts | `python3 bot/tools/check_contracts.py` | the policy, cases and corpus agree; Python reproduces all 39 decisions |
-| Automated | `cd bot && ./mvnw test` (Docker needed) | 439 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
+| Automated | `cd bot && ./mvnw clean test` (Docker needed; `clean` matters: an IDE compiling into the same `target/` can hide compile errors, P72) | 457 tests: every flow, web API, validation check, gate and AI helper (scripted Claude) |
 | Load | `./mvnw test -Dtest=LoadTests -Dsurefire.excludedGroups=none -Dload.fanout=190` | latency, throughput, storm behaviour |
 | Soak | add `-Dload.seconds=3600 -Dload.fanout=150` | memory stays flat for an hour |
 | Live, scripted | `python3 bot/tools/live_feed.py scenes` (webhooks, allow-listed) | real Discord end to end, without automating user accounts |
-| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (236 cases, incl. AI cases A-01…A-24 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
+| Live, manual | [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md) (238 cases, incl. AI cases A-01…A-24 and operator checks O-01…O-07) | Discord's real permissions, every setting, input checks, two servers, buttons, AI help, running the bot |
 
 ## 8.5 Routine tasks
 
@@ -93,3 +93,6 @@ Automated part done 2026-12-23 (433 passing). Live: U-47 and F-15 in `bot/docs/l
 
 ## DEV-11 test gate
 Automated part done 2026-12-23 (439 passing). Live: U-48 and W-24 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-LANG-09…18.
+
+## DEV-12 test gate
+Automated part done 2026-12-23 (457 passing, clean build). Live: I-18 and I-19 in `bot/docs/live-test-scenarios.md`, plus chapter 11's R-LANG-19…28; Hindi/Gujarati results need a native speaker's review.

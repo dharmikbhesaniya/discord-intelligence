@@ -199,8 +199,8 @@ class AttentionCommands implements SlashCommandHandler, ComponentHandler {
 			case "kind-preset" -> {
 				enrollments.requireEnrolled(g, u);
 				List<String> added = new ArrayList<>();
-				for (String key : values) {
-					added.add(profiles.addPresetKind(g, u, key).name());
+				for (String preset : values) {
+					added.add(profiles.addPresetKind(g, u, preset).name());
 				}
 				reply(event, "Added and following: **" + String.join("**, **", added) + "**. Messages with their words now count like a kind you follow; "
 						+ "urgency decides DM, digest or inbox. Run `/attention events` to untick or remove them.");
