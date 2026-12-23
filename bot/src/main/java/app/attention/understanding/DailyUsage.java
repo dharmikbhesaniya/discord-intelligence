@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,17 +19,17 @@ class DailyUsage {
 	/** The row that counts across all servers; Discord ids are never 0. */
 	static final long ALL_SERVERS = 0;
 
-	private final JdbcClient jdbc;
+	private final ModelDailyUsageRepository repo;
 	private final Map<String, Integer> memory = new ConcurrentHashMap<>();
 
 	@Autowired
-	DailyUsage(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+	DailyUsage(ModelDailyUsageRepository repo) {
+		this.repo = repo;
 	}
 
 	/** In memory only (unit tests). */
 	DailyUsage() {
-		this.jdbc = null;
+		this.repo = null;
 	}
 
 	/** Takes one unit from the server's share and from the shared ceiling, or neither. */
@@ -53,8 +52,8 @@ class DailyUsage {
 
 	void reset() {
 		memory.clear();
-		if (jdbc != null) {
-			jdbc.sql("delete from model_daily_usage").update();
+		if (repo != null) {
+			repo.deleteAllInBatch();
 		}
 	}
 
@@ -63,7 +62,7 @@ class DailyUsage {
 		if (limit <= 0) {
 			return false;
 		}
-		if (jdbc == null) {
+		if (repo == null) {
 			boolean[] ok = { false };
 			memory.compute(key(day, quota, guildId), (k, used) -> {
 				int u = used == null ? 0 : used;
@@ -72,20 +71,15 @@ class DailyUsage {
 			});
 			return ok[0];
 		}
-		return jdbc.sql("""
-				insert into model_daily_usage (day, quota, guild_id, used) values (:day, :quota, :guild, 1)
-				on conflict (day, quota, guild_id) do update set used = model_daily_usage.used + 1
-				where model_daily_usage.used < :limit""")
-				.param("day", day).param("quota", quota.name()).param("guild", guildId).param("limit", limit).update() == 1;
+		return repo.incrementBelow(day, quota.name(), guildId, limit) == 1;
 	}
 
 	private void decrement(LocalDate day, ModelGate.Quota quota, long guildId) {
-		if (jdbc == null) {
+		if (repo == null) {
 			memory.computeIfPresent(key(day, quota, guildId), (k, used) -> Math.max(0, used - 1));
 			return;
 		}
-		jdbc.sql("update model_daily_usage set used = used - 1 where day = :day and quota = :quota and guild_id = :guild and used > 0")
-				.param("day", day).param("quota", quota.name()).param("guild", guildId).update();
+		repo.decrement(day, quota.name(), guildId);
 	}
 
 	private static String key(LocalDate day, ModelGate.Quota quota, long guildId) {

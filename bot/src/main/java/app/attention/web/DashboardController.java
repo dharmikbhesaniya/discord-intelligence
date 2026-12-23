@@ -3,7 +3,10 @@ package app.attention.web;
 import java.util.List;
 import java.util.Map;
 
-import app.attention.web.DashboardDtos.*;
+import app.attention.web.AdminDtos.*;
+import app.attention.web.CommonDtos.*;
+import app.attention.web.InboxDtos.*;
+import app.attention.web.MemberDtos.*;
 import app.attention.web.WebSessionService.WebSession;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;

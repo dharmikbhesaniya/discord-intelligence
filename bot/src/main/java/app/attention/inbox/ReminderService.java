@@ -22,7 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,12 +37,17 @@ public class ReminderService {
 
 	private static final Logger log = LoggerFactory.getLogger(ReminderService.class);
 	public static final Duration MAX_AHEAD = Duration.ofDays(30);
+	/** Most due reminders handled in one tick; the rest wait for the next minute. */
+	static final int DUE_BATCH = 200;
+	/** Longest message text quoted in a reminder DM. */
+	static final int PREVIEW_CHARS = 200;
+	static final String PENDING = "PENDING";
 
 	/** @param at when it's due, in the member's time zone for that server */
 	public record Reminder(long guildId, long messageId, Instant at, String status) {
 	}
 
-	private final JdbcClient jdbc;
+	private final ReminderRepository repo;
 	private final EnrollmentService enrollments;
 	private final DecisionQueries decisions;
 	private final InboxService inbox;
@@ -51,9 +56,9 @@ public class ReminderService {
 	private final DmSender sender;
 	private final boolean enabled;
 
-	ReminderService(JdbcClient jdbc, EnrollmentService enrollments, DecisionQueries decisions, InboxService inbox, JournalReader journal,
+	ReminderService(ReminderRepository repo, EnrollmentService enrollments, DecisionQueries decisions, InboxService inbox, JournalReader journal,
 			GuildService guilds, DmSender sender, @Value("${attention.digest.enabled:true}") boolean enabled) {
-		this.jdbc = jdbc;
+		this.repo = repo;
 		this.enrollments = enrollments;
 		this.decisions = decisions;
 		this.inbox = inbox;
@@ -81,23 +86,18 @@ public class ReminderService {
 		if (visible(userId, guildId, messageId).isEmpty()) {
 			throw new UserError("That message isn't available to you.");
 		}
-		jdbc.sql("""
-				insert into reminder (guild_id, user_id, message_id, remind_at) values (?, ?, ?, ?)
-				on conflict (guild_id, user_id, message_id) do update set remind_at = excluded.remind_at, status = 'PENDING', reason = null""")
-				.params(guildId, userId, messageId, java.sql.Timestamp.from(at)).update();
+		repo.upsertPending(guildId, userId, messageId, at);
 		return at;
 	}
 
 	@Transactional
 	public boolean cancel(long userId, long guildId, long messageId) {
-		return jdbc.sql("delete from reminder where guild_id = ? and user_id = ? and message_id = ? and status = 'PENDING'")
-				.params(guildId, userId, messageId).update() > 0;
+		return repo.deletePending(guildId, userId, messageId) > 0;
 	}
 
 	/** The member's pending reminders, soonest first. */
 	public List<Reminder> pending(long userId) {
-		return jdbc.sql("select guild_id, message_id, remind_at, status from reminder where user_id = ? and status = 'PENDING' order by remind_at")
-				.param(userId).query((rs, i) -> new Reminder(rs.getLong(1), rs.getLong(2), rs.getTimestamp(3).toInstant(), rs.getString(4))).list();
+		return repo.findByUserIdAndStatusOrderByRemindAt(userId, PENDING).stream().map(ReminderEntity::toReminder).toList();
 	}
 
 	@Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT1M")
@@ -109,17 +109,14 @@ public class ReminderService {
 
 	/** Sends the reminders due at {@code now}. @return how many DMs were sent */
 	public int runDue(Instant now) {
-		record Due(long guildId, long userId, long messageId) {
-		}
-		List<Due> due = jdbc.sql("select guild_id, user_id, message_id from reminder where status = 'PENDING' and remind_at <= ? order by remind_at limit 200")
-				.param(java.sql.Timestamp.from(now)).query((rs, i) -> new Due(rs.getLong(1), rs.getLong(2), rs.getLong(3))).list();
+		List<ReminderEntity> due = repo.due(now, PageRequest.of(0, DUE_BATCH));
 		int sent = 0;
-		for (Due d : due) {
+		for (ReminderEntity d : due) {
 			try {
-				sent += remind(d.guildId(), d.userId(), d.messageId(), now) ? 1 : 0;
+				sent += remind(d.getGuildId(), d.getUserId(), d.getMessageId(), now) ? 1 : 0;
 			}
 			catch (RuntimeException ex) {
-				log.warn("Reminder for member {} in guild {} failed ({}); will retry next minute", d.userId(), d.guildId(), ex.toString());
+				log.warn("Reminder for member {} in guild {} failed ({}); will retry next minute", d.getUserId(), d.getGuildId(), ex.toString());
 			}
 		}
 		return sent;
@@ -147,8 +144,7 @@ public class ReminderService {
 		}
 		if (QuietHours.inside(e.get().quietStart(), e.get().quietEnd(), e.get().timezone(), now)) {
 			Instant end = QuietHours.endAfter(e.get().quietEnd(), e.get().timezone(), now);
-			jdbc.sql("update reminder set remind_at = ? where guild_id = ? and user_id = ? and message_id = ?")
-					.params(java.sql.Timestamp.from(end), guildId, userId, messageId).update();
+			repo.moveTo(guildId, userId, messageId, end);
 			return false;
 		}
 		if (!e.get().dmAvailable()) {
@@ -181,13 +177,12 @@ public class ReminderService {
 	}
 
 	private boolean finish(long guildId, long userId, long messageId, String status, String reason) {
-		jdbc.sql("update reminder set status = ?, reason = ? where guild_id = ? and user_id = ? and message_id = ?")
-				.params(status, reason, guildId, userId, messageId).update();
+		repo.finish(guildId, userId, messageId, status, reason);
 		return false;
 	}
 
 	private static String quote(String s) {
-		String one = s.length() <= 200 ? s : s.substring(0, 199).stripTrailing() + "…";
+		String one = s.length() <= PREVIEW_CHARS ? s : s.substring(0, PREVIEW_CHARS - 1).stripTrailing() + "…";
 		return app.attention.text.SafeText.quote(app.attention.text.SafeText.inline(one));
 	}
 
@@ -195,7 +190,7 @@ public class ReminderService {
 	@EventListener
 	void on(EnrollmentChanged e) {
 		if (e.status() == null) {
-			jdbc.sql("delete from reminder where guild_id = ? and user_id = ?").params(e.guildId(), e.userId()).update();
+			repo.deleteMember(e.guildId(), e.userId());
 		}
 	}
 }

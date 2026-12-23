@@ -15,7 +15,7 @@ import app.attention.guild.GuildService;
 import app.attention.inbox.FeedbackService;
 import app.attention.inbox.InboxService;
 import app.attention.profile.EventTypes;
-import app.attention.web.DashboardDtos.*;
+import app.attention.web.InboxDtos.*;
 import app.attention.web.WebSessionService.WebSession;
 import org.springframework.stereotype.Service;
 

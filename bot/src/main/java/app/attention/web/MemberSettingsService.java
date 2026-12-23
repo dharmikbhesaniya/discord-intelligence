@@ -16,7 +16,7 @@ import app.attention.profile.Profile;
 import app.attention.profile.ProfileService;
 import app.attention.profile.ProfileService.ChannelChoice;
 import app.attention.rules.RuleDraftService;
-import app.attention.web.DashboardDtos.*;
+import app.attention.web.MemberDtos.*;
 import app.attention.web.DiscordDirectory.ChannelInfo;
 import app.attention.web.DiscordDirectory.GuildSnapshot;
 import app.attention.web.DiscordDirectory.MemberSnapshot;
