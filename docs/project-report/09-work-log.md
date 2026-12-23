@@ -1089,3 +1089,16 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Verification:** clean build `./mvnw clean test` → **593 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run on Discord.
 - **Pros / cons / limits:** a choice members lacked, with no schema change. The setting is per server (like the other notification settings).
 - **Status:** committed `37278b1` on `feature/capability-improvements`, merged into `main` and pushed. Open: live U-102.
+
+### W-65 · 2026-12-23 · Live test scenarios: every role, permission and channel case
+- **Request:** "make sure all kinds of cases and scenarios are covered … test multi user roles, requirements, permissions, private, public, category of channel, each and every thing".
+- **Situation:** section 1 already covered category inheritance and syncing, channel overrides, allows across roles, Administrator, the owner, member overrides, public and private threads, forums, announcement, voice and media channels, live role removal, timeout, leaving and the bot's own access (31 cases).
+- **Steps taken:**
+  - Compared Discord's permission model and the bot's access check (`JdaMemberAccess`: *View Channel*; voice and stage channels also need *Connect*; private threads need membership or *Manage Threads*) with the cases.
+  - Added a new **§1.7 (P-60…P-78, 19 cases):** role order; a deleted access role; a role deny over an @everyone allow; a category-level member deny on synced channels; Read Message History denied; a stage channel; voice without Connect; age-restricted channels (record); a public thread in a private channel; an archived thread; being removed from a private thread; a role mention and @here without access; access gained after posting (never back-filled); kick and ban; a channel deleted right after posting; the category deleted; one message with two members' different access; a paused member.
+  - Added **S-26…S-28:** a new channel in each scope mode; the channel picker has no categories, voice or stage; Administrator without a separate Manage Server.
+  - Checked every row's column count and that no id repeats; updated the report counts.
+- **Output:** 309 cases.
+- **Found:** age-restricted channels have no special handling (chapter 06, P-67), a decision for the owner.
+- **Verification:** a script checked the columns, duplicates and total. No code changed (593 tests at the last run, 2026-12-23).
+- **Status:** committed `b68913b` on `feature/capability-improvements`, merged into `main` and pushed.
