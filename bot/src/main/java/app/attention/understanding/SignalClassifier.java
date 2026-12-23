@@ -87,7 +87,39 @@ public class SignalClassifier {
 		defaultTopics.ids().forEach(id -> defaultTopics.terms(id).forEach(term -> topics.add(term, id)));
 	}
 
+	private static final java.util.regex.Pattern CODE_BLOCK = java.util.regex.Pattern.compile("(?s)```.*?```|`[^`\n]*`");
+	private static final java.util.regex.Pattern URL = java.util.regex.Pattern.compile("(?i)\\b(?:https?|ftp)://\\S+");
+
+	/**
+	 * DEV-12: what the sender is saying now, in words the rules know. Unicode is normalised (full-width letters, ligatures);
+	 * links are dropped (their words aren't a statement); code blocks and quoted lines are dropped when the message has
+	 * words of its own besides them (a sample or an old message being discussed, not a new report); romanised Hindi/
+	 * Gujarati phrases and common typos are rewritten to English; "X nathi/nahi" becomes "not X".
+	 */
+	String prepare(String text) {
+		if (text == null) {
+			return null;
+		}
+		String s = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC);
+		s = URL.matcher(s).replaceAll(" ");
+		String withoutCode = CODE_BLOCK.matcher(s).replaceAll(" ");
+		String withoutQuotes = java.util.Arrays.stream(withoutCode.split("\\R")).filter(l -> !l.stripLeading().startsWith(">"))
+				.collect(java.util.stream.Collectors.joining("\n"));
+		if (!withoutQuotes.isBlank()) {
+			s = withoutQuotes;
+		}
+		for (Map.Entry<String, String> a : lex.aliases.entrySet()) {
+			s = s.replaceAll("(?iu)(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(a.getKey()) + "(?![\\p{L}\\p{N}])",
+					java.util.regex.Matcher.quoteReplacement(a.getValue()));
+		}
+		for (String neg : lex.postpositionNegators) {
+			s = s.replaceAll("(?iu)(?<![\\p{L}\\p{N}])([\\p{L}]+)\\s+" + java.util.regex.Pattern.quote(neg) + "(?![\\p{L}\\p{N}])", "not $1");
+		}
+		return s;
+	}
+
 	public EventSignals classify(String text, boolean mentionsSomeone) {
+		text = prepare(text);                                                  // DEV-12
 		List<String> tokens = Tokens.of(text);
 		// Words right after "not / no / isn't / nothing…" don't count as cues or urgency ("no outage", "is not down").
 		List<String> masked = negationMasked(tokens);

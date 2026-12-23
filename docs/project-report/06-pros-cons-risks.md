@@ -17,7 +17,7 @@
 | **Robust** | Transactional outbox, retries, dead letter, catch-up after downtime, automatic restart, alerting |
 | **Cheap to run** | One small process (heap ~64 MiB under 100 messages/s) plus PostgreSQL; no paid services required |
 | **Understands context** | Negation, past events, plans, jokes and instruction-like text are not mistaken for emergencies. Replies and threads stay with their incident, so a fix in the thread resolves it. Cross-posts are one event. Several people confirming a suspected problem turns it into an alert |
-| **Well tested** | 439 automated tests on a real database; contract cross-checked in two languages; 236-case manual plan |
+| **Well tested** | 457 automated tests on a real database; contract cross-checked in two languages; 238-case manual plan |
 
 ## 6.2 Cons (weaknesses)
 
@@ -58,7 +58,7 @@
 | R5 | Health and metrics endpoints have no authentication | Moved to management port 8081 (localhost only in Compose); never expose it. Port 8080 is the public web dashboard |
 | R6 | Discord policy questions (content use, AI vendor, person rules) | Open: [policy checklist](../../bot/docs/policy-checklist.md) |
 | R7 | AI vendors' data terms (TypeSafe, Anthropic and OpenAI: data use, retention; TypeSafe says Jev isn't trained on customer data, zero retention is enterprise-only) | Open; the admin notice tells admins to check them before enabling AI for private channels |
-| R8 | Live permission behaviour on real servers | In progress: [236 scenarios](../../bot/docs/live-test-scenarios.md) |
+| R8 | Live permission behaviour on real servers | In progress: [238 scenarios](../../bot/docs/live-test-scenarios.md) |
 | R9 | Alert sharing reveals that something urgent happened in a hidden channel (and its kind, topics, channel name) | By design, only when an admin turns it on; audited |
 | R10 | The test bot token was posted in chat during testing | **Still open — checked 2026-12-22 (DEV-07): the token in `bot/.env` is still the exposed one.** Reset it in the Developer Portal (Bot → Reset Token) and update `bot/.env` |
 | R11 | The live test server has real members and *read private channels* switched on | Turn private channels off unless intended |
@@ -87,7 +87,7 @@
 The external bot is ready for a **pilot on a server with consenting members**. Before that:
 - reset the token;
 - finish the policy checklist;
-- run the 236 live scenarios (including the AI cases A-01…A-24 if AI will be used);
+- run the 238 live scenarios (including the AI cases A-01…A-24 if AI will be used);
 - re-measure accuracy on real messages.
 
 
@@ -127,3 +127,6 @@ Facts come from English patterns: other wording ("let's do Friday instead", "syn
 
 ## DEV-11 remaining limitations
 Ready-made kinds match by their words (and by meaning when Jev is on), so wording outside the list is missed and a common word ("grant", "competition", "spam") can match unrelated messages for the members who chose that kind. They are not new built-in kinds: the classifier still labels such messages OTHER/ANNOUNCEMENT, and urgency still comes from the message. Each counts towards a member's 10 own kinds.
+
+## DEV-12 remaining limitations
+Hindi and Gujarati support is a short list of romanised phrases written by the developer, not a native speaker; native scripts (Devanagari, Gujarati script) aren't covered, and a native reviewer should check and extend the list (R-LANG-21). Typos are a fixed list, not fuzzy matching. A message that mixes a real report with a code block is judged on its own words only. The corpus push-precision figure depends on the time of day the test runs. P72 (a compile error hidden by IDE builds) showed that `./mvnw test` alone can pass on code that doesn't compile from scratch; use `./mvnw clean test` before committing.

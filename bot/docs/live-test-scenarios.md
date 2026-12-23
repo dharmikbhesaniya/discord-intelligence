@@ -407,6 +407,8 @@ B on the baseline settings (watches **api**, follows **Incidents & outages**). U
 | I-15 | B got a DM for M-CRIT; another account replies `fixed, we rolled back`; then `great, thanks team!`; then `Redis down again, 500 errors for everyone` | — | after *thanks*: nothing (the incident stays resolved); after *down again*: B gets a new **DM** (fresh evidence reopens it) (DEV-08) | |
 | I-16 | B follows *Incidents & outages* and watches **api** | in one channel A posts M-CRIT, then `Payment gateway is down, card payments failing for all customers #1`; then another account replies `fixed, we rolled back` to M-CRIT only | B gets a DM for **each** outage (not *you were notified about the same thing*); the fix reply resolves only the Redis one (DEV-09) | |
 | I-17 | — | A posts `is checkout failing for anyone else? #1`; two other accounts reply `works for me` and `fine here, no issues` | **nothing** for B: denials don't confirm a suspected incident (compare I-09) (DEV-09) | |
+| I-18 | — | `Production API down chhe, checkout fail thai rahyu chhe #1`; then `API abhi down hai, sabko 500 aa raha hai #2`; then `kal outage hua tha, ab sab theek hai #3` | #1 and #2: B gets a **DM** (outage); #3: **nothing** pushed (past). Ask a native speaker to check the wording (DEV-12) | |
+| I-19 | — | a message with a code block containing `production is down` plus `wrote a unit test for the alert text #1`; then only `https://status.example.com/incidents/123`; then `redis still down, checkout errors climbing #2` | code-block message and the link: **nothing** pushed; *redis still down*: B gets a **DM** (DEV-12, P71) | |
 
 ## 10. AI help: Jev decides, Claude or ChatGPT writes (P68, P69)
 

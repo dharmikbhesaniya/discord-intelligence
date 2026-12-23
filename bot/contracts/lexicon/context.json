@@ -126,7 +126,13 @@
     "was down",
     "were down",
     "postmortem",
-    "post-mortem"
+    "post-mortem",
+    "hua tha",
+    "ho gaya tha",
+    "ho gya tha",
+    "thayu hatu",
+    "gayu hatu",
+    "thai gayu hatu"
   ],
   "live_markers": [
     "still",
@@ -145,5 +151,46 @@
     "maintenance on"
   ],
   "planned_max_urgency": 0.7,
-  "chatter_max_urgency": 0.3
+  "chatter_max_urgency": 0.3,
+  "aliases": {
+    "description": "DEV-12: rewritten to English before classification, whole words, case-insensitive. Romanised Hindi/Gujarati phrases (written by the developer; need a native reviewer) and common typos.",
+    "phrases": {
+      "down chhe": "is down",
+      "down che": "is down",
+      "down hai": "is down",
+      "down he": "is down",
+      "band hai": "is down",
+      "band chhe": "is down",
+      "bandh chhe": "is down",
+      "bandh che": "is down",
+      "nahi chal raha": "not working",
+      "nahin chal raha": "not working",
+      "nahi chal rahi": "not working",
+      "kaam nahi kar raha": "not working",
+      "chaltu nathi": "not working",
+      "chalti nathi": "not working",
+      "fail thai rahyu": "failing",
+      "fail thai rahi": "failing",
+      "fail thai": "failing",
+      "fail ho raha": "failing",
+      "fail ho rahi": "failing",
+      "fail ho gaya": "failed",
+      "dwn": "down",
+      "donw": "down",
+      "databse": "database",
+      "databas": "database",
+      "outtage": "outage",
+      "prodution": "production",
+      "eror": "error",
+      "erorr": "error",
+      "faling": "failing",
+      "failng": "failing"
+    }
+  },
+  "postposition_negators": [
+    "nathi",
+    "nahi",
+    "nahin",
+    "nai"
+  ]
 }

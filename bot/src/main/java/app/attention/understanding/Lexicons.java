@@ -47,6 +47,10 @@ final class Lexicons {
 	final List<String> plannedMarkers;
 	final double plannedMaxUrgency;
 	final double chatterMaxUrgency;
+	/** DEV-12: phrases rewritten to English before classifying (romanised Hindi/Gujarati, common typos), longest first. */
+	final Map<String, String> aliases = new LinkedHashMap<>();
+	/** DEV-12: negators that come after the word they negate ("down nathi" = "not down"). */
+	final List<String> postpositionNegators;
 
 	Lexicons() {
 		JsonNode et = read("lexicon/event-types.json");
@@ -90,6 +94,13 @@ final class Lexicons {
 		plannedMarkers = strings(c.get("planned_markers"));
 		plannedMaxUrgency = c.get("planned_max_urgency").asDouble();
 		chatterMaxUrgency = c.get("chatter_max_urgency").asDouble();
+		java.util.List<Map.Entry<String, String>> al = new java.util.ArrayList<>();
+		if (c.has("aliases")) {
+			c.get("aliases").get("phrases").properties().forEach(e -> al.add(Map.entry(e.getKey(), e.getValue().asString())));
+		}
+		al.sort((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length()));
+		al.forEach(e -> aliases.put(e.getKey(), e.getValue()));
+		postpositionNegators = c.has("postposition_negators") ? strings(c.get("postposition_negators")) : List.of();
 	}
 
 	private static List<String> strings(JsonNode array) {
