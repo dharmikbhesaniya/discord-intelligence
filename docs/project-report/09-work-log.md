@@ -942,4 +942,4 @@ One entry per work session that changed something, oldest first. New entries go 
 - **Scenarios covered (FUT-03):** an owner shown as written (or "no owner stated"); a due date as written; cancellation as written; the fix in the timeline; timeline and links only for permitted messages; an unassigned task stays unassigned; revoked or deleted sources hidden; marks per member; forget clears them.
 - **Verification:** clean build `./mvnw clean test` → **560 tests, 0 failures, 1 skipped**; `npm run build` OK; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. Not run in a real browser or on Discord.
 - **Pros / cons / limits:** evidence-based, nothing invented, no automatic actions. Needs an @mention to be "asks you"; not closed by replies; 14 days; web only.
-- **Status:** not committed. Open: live W-31, W-32.
+- **Status:** committed `5372935` on `feature/capability-improvements`, merged into `main` and pushed. Open: live W-31, W-32.
