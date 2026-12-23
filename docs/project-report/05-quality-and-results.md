@@ -79,7 +79,7 @@ Details: [benchmark report](../../bot/docs/benchmark-report.md).
 | Errors / warnings in logs | none |
 | Prometheus | scraping; 8 rules loaded; none firing |
 
-Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 287 manual scenarios (including the AI cases A-01…A-29), own rules, server topics and sharing.
+Not yet run live, waiting on the tester: the button tests (Why, Not useful → Apply), the 309 manual scenarios (including the AI cases A-01…A-29), own rules, server topics and sharing.
 
 ## 5.6 Security checks (2026-12-06)
 

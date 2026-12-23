@@ -36,6 +36,23 @@ A checklist for testing the bot by hand on a real Discord server, one case at a 
 - **`/attention inbox`** (as B) lists everything decided for B in the last 7 days, including items that weren't DMs. **`/attention why <message link>`** explains one message.
 - **Operator view.** Whoever runs the bot sees the bot's record for every message: who was considered, the outcome, and how many members were **blocked by permissions** (metric `attention_candidates_no_access_total`). The SQL is in [live-testing.md §4](live-testing.md#4-observing-results).
 
+**Permission coverage map.** Where each permission situation is tested (section 1 unless noted):
+
+| Situation | Cases |
+|---|---|
+| Public channel / private category / channel synced or unsynced / moved into a category | P-01…P-06, P-63, P-76 |
+| One role, several roles, allow vs deny, role order, role deleted, @everyone allow vs role deny | P-03, P-10, P-11, P-60…P-62 |
+| Administrator, server owner, Manage Server / other admin permissions | P-12, P-13; S-10, S-12, S-28 |
+| Member overrides (channel and category level) | P-20…P-22, P-63, P-71 |
+| Live changes: role added or removed, access gained after posting, during sending | P-07, P-40, P-61, P-73; A-29 |
+| Threads: public, private, invited, removed, Manage Threads, archived, under a private parent | P-30…P-33, P-68…P-70; S-19 |
+| Channel types: forum, announcement, voice chat (Connect), stage, media, age-restricted | P-34…P-38, P-65…P-67 |
+| Mentions: a person, a role, @everyone, @here, with and without access | U-61…U-65, P-71, P-72; F-24, U-102 |
+| Membership: timeout, leave, kick/ban, rejoin, never opted in, paused, two members at once | P-41…P-43, P-74, P-77, P-78; U-95 |
+| The bot's own access, channel or category deleted | P-50, P-51, P-75, P-76; S-14, S-18 |
+| Sharing with a role that can't open the channel | section 7 (X-…) |
+| Channel scope: selected vs all, skip private, new channels, picker contents | S-03…S-07, S-19, S-26, S-27 |
+
 **Not tested live on purpose.** Fan-outs to more than 200 members (DEV-19 batches) would DM many real accounts, so they are tested only with synthetic members (`FanOutBatchTests`). The meaning-matching comparison (DEV-30) is an automated benchmark, not a live check. A paid AI run is needed only for the AI cases in section 10.
 
 **Repeats.** If B was already alerted about the same incident in the last 15 minutes, a second post is merged into the first and isn't sent again (reason `COOLDOWN_MERGED`). That is correct behaviour, so:
@@ -112,6 +129,30 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | P-42 | B leaves the server | A posts M-CRIT in #general | **nothing** (B is marked as left). If B rejoins, B must run `/attention setup` again | |
 | P-43 | C (never opted in) can see everything | A posts M-CRIT | **C gets nothing**. Only opted-in members are ever considered | |
 
+### 1.7 More permission combinations
+
+| ID | Setup | A posts in | Expected for B | Result |
+|---|---|---|---|---|
+| P-60 | B has `team-a` and `team-b`; move `team-b` **above** `team-a` in the role list. On #restricted-1: `team-b` *View Channel* ❌, `team-a` ✅ | #restricted-1 | **DM**: role order doesn't matter for viewing, an allow from any role wins (compare P-10) | |
+| P-61 | B's only access is `team-a`; an admin **deletes** the `team-a` role | #restricted-1 | **no DM** from then on | |
+| P-62 | B has only `team-b`. On a public channel #pub-deny: @everyone ✅ (default), `team-b` *View Channel* ❌ | #pub-deny | **no DM**: a role's deny beats the @everyone allow | |
+| P-63 | B has `team-a`. On the **category** `restricted`, add **member B**: *View Channel* ❌; #restricted-1 stays synced | #restricted-1 | **no DM**: a member deny on the category reaches synced channels | |
+| P-64 | B can see #general, but on #general B's role has *Read Message History* ❌ (View Channel still ✅) | #general | **DM**: Discord still shows B new messages, and the bot checks *View Channel* | |
+| P-65 | a **stage** channel B can see and join (*Read all channels* mode) | the stage channel's text chat | **DM**, like a voice channel's chat (P-37) | |
+| P-66 | a voice channel where B has *View Channel* ✅ but *Connect* ❌ (*Read all channels* mode) | the voice channel's text chat | **no DM**: for voice and stage channels, Discord's access needs *Connect* as well | |
+| P-67 | an **age-restricted** (NSFW) channel B can view | that channel | **record what happens**. Today the bot treats it like any channel B can view, so B gets a DM showing a preview of the text. Owner decision: should age-restricted channels be excluded or need opt-in? | |
+| P-68 | B has no `team-a` | a **public thread** started from a message in #restricted-1 | **no DM**: a thread is as private as its parent channel | |
+| P-69 | a public thread in #general that has been **archived** (inactive) | A posts in it (Discord unarchives it) | **DM** | |
+| P-70 | B was added to a private thread (P-32); A **removes** B from it | that private thread | **no DM** from then on | |
+| P-71 | A mentions **@team-a** in #restricted-1; B has `team-a` but on #restricted-1 a **member override** denies B | #restricted-1 | **no DM**: a role mention never reaches a member who can't open the channel | |
+| P-72 | A uses **@here** in #restricted-1 while B (no `team-a`) is online | #restricted-1 | **no DM** and nothing in the inbox | |
+| P-73 | B has no `team-a`. A posts M-CRIT in #restricted-1; **then** B gets `team-a`; A posts M-CRIT `#2` there | #restricted-1 | nothing about the first message (decided when it was posted; never back-filled), **DM** for the second | |
+| P-74 | B is **kicked** (or **banned**) from the server | #general | **nothing** while out, like leaving (P-42). After rejoining, B must opt in again with `/attention setup` | |
+| P-75 | B has `team-a`; A posts M-CRIT in #restricted-1 and **deletes the channel** within a second | — | no DM (or only one already sent); the channel disappears from B's important and ignored channels and from the admin's channel list | |
+| P-76 | delete the **category** `restricted` (its channels stay, each keeping its own permissions) | #restricted-1 | B without `team-a`: **no DM** (the channel is still private); B with `team-a`: **DM** | |
+| P-77 | B has `team-a`, D (opted in, baseline) doesn't | #restricted-1 | **B: DM**, **D: nothing**, from the same message | |
+| P-78 | B and D both can see #general; D has paused | #general | **B: DM**, **D: nothing**; nothing about D appears in B's DM or **Why?** | |
+
 ### 1.6 The bot's own access
 
 | ID | Setup | A posts in | Expected | Result |
@@ -150,6 +191,9 @@ Unless a case says otherwise, A posts **M-CRIT**.
 | S-23 | **Embed text** on | A posts a link to a web page whose preview title says *Redis outage*; a bot or webhook **not** in `ATTENTION_INGEST_ALLOWEDWEBHOOKIDS` posts an embed-only alert *Redis down* | nothing for either: link previews are never read, and messages from non-allowed bots and webhooks are still ignored (DEV-27) | |
 | S-24 | **Scheduled events** on; a voice channel only `team-a` can see; B lacks `team-a`, D has it; both follow **Meetings** | A creates an event in that voice channel | D gets the event item; B gets nothing, not even in `/attention inbox` or **Follow-ups** (DEV-27) | |
 | S-25 | A and a second admin (or A in two browser tabs) open the web **Server settings** | the first saves a change (e.g. retention 14 days); the second, without reloading, saves another change | the second save is refused with *…changed by someone else…*; the first change stays; after reloading, the second admin sees it (V-CFG-04) | |
+| S-26 | **Read all channels**; then **Read selected channels only** with #general picked | A creates a new channel #fresh (public) and posts M-CRIT there, once in each mode | all-channels mode: **DM** (new channels are read at once); selected mode: **nothing** until an admin picks #fresh in `/admin setup` | |
+| S-27 | `/admin setup` → **Read selected channels only**, open the channel menu | — | only text, announcement, forum and media channels are offered: no categories, voice or stage channels. A category's channels are picked one by one | |
+| S-28 | a member whose role has **Administrator** but was never given Manage Server separately | `/admin setup` | allowed (Administrator includes Manage Server); a member with only *Manage Channels* or *Manage Roles* is refused like S-10 | |
 
 ---
 
