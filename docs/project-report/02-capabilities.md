@@ -332,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1â
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 250 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 252 manual cases.
 
 ---
 
@@ -451,3 +451,13 @@ Before, when more than 200 members matched one message, only the strongest 200 c
 - **A message of many short lines still arrives.** It is quoted plainly instead of line by line as links; the headline and the **Open message** button still link to it.
 - **Safe text.** Member text in digest and inbox lines can't pose as a link or ping anyone.
 - **One member's digest failing no longer stops the others.** A message Discord would refuse is not retried forever.
+
+## DEV-21: message lifecycle checked end to end (2026-12-23)
+- **No decisions about text the bot never had.** A message the bot journaled without its text (nobody had opted in yet, or the text expired before it was processed) is no longer judged later as an empty message. Before, members who opted in afterwards could find inbox items about it (P74).
+- Checked end to end, and already working (now covered by tests):
+  - the same Discord event twice gives one outcome;
+  - an alert edited to something calm before it was sent never goes out;
+  - an older edit arriving after a newer one changes nothing;
+  - deleting a delivered message removes it from the inbox;
+  - deleting several messages at once (bulk delete) cancels all their queued DMs.
+- **Unchanged limit:** edits and deletes made while the bot was offline aren't recovered; the catch-up after a restart only fetches new messages from the last hour.
