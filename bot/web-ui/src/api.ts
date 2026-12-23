@@ -202,6 +202,12 @@ export const api = {
       }
     ),
 
+  undoFeedback: (guildId: string, decisionId: string) =>
+    request<{ message: string }>(
+      `/api/servers/${encodeURIComponent(guildId)}/member/inbox/${encodeURIComponent(decisionId)}/undo-feedback`,
+      { method: 'POST' }
+    ),
+
   applyFeedback: (guildId: string, decisionId: string, reason: string) =>
     request<{ message: string }>(
       `/api/servers/${encodeURIComponent(guildId)}/member/inbox/${encodeURIComponent(decisionId)}/apply-feedback`,

@@ -65,6 +65,7 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | V9 | members' own message kinds (`attention_rule` kind CUSTOM_KIND) |
 | V10 | server-side web sessions (`web_session`, DEV-05) |
 | V11 | incident identity: `event_cluster.entities`, `deniers`, `resolved_at` (DEV-09) |
+| V12 | feedback reason `WRONG_CLASSIFICATION`, `feedback.undo` (DEV-15) |
 
 
 ## Capability development and manual QA planning (2026-12-22)
@@ -89,3 +90,4 @@ Every update to the application, oldest first. "P" numbers refer to [review find
 | 2026-12-23 | `4cf1e7b` | **DEV-12** language coverage: Unicode normalisation; links, code samples and quoted old messages ignored when the message has its own words; romanised Hindi/Gujarati incident, negation and past phrases; common typos; "still down"/"<service> down" (fixes P71). **P72 fixed:** DEV-11's `/attention events` preset handler didn't compile from a clean build. Live cases I-18, I-19 | 457 |
 | 2026-12-23 | `3b27553` | **DEV-13** decision contract pinned at every band edge (0.449/0.450, 0.649/0.650, 0.849/0.850, half-up rounding) and for always-notify vs Quiet mode, hourly limit, caught-up messages and cooldown, Important-only with critical, low-confidence critical (51 cases, Java + Python); mute and ignore beat an always keyword. No behaviour change | 470 |
 | 2026-12-23 | `917d5fa` | **DEV-14** members' own rules: the same rule twice is refused; a rule that a never rule, mute or ignored channel would silently overrule (or that would silence another rule or an always keyword) shows a ⚠️ warning on draft and save, in Discord and on the web; live cases R-16, W-25 | 474 |
+| 2026-12-23 | not committed | **DEV-15** feedback: new reason *Wrong kind or urgency* (recorded, changes nothing); an applied suggestion can be undone exactly with one click, in Discord and on the web (V12); live cases F-16, F-17, W-26 | 477 |

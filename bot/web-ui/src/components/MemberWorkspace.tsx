@@ -1581,8 +1581,29 @@ export function MemberWorkspace({
                         )}
 
                         {applied && (
-                          <div className="banner banner-success">
-                            <CheckCircle2 size={16} /> Applied setting change: {applied}
+                          <div className="banner banner-success row-between">
+                            <div>
+                              <CheckCircle2 size={16} /> Applied setting change: {applied}
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={busy}
+                              onClick={() =>
+                                handleAction(async () => {
+                                  const res = await api.undoFeedback(guildId, item.decisionId);
+                                  setAppliedFeedback((p) => {
+                                    const next = { ...p };
+                                    delete next[item.decisionId];
+                                    return next;
+                                  });
+                                  onNotify('info', res.message);
+                                  await loadWorkspace();
+                                })
+                              }
+                            >
+                              Undo
+                            </button>
                           </div>
                         )}
                       </div>

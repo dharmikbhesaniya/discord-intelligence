@@ -66,7 +66,18 @@ class FeedbackButtons implements ComponentHandler {
 		else if (action.startsWith("apply_")) {
 			FeedbackService.Reason reason = FeedbackService.Reason.valueOf(action.substring("apply_".length()));
 			Optional<String> applied = feedback.apply(d, reason);
-			reply(event, applied.map(a -> "Done: " + a + ". You can change it any time with `/attention`.").orElse("Nothing to change."));
+			if (applied.isEmpty()) {
+				reply(event, "Nothing to change.");
+			}
+			else {                                                             // DEV-15: one click to take it back
+				event.reply(new MessageCreateBuilder()
+						.setContent("Done: " + applied.get() + ". You can change it any time with `/attention`, or undo it here.")
+						.setComponents(ActionRow.of(Button.secondary(FeedbackIds.of("undo", d.decisionId().toString(), d.userId(), signer), "Undo")))
+						.build()).setEphemeral(true).queue();
+			}
+		}
+		else if (action.equals("undo")) {
+			reply(event, feedback.undo(d).map(u -> "Undone: " + u + ".").orElse("Nothing to undo."));
 		}
 		else {
 			throw new UserError("This button is no longer valid.");

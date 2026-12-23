@@ -325,6 +325,8 @@ Setup: a second test server **S2** with the bot (intelligence on, **Read all cha
 | F-13 | B lost access to the channel of a DM (remove `team-a` after a DM from #restricted-1); click **Why?** on that DM | *That message is no longer available to you.* | |
 | F-14 | after `/attention forget` (U-03), click **Useful** on a DM B got earlier | *This notification no longer exists (it may have expired or been deleted).* | |
 | F-15 | on a DM for `Meeting moved from 3pm to 5pm IST tomorrow` click **Why?**, then `/attention why <link>` | both end with *📌 Moved: 3pm → 5pm IST tomorrow*; for a shared alert (X-02) **Why?** shows no 📌 line (DEV-10) | |
+| F-16 | on a DM: **Not useful** → *Wrong kind or urgency* | *Thanks — noted. Nothing was changed.*; `/attention profile` unchanged (DEV-15) | |
+| F-17 | **Not useful** → *Not relevant* → **Apply** (e.g. *Mute the topic api*); change something else in `/attention keywords`; then **Undo** | *Undone: Unmuted the topic **api** and watch it again.*; the keyword change is still there; a second **Undo** answers *Nothing to undo.* (DEV-15) | |
 
 ---
 
@@ -385,6 +387,7 @@ Needs `DISCORD_CLIENT_SECRET` in `bot/.env` and the redirect URL (`WEB_REDIRECT_
 | W-23 | A (Manage Server) has Server settings open | another admin removes A's Manage Server in Discord; A changes a setting and saves | refused (403), nothing saved (DEV-05) | |
 | W-24 | B opted in | Message Kinds → click a ready-made kind (e.g. *Internships*); click it again from another tab | it appears as one of B's own kinds, ticked; `/attention events` shows it; the second add is refused (already have it) (DEV-11) | |
 | W-25 | B opted in, with a *never* rule on `staging` | Rules → **Draft Rule** with `alert me right away when "staging" is down`, then **Save Rule**; then save the *never* rule again | a warning notice naming the *never* rule on draft and on save; saving the same rule twice is refused (DEV-14) | |
+| W-26 | B has inbox items | Inbox → **Not useful** → a reason → **Apply Change** → **Undo** | the change is applied, then reversed exactly; the notice says what was undone (DEV-15) | |
 
 ## 9. Understanding and conversation context
 

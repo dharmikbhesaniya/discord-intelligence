@@ -279,7 +279,8 @@ Reference: 51 hand-written decision cases that the Java code and an independent 
 ## 2.12 Feedback
 
 - **Useful:** "Thanks — glad it helped."
-- **Not useful:** asks for a reason (*Not relevant to me, Too many notifications, I already knew, Wrong topic, Not important enough*), then **suggests** a change, e.g. *Mute the topic redis* or *Lower your hourly limit*, with **Apply**. Nothing changes until Apply is clicked.
+- **Not useful:** asks for a reason (*Not relevant to me, Too many notifications, I already knew, Wrong topic, Not important enough, Wrong kind or urgency* (DEV-15: the bot misread the message; recorded for tuning, changes nothing)), then **suggests** a change, e.g. *Mute the topic redis* or *Lower your hourly limit*, with **Apply**. Nothing changes until Apply is clicked.
+- **Undo (DEV-15):** after **Apply**, an **Undo** button (Discord and web) reverses exactly that change — unmutes the topic and watches it again, re-watches the keyword, re-follows the kind, re-marks the channel important or restores the hourly limit — and keeps anything else changed since. Nothing is ever learned or changed without a click.
 - **Safeguards:** feedback is rate-limited. Buttons are signed (HMAC) and only work for the member they were sent to.
 
 ---
@@ -331,7 +332,7 @@ Full analysis: [security review](../../bot/docs/security-review.md) (threats T1�
 - `LoadTests`: load, burst, fan-out and soak benchmarks.
 - `python3 bot/tools/check_contracts.py`: checks contracts and reproduces the decision cases in Python.
 - `python3 bot/tools/live_feed.py`: posts demo scenes or corpus messages into a real test server through allow-listed webhooks, without automating user accounts.
-- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 240 manual cases.
+- [live-test-scenarios.md](../../bot/docs/live-test-scenarios.md): 243 manual cases.
 
 ---
 
@@ -424,3 +425,6 @@ No behaviour changed. The contract now pins the exact edges of each band (0.449 
 
 ## DEV-14: duplicate and conflicting rules (2026-12-23)
 Members' own rules already combined their parts with AND and checked channel access when saved. Now an identical rule can't be saved twice, and a rule that would be silently overruled — or would silence another — says so when it's drafted and saved (Discord and web). Example: with a rule *“staging” → never notify me*, drafting *alert me right away when "staging" is down* shows *⚠️ Your rule “staging” (never notify me) covers some of the same messages, and never wins*.
+
+## DEV-15: feedback with a way back (2026-12-23)
+Feedback still changes nothing until the member clicks **Apply**, and now every applied suggestion can be undone with one click, exactly, in Discord and on the web. A new reason, *Wrong kind or urgency*, lets members say the bot misread a message; it is recorded only as an aggregate count for tuning and changes no setting.

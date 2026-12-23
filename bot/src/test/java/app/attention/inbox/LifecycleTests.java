@@ -189,6 +189,61 @@ class LifecycleTests {
 		assertThat(count(jdbc, "select count(*) from audit_log where action = 'FEEDBACK_SUGGESTION_APPLIED'")).isEqualTo(1);
 	}
 
+	/** DEV-15 (R-RULE-17): "wrong kind or urgency" is recorded for tuning and changes nothing. */
+	@Test
+	void wrongKindOrUrgencyIsRecordedAndChangesNothing_DEV15() {
+		long msg = post("incidents", "m-engineer-paused", OUTAGE);
+		DecisionView d = decision(backend, msg);
+		var before = profiles.profile(g.guildId, backend);
+		FeedbackService.Reason wrong = FeedbackService.Reason.valueOf("WRONG_CLASSIFICATION");
+		assertThat(wrong.label).isEqualTo("Wrong kind or urgency");
+		feedback.record(d, false, wrong);
+		assertThat(feedback.suggest(d, wrong)).isEmpty();
+		assertThat(feedback.counts(g.guildId)).containsEntry("NOT_USEFUL:WRONG_CLASSIFICATION", 1L);
+		assertThat(profiles.profile(g.guildId, backend)).isEqualTo(before);
+	}
+
+	/** DEV-15 (R-RULE-16): an applied suggestion can be undone, exactly, once; other settings stay as they are. */
+	@Test
+	void anAppliedSuggestionCanBeUndone_DEV15() {
+		long msg = post("incidents", "m-engineer-paused", OUTAGE);
+		DecisionView d = decision(backend, msg);
+		var before = profiles.profile(g.guildId, backend);
+		feedback.record(d, false, FeedbackService.Reason.WRONG_TOPIC);
+		String applied = feedback.apply(d, FeedbackService.Reason.WRONG_TOPIC).orElseThrow();
+		String topic = applied.replaceAll(".*\\*\\*(.+)\\*\\*.*", "$1");
+		assertThat(profiles.profile(g.guildId, backend).mutedTopics()).containsExactly(topic);
+		profiles.setKeywords(g.guildId, backend, List.of("billing"), before.alwaysKeywords());     // changed meanwhile: must survive the undo
+
+		assertThat(feedback.undo(d)).hasValueSatisfying(u -> assertThat(u).contains(topic));
+		var after = profiles.profile(g.guildId, backend);
+		assertThat(after.mutedTopics()).isEqualTo(before.mutedTopics());
+		assertThat(after.topics()).isEqualTo(before.topics());
+		assertThat(after.keywords()).containsExactly("billing");
+		assertThat(count(jdbc, "select count(*) from feedback where suggestion_applied")).isZero();
+		assertThat(count(jdbc, "select count(*) from audit_log where action = 'FEEDBACK_SUGGESTION_UNDONE'")).isEqualTo(1);
+		assertThat(feedback.undo(d)).as("nothing left to undo").isEmpty();
+	}
+
+	/** DEV-15: other suggestions undo exactly too (lower limit; not important, here an important channel). */
+	@Test
+	void limitAndKindSuggestionsUndoToo_DEV15() {
+		long msg = post("incidents", "m-engineer-paused", OUTAGE);
+		DecisionView d = decision(devops, msg);
+		int cap = enrollments.find(g.guildId, devops).orElseThrow().hourlyCap();
+		feedback.record(d, false, FeedbackService.Reason.TOO_FREQUENT);
+		feedback.apply(d, FeedbackService.Reason.TOO_FREQUENT);
+		assertThat(feedback.undo(d)).isPresent();
+		assertThat(enrollments.find(g.guildId, devops).orElseThrow().hourlyCap()).isEqualTo(cap);
+
+		var before = profiles.profile(g.guildId, devops);
+		feedback.record(d, false, FeedbackService.Reason.NOT_IMPORTANT);
+		String applied = feedback.apply(d, FeedbackService.Reason.NOT_IMPORTANT).orElseThrow();
+		assertThat(profiles.profile(g.guildId, devops)).as(applied).isNotEqualTo(before);
+		assertThat(feedback.undo(d)).isPresent();
+		assertThat(profiles.profile(g.guildId, devops)).as("exactly as before: " + applied).isEqualTo(before);
+	}
+
 	@Test
 	void latestVerdictWinsAndTooFrequentHalvesTheLimit_V_FB_02() {
 		long msg = post("incidents", "m-engineer-paused", OUTAGE);
