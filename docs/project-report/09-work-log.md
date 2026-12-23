@@ -1143,6 +1143,20 @@ One entry per work session that changed something, oldest first. New entries go 
     - `WebDashboardTests` (801) split into `WebTestSupport` (shared setup) plus `WebMemberSettingsTests` (8), `WebMemberInboxTests` (3), `WebSessionTests` (10) and `WebAdminTests` (1): 22 tests, as before;
     - `AiHelpTests` (594) split into `AiTestSupport` plus `AiMatchingTests` (11), `AiCloseCallTests` (8) and `AiSummaryTests` (13): 32 tests, as before;
     - `bot/docs/security-review.md` points to the new class names. Older report entries keep the names they had then.
-- **Verification:** step 3 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; the split classes hold the same 22 web and 32 AI tests. Step 2 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; every main Java file is now under 500 lines (largest `AttentionEngine` 476). Step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
-- **Pros / cons / limits:** same behaviour, less duplication; output text is byte-for-byte the same (the existing text tests pass unchanged).
-- **Status:** in progress on `feature/capability-improvements` (steps 1–3 committed; steps 4–5 follow). Not merged into `main` yet.
+  - **Step 4 (web UI), done in a separate worktree in parallel and then brought in:**
+    - `features/member/` (`MemberWorkspace` shell 198 lines, `useMemberWorkspace` hook, one file per tab, `OptInPanel`, `ModeChoices`) replaces the 1,871-line `MemberWorkspace.tsx`;
+    - `features/admin/` (shell, hook, Policy, Topics, Sharing and Audit tabs) replaces the 790-line `AdminWorkspace.tsx`;
+    - `features/inbox/`, `features/followups/`; `shared/` for the duplicated pieces (`TabButton`, `OptionCard`, `ChannelLabel`, `UnavailableBanner`, `InboxItemParts`, `toggle()`, which replaced 9 identical toggles; the 4 add-only cases stay as they were);
+    - `api.ts` and `types.ts` split into `api/` and `types/` by area; `index.css` into `styles/`.
+    - Unsaved edits keep their state across tabs because the state stays in the page hook.
+  - **Step 5 (Python tools):** checked; the largest is `check_contracts.py` at 398 lines, so no change.
+- **Verification:** step 4 → `npm run build` OK, reproducible (same bundle hashes here as in the worktree; CSS byte-identical, JS 338.63 → 342.28 kB); every user-visible string, class and aria label of the old components is still present (script check); clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED. The UI was not clicked through in a browser. Step 3 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; the split classes hold the same 22 web and 32 AI tests. Step 2 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped**; every main Java file is now under 500 lines (largest `AttentionEngine` 476). Step 1 → clean build `./mvnw clean test` → **596 tests, 0 failures, 1 skipped** (includes `ModularityTests`); `python3 bot/tools/check_contracts.py` → ALL CHECKS PASSED.
+- **Pros / cons / limits:**
+  - Same behaviour, less duplication; Discord text is byte-for-byte the same (the existing text tests pass unchanged).
+  - Every main Java file is under 500 lines and the largest UI file is 316. Two test classes stay a little over 400 (`LifecycleTests` 447).
+  - Not done:
+    - `Dispatcher`'s send checks stay in the class (see step 2);
+    - 28 test messages that differ on purpose are still written out;
+    - the reorganised UI wasn't clicked through in a browser.
+  - Found and not changed: `bot/docs/security-review.md` T6 names a test `AiHelpTests.anAnswerOutsideTheAllowedValuesIsIgnored_V_AI_03` that doesn't exist (it predates this refactor).
+- **Status:** committed on `feature/capability-improvements`: step 1 `222a6e0`, step 2 `649e6f7`, step 3 `188f175`, step 4 `7857f9b`; docs in the next commit. **Not merged into `main` or pushed yet:** waiting for the owner.

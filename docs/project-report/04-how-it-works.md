@@ -38,6 +38,22 @@ One application, split into modules with checked boundaries (`ModularityTests`):
 | `audit` | audit log (ids and counts only) |
 | `web` | Discord OAuth2 login, signed session cookies, REST API (`AuthController`, `DashboardController`), SPA forwarding, and JDA permission directory |
 
+### 4.2a Code organisation (2026-12-23 refactor)
+
+- **Backend:** package by feature (the modules above). Inside a module, a large service is split by responsibility, e.g.:
+  - `web`: `MemberDashboardService` (server list, workspace, opt-in), `MemberSettingsService` (settings, rules, snoozes), `MemberInboxService` (inbox pages, follow-ups, reminders, feedback), `MemberChecks` (the member-and-opted-in check), `MemberViews` (static DTO mapping and parsing);
+  - `enrollment`: `AttentionCommands` (handlers) and `AttentionViews` (text, menus, forms);
+  - `profile`: `ProfileService` and `ProfileTimingService` (DEV-28 snoozes and temporary interests).
+- **Shared helpers:** `text.SafeText` (no pings, no masked links, quoting) for every text shown in Discord; `DecisionQueries.recentUpTo` for cross-server scans; `GuildPolicy.Sources.toggle`.
+- **Web UI (`bot/web-ui/src`):**
+  - `features/member/`, `features/admin/`: one file per tab plus a state hook (`useMemberWorkspace`, `useAdminWorkspace`) that keeps unsaved edits when you switch tabs;
+  - `features/inbox/`, `features/followups/`;
+  - `shared/`: tab button, option card, channel label, unavailable banner, inbox item parts, `toggle()`;
+  - `api/` and `types/`: split by area (account, member, admin, common), with an `index.ts` re-export;
+  - `styles/`: base, controls, components.
+- **Tests:** `TestData.reset` and `TestMessages.live` for the common setup; large classes share an abstract `*TestSupport` base (`WebTestSupport`, `AiTestSupport`) so Spring reuses one context.
+- **Size rule:** every main Java file is under 500 lines; the largest UI file is 316 lines.
+
 ## 4.3 Pipeline: from message to DM
 
 ```
